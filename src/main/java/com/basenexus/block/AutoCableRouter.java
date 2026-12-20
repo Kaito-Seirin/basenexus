@@ -67,13 +67,20 @@ public final class AutoCableRouter {
             if (!isTargetStructure(sl, bp, be, corePos)) continue;
 
             BlockPos targetPos = bp.immutable();
-            // Skip if already queued near target
+            // Skip if already queued near target or any of its horizontal adjacent port positions
             boolean alreadyQueued = false;
             for (BlockPos qp : queued) {
-                if (qp.distSqr(targetPos) <= 4.0D) {
+                if (qp.distSqr(targetPos) <= 9.0D) {
                     alreadyQueued = true;
                     break;
                 }
+                for (Direction dir : Direction.Plane.HORIZONTAL) {
+                    if (qp.distSqr(targetPos.relative(dir)) <= 9.0D) {
+                        alreadyQueued = true;
+                        break;
+                    }
+                }
+                if (alreadyQueued) break;
             }
             if (alreadyQueued) continue;
 
@@ -115,6 +122,33 @@ public final class AutoCableRouter {
         return false;
     }
 
+    private static boolean isTargetOrHorizontalPort(BlockPos pos, BlockPos targetPos) {
+        if (pos.equals(targetPos)) return true;
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            if (pos.equals(targetPos.relative(dir))) return true;
+        }
+        return false;
+    }
+
+    private static BlockPos findOpenHorizontalPort(ServerLevel sl, BlockPos start, BlockPos targetPos) {
+        BlockPos best = null;
+        double bestDistSq = Double.MAX_VALUE;
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            BlockPos port = targetPos.relative(dir);
+            if (!sl.isLoaded(port)) continue;
+            BlockEntity be = sl.getBlockEntity(port);
+            boolean usable = (be instanceof EnergyCableBlockEntity)
+                    || (!isProtectedObstacle(sl, port) && isNonSolidFoliage(sl, port, sl.getBlockState(port)));
+            if (!usable) continue;
+            double dSq = port.distSqr(start);
+            if (dSq < bestDistSq) {
+                bestDistSq = dSq;
+                best = port.immutable();
+            }
+        }
+        return best;
+    }
+
     public static boolean isConnectedToCore(ServerLevel sl, BlockPos corePos, BlockPos targetPos) {
         // Quick direct touch check
         if (corePos.distSqr(targetPos) <= 9.0D) return true;
@@ -140,14 +174,14 @@ public final class AutoCableRouter {
         }
 
         int steps = 0;
-        while (!queue.isEmpty() && steps++ < 256) {
+        while (!queue.isEmpty() && steps++ < 512) {
             BlockPos cur = queue.poll();
-            if (cur.distSqr(targetPos) <= 4.0D) return true;
+            if (isTargetOrHorizontalPort(cur, targetPos) || cur.distSqr(targetPos) <= 4.0D) return true;
 
             for (Direction dir : Direction.values()) {
                 BlockPos next = cur.relative(dir);
                 if (!sl.isLoaded(next)) continue;
-                if (next.equals(targetPos)) return true;
+                if (isTargetOrHorizontalPort(next, targetPos)) return true;
                 if (!visited.add(next)) continue;
                 BlockEntity nbe = sl.getBlockEntity(next);
                 if (nbe instanceof EnergyCableBlockEntity || nbe instanceof PowerRelayPoleBlockEntity
@@ -155,7 +189,7 @@ public final class AutoCableRouter {
                     queue.add(next);
                 } else if (nbe instanceof NexusDummyBlockEntity dummy && dummy.getMasterPos() != null) {
                     BlockPos mp = dummy.getMasterPos();
-                    if (mp.equals(targetPos)) return true;
+                    if (isTargetOrHorizontalPort(mp, targetPos)) return true;
                     if (sl.isLoaded(mp) && sl.getBlockEntity(mp) instanceof PowerRelayPoleBlockEntity && visited.add(mp)) {
                         queue.add(mp);
                     }
@@ -168,7 +202,7 @@ public final class AutoCableRouter {
                     if (visited.add(linked)) queue.add(linked);
                 }
                 for (BlockPos drop : pole.getCachedDropTargets()) {
-                    if (drop.equals(targetPos) || drop.distSqr(targetPos) <= 2.5D) return true;
+                    if (isTargetOrHorizontalPort(drop, targetPos) || drop.distSqr(targetPos) <= 2.5D) return true;
                     if (sl.isLoaded(drop) && sl.getBlockEntity(drop) instanceof EnergyCableBlockEntity && visited.add(drop)) {
                         queue.add(drop);
                     }
@@ -377,16 +411,20 @@ public final class AutoCableRouter {
 
     public static int routePowerLineFrom(ServerLevel sl, BaseCoreBlockEntity core, BlockPos start, BlockPos targetPos, int routeMode, boolean creative) {
         if (routeMode == ROUTE_NONE) return 0;
+        BlockPos endpoint = findOpenHorizontalPort(sl, start, targetPos);
+        if (endpoint == null) return 0;
+
         boolean isCore = start.equals(core.getBlockPos());
-        int dxTotal = targetPos.getX() - start.getX();
-        int dzTotal = targetPos.getZ() - start.getZ();
+        int dxTotal = endpoint.getX() - start.getX();
+        int dzTotal = endpoint.getZ() - start.getZ();
         int dist = Math.max(Math.abs(dxTotal), Math.abs(dzTotal));
-        if (dist <= (isCore ? 2 : 1) || dist > 96) return 0;
+        if (dist <= (isCore ? 2 : 0) || dist > 96) return 0;
 
         List<BlockPos> placedTasks = new ArrayList<>();
         DroneBuildQueue queue = core.getDroneBuildQueue();
         Block surfaceCable = BaseNexusMod.ENERGY_CABLE_BLOCK.get();
         boolean underground = isUndergroundCore(sl, core.getBlockPos());
+        BlockPos forbiddenTop = targetPos.above();
 
         if (routeMode == ROUTE_OVERHEAD_POLES) {
             Block pole = chooseBestPoleBlock(sl, core.getBlockPos(), dist, creative);
@@ -405,16 +443,18 @@ public final class AutoCableRouter {
                 int y = underground ? findLocalFloorY(sl, x, z, start.getY())
                         : sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 BlockPos polePos = new BlockPos(x, y, z);
-                if (isProtectedObstacle(sl, polePos) || !isNonSolidFoliage(sl, polePos, sl.getBlockState(polePos))) {
+                if (polePos.equals(targetPos) || polePos.equals(forbiddenTop)
+                        || isProtectedObstacle(sl, polePos) || !isNonSolidFoliage(sl, polePos, sl.getBlockState(polePos))) {
                     polePos = polePos.east();
                 }
-                if (!isProtectedObstacle(sl, polePos) && isNonSolidFoliage(sl, polePos, sl.getBlockState(polePos))) {
+                if (!polePos.equals(targetPos) && !polePos.equals(forbiddenTop)
+                        && !isProtectedObstacle(sl, polePos) && isNonSolidFoliage(sl, polePos, sl.getBlockState(polePos))) {
                     if (queue.enqueue(polePos, pole.defaultBlockState(), DroneBuildQueue.DEFAULT_BUILD_TICKS, false)) {
                         placedTasks.add(polePos);
                     }
                     if (i == 0) {
                         BlockPos link = polePos.below();
-                        if (!isProtectedObstacle(sl, link)) {
+                        if (!link.equals(targetPos) && !link.equals(forbiddenTop) && !isProtectedObstacle(sl, link)) {
                             queue.enqueue(link, surfaceCable.defaultBlockState(), 10, true);
                         }
                     }
@@ -426,26 +466,30 @@ public final class AutoCableRouter {
         if (routeMode == ROUTE_SURFACE_CABLE) {
             int cx = start.getX() + (isCore ? Integer.compare(dxTotal, 0) * 2 : 0);
             int cz = start.getZ() + (isCore ? (Integer.compare(dxTotal, 0) == 0 ? Integer.compare(dzTotal, 0) * 2 : 0) : 0);
-            int tx = targetPos.getX();
-            int tz = targetPos.getZ();
+            int tx = endpoint.getX();
+            int tz = endpoint.getZ();
             int prevX = cx;
             int prevZ = cz;
             int prevY = underground ? findLocalFloorY(sl, cx, cz, start.getY())
                     : sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz);
             while (cx != tx) {
                 cx += Integer.compare(tx, cx);
-                int y = underground ? findLocalFloorY(sl, cx, cz, prevY)
-                        : sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz);
-                enqueueSurfaceStep(sl, queue, placedTasks, surfaceCable, prevX, prevY, prevZ, cx, y, cz);
+                boolean atEndpoint = (cx == tx && cz == tz);
+                int y = atEndpoint ? endpoint.getY()
+                        : (underground ? findLocalFloorY(sl, cx, cz, prevY)
+                        : sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz));
+                enqueueSurfaceStep(sl, queue, placedTasks, surfaceCable, prevX, prevY, prevZ, cx, y, cz, targetPos, forbiddenTop);
                 prevX = cx;
                 prevZ = cz;
                 prevY = y;
             }
             while (cz != tz) {
                 cz += Integer.compare(tz, cz);
-                int y = underground ? findLocalFloorY(sl, cx, cz, prevY)
-                        : sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz);
-                enqueueSurfaceStep(sl, queue, placedTasks, surfaceCable, prevX, prevY, prevZ, cx, y, cz);
+                boolean atEndpoint = (cx == tx && cz == tz);
+                int y = atEndpoint ? endpoint.getY()
+                        : (underground ? findLocalFloorY(sl, cx, cz, prevY)
+                        : sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz));
+                enqueueSurfaceStep(sl, queue, placedTasks, surfaceCable, prevX, prevY, prevZ, cx, y, cz, targetPos, forbiddenTop);
                 prevX = cx;
                 prevZ = cz;
                 prevY = y;
@@ -453,9 +497,9 @@ public final class AutoCableRouter {
             return placedTasks.size();
         }
 
-        // ROUTE_UNDERGROUND: normal cable -> underground segment under buildings (riser=true at transitions) -> normal cable
+        // ROUTE_UNDERGROUND: normal cable -> underground segment under buildings (riser=true at transitions) -> normal cable at side port
         Block ugCable = BaseNexusMod.UNDERGROUND_CABLE_BLOCK.get();
-        int trenchY = Math.min(start.getY() - 2, targetPos.getY() - 2);
+        int trenchY = Math.min(start.getY() - 2, endpoint.getY() - 2);
 
         int stepX = Integer.compare(dxTotal, 0);
         int stepZ = Integer.compare(dzTotal, 0);
@@ -465,12 +509,13 @@ public final class AutoCableRouter {
 
         // 1. Surface starter cable touching core plinth -> underground riser drop
         BlockPos startSurface = new BlockPos(cx, start.getY(), cz);
-        if (!isProtectedObstacle(sl, startSurface) && sl.getBlockState(startSurface).canBeReplaced()) {
+        if (!startSurface.equals(targetPos) && !startSurface.equals(forbiddenTop)
+                && !isProtectedObstacle(sl, startSurface) && sl.getBlockState(startSurface).canBeReplaced()) {
             if (queue.enqueue(startSurface, surfaceCable.defaultBlockState(), 8, false)) placedTasks.add(startSurface);
         }
         for (int y = start.getY() - 1; y >= trenchY; y--) {
             BlockPos p = new BlockPos(cx, y, cz);
-            if (!isProtectedObstacle(sl, p)) {
+            if (!p.equals(targetPos) && !p.equals(forbiddenTop) && !isProtectedObstacle(sl, p)) {
                 boolean isRiser = (y == start.getY() - 1);
                 BlockState ugState = ugCable.defaultBlockState().setValue(UndergroundCableBlock.RISER, isRiser);
                 if (queue.enqueue(p, ugState, 10, true)) placedTasks.add(p);
@@ -478,8 +523,8 @@ public final class AutoCableRouter {
         }
 
         // 2. Horizontal L-route along X then Z at trenchY, dipping Y-1 under any Create machine/obstacle!
-        int tx = targetPos.getX();
-        int tz = targetPos.getZ();
+        int tx = endpoint.getX();
+        int tz = endpoint.getZ();
         int prevX = cx;
         int prevZ = cz;
         int prevY = trenchY;
@@ -496,38 +541,45 @@ public final class AutoCableRouter {
             prevZ = cz;
         }
 
-        // 3. Vertical riser up to targetPos (or surface cable adjacent to targetPos)
-        for (int y = trenchY + 1; y < targetPos.getY(); y++) {
+        // 3. Vertical riser up to horizontal side port at endpoint (never on top of targetPos)
+        for (int y = trenchY + 1; y < endpoint.getY(); y++) {
             BlockPos p = new BlockPos(tx, y, tz);
-            if (!isProtectedObstacle(sl, p)) {
-                boolean isRiser = (y == targetPos.getY() - 1);
+            if (!p.equals(targetPos) && !p.equals(forbiddenTop) && !isProtectedObstacle(sl, p)) {
+                boolean isRiser = (y == endpoint.getY() - 1);
                 BlockState ugState = ugCable.defaultBlockState().setValue(UndergroundCableBlock.RISER, isRiser);
                 if (queue.enqueue(p, ugState, 10, true)) placedTasks.add(p);
             }
+        }
+        if (!isProtectedObstacle(sl, endpoint) && isNonSolidFoliage(sl, endpoint, sl.getBlockState(endpoint))) {
+            if (queue.enqueue(endpoint, surfaceCable.defaultBlockState(), 8, false)) placedTasks.add(endpoint);
         }
 
         return placedTasks.size();
     }
 
     private static void enqueueSurfaceStep(ServerLevel sl, DroneBuildQueue queue, List<BlockPos> placedTasks,
-                                           Block surfaceCable, int prevX, int prevY, int prevZ, int cx, int y, int cz) {
+                                           Block surfaceCable, int prevX, int prevY, int prevZ, int cx, int y, int cz,
+                                           BlockPos targetPos, BlockPos forbiddenTop) {
         if (y > prevY) {
             for (int vy = prevY + 1; vy <= y; vy++) {
                 BlockPos vp = new BlockPos(prevX, vy, prevZ);
-                if (!isProtectedObstacle(sl, vp) && isNonSolidFoliage(sl, vp, sl.getBlockState(vp))) {
+                if (!vp.equals(targetPos) && !vp.equals(forbiddenTop)
+                        && !isProtectedObstacle(sl, vp) && isNonSolidFoliage(sl, vp, sl.getBlockState(vp))) {
                     if (queue.enqueue(vp, surfaceCable.defaultBlockState(), 8, false)) placedTasks.add(vp);
                 }
             }
         } else if (y < prevY) {
             for (int vy = prevY; vy >= y + 1; vy--) {
                 BlockPos vp = new BlockPos(cx, vy, cz);
-                if (!isProtectedObstacle(sl, vp) && isNonSolidFoliage(sl, vp, sl.getBlockState(vp))) {
+                if (!vp.equals(targetPos) && !vp.equals(forbiddenTop)
+                        && !isProtectedObstacle(sl, vp) && isNonSolidFoliage(sl, vp, sl.getBlockState(vp))) {
                     if (queue.enqueue(vp, surfaceCable.defaultBlockState(), 8, false)) placedTasks.add(vp);
                 }
             }
         }
         BlockPos p = new BlockPos(cx, y, cz);
-        if (!isProtectedObstacle(sl, p) && isNonSolidFoliage(sl, p, sl.getBlockState(p))) {
+        if (!p.equals(targetPos) && !p.equals(forbiddenTop)
+                && !isProtectedObstacle(sl, p) && isNonSolidFoliage(sl, p, sl.getBlockState(p))) {
             if (queue.enqueue(p, surfaceCable.defaultBlockState(), 8, false)) placedTasks.add(p);
         }
     }

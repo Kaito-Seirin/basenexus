@@ -23,7 +23,6 @@ public class DieselAtsControllerRenderer extends GeoBlockRenderer<DieselAtsContr
 
     @Override
     protected void rotateBlock(Direction facing, PoseStack poseStack) {
-        poseStack.translate(0.5D, 0.0D, 0.5D);
         float rot = switch (facing) {
             case SOUTH -> 180.0F;
             case WEST -> 90.0F;
@@ -31,6 +30,5 @@ public class DieselAtsControllerRenderer extends GeoBlockRenderer<DieselAtsContr
             default -> 0.0F;
         };
         poseStack.mulPose(Axis.YP.rotationDegrees(rot));
-        poseStack.translate(-0.5D, 0.0D, -0.5D);
     }
 }

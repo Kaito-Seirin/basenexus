@@ -144,7 +144,6 @@ public class InfectedCoreRenderer extends GeoBlockRenderer<InfectedCoreBlockEnti
 
     @Override
     protected void rotateBlock(Direction facing, PoseStack poseStack) {
-        poseStack.translate(0.5D, 0.0D, 0.5D);
         float rot = switch (facing) {
             case SOUTH -> 180.0F;
             case WEST -> 90.0F;
@@ -152,7 +151,6 @@ public class InfectedCoreRenderer extends GeoBlockRenderer<InfectedCoreBlockEnti
             default -> 0.0F;
         };
         poseStack.mulPose(Axis.YP.rotationDegrees(rot));
-        poseStack.translate(-0.5D, 0.0D, -0.5D);
     }
 
     @Override
@@ -191,8 +189,8 @@ public class InfectedCoreRenderer extends GeoBlockRenderer<InfectedCoreBlockEnti
             int tier = Mth.clamp(core.getTier(), 0, InfectedCoreBlockEntity.MAX_TIER);
             float radius = core.getShieldRadius();
             double camDist = Math.sqrt(bp.distToCenterSqr(cam.x, cam.y, cam.z));
-            int slices = camDist > 48.0D ? 20 : 28;
-            int stacks = camDist > 48.0D ? 12 : 16;
+            int slices = camDist > 48.0D ? 24 : 36;
+            int stacks = camDist > 48.0D ? 14 : 20;
 
             float pulseSpeed = core.isLiquidating() ? 10.0F : (2.4F + tier * 0.55F);
             float pulse = 0.62F + tier * 0.04F + 0.14F * (float) Math.sin(time * pulseSpeed);
@@ -242,10 +240,12 @@ public class InfectedCoreRenderer extends GeoBlockRenderer<InfectedCoreBlockEnti
                 double th1 = 2.0D * Math.PI * (j + 1) / slices;
 
                 if (hasBreach) {
+                    float midY = (y0 + y1) * 0.5F;
                     double midAngle = (th0 + th1) * 0.5D;
                     float diffDeg = Math.abs(Mth.wrapDegrees((float) Math.toDegrees(midAngle - breachAngle)));
-                    if (diffDeg <= InfectedCoreBlockEntity.BREACH_HALF_ANGLE_DEG) {
-                        continue; // Open sector breach gap in the crimson shield
+                    if (diffDeg <= InfectedCoreBlockEntity.BREACH_HALF_ANGLE_DEG
+                            && Math.abs(midY - 1.0F) <= 2.2F) {
+                        continue; // Small crawl-hole portal breach in the crimson shield
                     }
                 }
 

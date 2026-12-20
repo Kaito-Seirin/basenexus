@@ -384,6 +384,8 @@ public class BaseNexusMod {
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MOD_ID, "shield_disable")));
     public static final DeferredHolder<SoundEvent, SoundEvent> SELF_DESTRUCT_SOUND = SOUNDS.register("self_destruct",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MOD_ID, "self_destruct")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> INFECTED_LIQUIDATION_SOUND = SOUNDS.register("infected_liquidation",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MOD_ID, "infected_liquidation")));
 
     // Dedicated Creative Tab
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> NEXUS_TAB = CREATIVE_TABS.register("basenexus_tab",

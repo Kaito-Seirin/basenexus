@@ -222,5 +222,11 @@
   "gui.basenexus.siege.tooltip": "§6Siege Mode: §f+35% shield armor, gates lock, turrets prioritize close threats (no reactor overheat).\n§c+ Overdrive Module = Overdrive Siege: §f+80% shield regen, +40% turret fire rate, energy surge, reactor heat (cooled by Core Cooling Unit).",
   "gui.basenexus.siege.status": "§6SIEGE MODE",
   "gui.basenexus.overdrive_siege.status": "§cOVERDRIVE SIEGE",
-  "message.basenexus.upgrade.progress": "§bUpgrading to T%s: §e%s%% §7[%s]"
+  "message.basenexus.upgrade.progress": "§bUpgrading to T%s: §e%s%% §7[%s]",
+  "screen.basenexus.hacking.title": "Bio-Firewall Breach",
+  "screen.basenexus.hacking.header": "PROTO-HIVEMIND BIO-FIREWALL [TIER %s]",
+  "screen.basenexus.hacking.hint": "Click nodes or press [1-4] / [SPACE] inside green zones!",
+  "screen.basenexus.hacking.timeout": "§c[Bio-Firewall]: §7Signal lost — time expired!",
+  "item.basenexus.hacking_device.tip1": "§7Right-click near an Infected Core's crimson shield.",
+  "item.basenexus.hacking_device.tip2": "§b4-node Bio-Firewall breach opens a crawl-hole for 75s."
 }

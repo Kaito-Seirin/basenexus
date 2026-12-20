@@ -3,6 +3,7 @@ package com.basenexus.event;
 import com.basenexus.BaseNexusMod;
 import com.basenexus.block.InfectedCoreBlockEntity;
 import com.basenexus.block.InfectedCoreRegistry;
+import com.basenexus.compat.ModIntegrations;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -10,12 +11,15 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
@@ -68,6 +72,10 @@ public final class InfectedCoreEvents {
                 }
             }
         } else if (entity instanceof Projectile proj) {
+            Entity owner = proj.getOwner();
+            if (owner != null && ModIntegrations.isSporeEntity(owner)) {
+                return; // Spore faction projectiles pass freely through Infected Core shield
+            }
             Vec3 pPos = proj.position();
             for (InfectedCoreBlockEntity core : cores) {
                 if (!core.isShieldActive()) continue;
@@ -88,6 +96,8 @@ public final class InfectedCoreEvents {
     public static void onProjectileImpact(ProjectileImpactEvent event) {
         Projectile proj = event.getProjectile();
         if (proj.level().isClientSide || !(proj.level() instanceof ServerLevel sl)) return;
+        Entity owner = proj.getOwner();
+        if (owner != null && ModIntegrations.isSporeEntity(owner)) return;
         Vec3 hitPos = event.getRayTraceResult().getLocation();
         for (InfectedCoreBlockEntity core : InfectedCoreRegistry.getInfectedCores(sl)) {
             if (!core.isShieldActive()) continue;
@@ -98,6 +108,19 @@ public final class InfectedCoreEvents {
                 event.setCanceled(true);
                 proj.discard();
                 return;
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLivingChangeTarget(LivingChangeTargetEvent event) {
+        if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide) return;
+        if (!ModIntegrations.isSporeEntity(mob)) return;
+        LivingEntity next = event.getNewAboutToBeSetTarget();
+        if (next != null && ModIntegrations.isSporeEntity(next)) {
+            InfectedCoreBlockEntity nearest = InfectedCoreRegistry.findNearestInfectedCore(mob.level(), mob.blockPosition(), 64.0D);
+            if (nearest != null) {
+                event.setCanceled(true);
             }
         }
     }

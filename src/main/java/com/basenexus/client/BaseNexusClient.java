@@ -58,6 +58,9 @@ public final class BaseNexusClient {
         });
         NexusPackets.setOverwatchSyncHandler(OverwatchClientHandler::handleSync);
         NexusPackets.setWorldPingHandler(OverwatchClientHandler::handleWorldPing);
+        NexusPackets.setOpenHackingScreenHandler(payload ->
+                Minecraft.getInstance().setScreen(new HackingScreen(payload.corePos(), payload.tier(), payload.angle()))
+        );
     }
 
     @SubscribeEvent
@@ -135,7 +138,7 @@ public final class BaseNexusClient {
         registerGeoItemClient(e, BaseNexusMod.RELIC_RTG_CORE_ITEM.get(),
                 "geo/block/relic_rtg_core.geo.json", "textures/block/relic_rtg_core.png", "animations/block/relic_rtg_core.animation.json");
         registerGeoItemClient(e, BaseNexusMod.INFECTED_CORE_ITEM.get(),
-                "geo/block/infected_core.geo.json", "textures/block/infected_core.png", "animations/block/infected_core.animation.json");
+                "geo/block/base_core_t1.geo.json", "textures/block/infected_core_t1.png", "animations/block/base_core_t1.animation.json");
         registerGeoItemClient(e, BaseNexusMod.SKY_GATE_CONTROLLER_ITEM.get(),
                 "geo/block/sky_gate_controller.geo.json", "textures/block/sky_gate_controller.png", "animations/block/sky_gate_controller.animation.json");
         registerGeoItemClient(e, BaseNexusMod.LIQUIDATION_CODE.get(),

@@ -36,5 +36,13 @@
         "stream": true
       }
     ]
+  },
+  "infected_liquidation": {
+    "sounds": [
+      {
+        "name": "basenexus:infected_liquidation",
+        "stream": true
+      }
+    ]
   }
 }

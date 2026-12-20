@@ -89,6 +89,7 @@ public class EnergyCableBlockEntity extends BlockEntity {
     private boolean myceliumInfected = false;
     private boolean manuallyDeenergized = false;
     private boolean hasConsumersInNetwork = false;
+    private boolean hasCoresInNetwork = false;
     private final Set<BlockPos> pulledFromThisCycle = new HashSet<>();
 
     public EnergyCableBlockEntity(BlockPos pos, BlockState state) {
@@ -162,25 +163,31 @@ public class EnergyCableBlockEntity extends BlockEntity {
             return;
         }
 
-        // 1. Pull from adjacent producers; also pull from Core/Poles/Capacitors if this cable network feeds consumers
+        // 1. Pull from adjacent producers; also pull from Relays/Capacitors if network has cores or consumers,
+        // and from BaseCore if network has external consumers
         for (Direction dir : Direction.values()) {
             BlockPos adj = pos.relative(dir);
             if (!sl.isLoaded(adj)) continue;
             BlockEntity adjBe = sl.getBlockEntity(adj);
             if (adjBe instanceof EnergyCableBlockEntity) continue;
 
-            boolean isStorageOrRelay = adjBe instanceof BaseCoreBlockEntity
-                    || adjBe instanceof NexusCapacitorBlockEntity
+            boolean isCore = adjBe instanceof BaseCoreBlockEntity;
+            boolean isRelayOrCap = adjBe instanceof NexusCapacitorBlockEntity
                     || adjBe instanceof PowerRelayPoleBlockEntity
                     || adjBe instanceof PowerPylonBlockEntity;
             if (adjBe instanceof NexusDummyBlockEntity dummy && dummy.getMasterPos() != null && sl.isLoaded(dummy.getMasterPos())) {
                 BlockEntity mbe = sl.getBlockEntity(dummy.getMasterPos());
-                if (mbe instanceof BaseCoreBlockEntity || mbe instanceof PowerRelayPoleBlockEntity || mbe instanceof PowerPylonBlockEntity) {
-                    isStorageOrRelay = true;
+                if (mbe instanceof BaseCoreBlockEntity) {
+                    isCore = true;
+                } else if (mbe instanceof PowerRelayPoleBlockEntity || mbe instanceof PowerPylonBlockEntity) {
+                    isRelayOrCap = true;
                 }
             }
 
-            if (isStorageOrRelay && !be.hasConsumersInNetwork) {
+            if (isCore && !be.hasConsumersInNetwork) {
+                continue;
+            }
+            if (isRelayOrCap && !be.hasConsumersInNetwork && !be.hasCoresInNetwork) {
                 continue;
             }
 
@@ -191,11 +198,37 @@ public class EnergyCableBlockEntity extends BlockEntity {
                     int pulled = ext.extractEnergy(Math.min(space, TRANSFER_RATE), false);
                     if (pulled > 0) {
                         be.storage.receiveEnergy(pulled, false);
-                        if (isStorageOrRelay) {
+                        if (isCore || isRelayOrCap) {
                             be.pulledFromThisCycle.add(adj.immutable());
                             if (adjBe instanceof NexusDummyBlockEntity dummy && dummy.getMasterPos() != null) {
                                 be.pulledFromThisCycle.add(dummy.getMasterPos().immutable());
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 1b. Balance/push FE to adjacent EnergyCableBlockEntities with less stored energy
+        // so FE physically flows through long cable chains (even beyond MAX_BFS_NODES)
+        int myStored = be.storage.getEnergyStored();
+        if (myStored > 1) {
+            int cableMaxTransfer = be.myceliumInfected ? TRANSFER_RATE / 2 : TRANSFER_RATE;
+            for (Direction dir : Direction.values()) {
+                BlockPos adj = pos.relative(dir);
+                if (!sl.isLoaded(adj)) continue;
+                if (sl.getBlockEntity(adj) instanceof EnergyCableBlockEntity adjCable
+                        && !adjCable.isRemoved()
+                        && !adjCable.isManuallyDeenergized()) {
+                    int adjStored = adjCable.storage.getEnergyStored();
+                    int diff = myStored - adjStored;
+                    if (diff > 1) {
+                        int toPush = Math.min(cableMaxTransfer, diff / 2);
+                        int accepted = adjCable.storage.receiveEnergy(toPush, false);
+                        if (accepted > 0) {
+                            be.storage.extractEnergy(accepted, false);
+                            myStored = be.storage.getEnergyStored();
+                            if (myStored <= 1) break;
                         }
                     }
                 }
@@ -227,7 +260,7 @@ public class EnergyCableBlockEntity extends BlockEntity {
                 if (!visited.add(next) || !sl.isLoaded(next)) continue;
 
                 BlockEntity nbe = sl.getBlockEntity(next);
-                if (nbe instanceof EnergyCableBlockEntity) {
+                if (nbe instanceof EnergyCableBlockEntity cable && !cable.isRemoved() && !cable.isManuallyDeenergized()) {
                     queue.add(next);
                 } else if (nbe instanceof PowerRelayPoleBlockEntity pole && !pole.isRemoved()) {
                     if (!be.pulledFromThisCycle.contains(next)) {
@@ -251,16 +284,21 @@ public class EnergyCableBlockEntity extends BlockEntity {
                     BlockPos mp = dummy.getMasterPos();
                     if (sl.isLoaded(mp)) {
                         BlockEntity mbe = sl.getBlockEntity(mp);
-                        if (mbe instanceof BaseCoreBlockEntity core && !core.isRemoved()
-                                && !be.pulledFromThisCycle.contains(mp) && !cores.contains(core)) {
-                            cores.add(core);
-                        } else if (mbe instanceof PowerRelayPoleBlockEntity pole && !pole.isRemoved()
-                                && !be.pulledFromThisCycle.contains(mp) && !relayPoles.contains(pole)) {
-                            relayPoles.add(pole);
-                            queue.add(next);
-                        } else if (mbe instanceof PowerPylonBlockEntity pylon && !pylon.isRemoved()
-                                && !be.pulledFromThisCycle.contains(mp) && !pylons.contains(pylon)) {
-                            pylons.add(pylon);
+                        if (mbe instanceof BaseCoreBlockEntity core) {
+                            if (!core.isRemoved() && !be.pulledFromThisCycle.contains(mp) && !cores.contains(core)) {
+                                cores.add(core);
+                            }
+                        } else if (mbe instanceof PowerRelayPoleBlockEntity pole) {
+                            if (!pole.isRemoved()) {
+                                if (!be.pulledFromThisCycle.contains(mp) && !relayPoles.contains(pole)) {
+                                    relayPoles.add(pole);
+                                }
+                                queue.add(next);
+                            }
+                        } else if (mbe instanceof PowerPylonBlockEntity pylon) {
+                            if (!pylon.isRemoved() && !be.pulledFromThisCycle.contains(mp) && !pylons.contains(pylon)) {
+                                pylons.add(pylon);
+                            }
                         } else if (mbe != null && !(mbe instanceof RelicGeneratorBlockEntity)) {
                             IEnergyStorage target = sl.getCapability(Capabilities.EnergyStorage.BLOCK, next, dir.getOpposite());
                             if (target != null && target.canReceive() && !externalTargets.contains(target)) {
@@ -278,6 +316,7 @@ public class EnergyCableBlockEntity extends BlockEntity {
         }
 
         be.hasConsumersInNetwork = !externalTargets.isEmpty();
+        be.hasCoresInNetwork = !cores.isEmpty();
 
         if (be.storage.getEnergyStored() <= 0) {
             be.pulledFromThisCycle.clear();

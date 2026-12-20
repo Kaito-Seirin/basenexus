@@ -197,43 +197,20 @@ public class CreateKineticInputBlockEntity extends KineticBlockEntity implements
             }
         }
 
-        // Push buffered energy to linked Core or adjacent IEnergyStorage (e.g. Create C&A connectors)
+        // Push buffered energy only to physically adjacent IEnergyStorage blocks
         if (energyStorage.getEnergyStored() > 0) {
-            BaseCoreBlockEntity core = getLinkedCore();
-            if (core != null) {
-                int toSend = Math.min(energyStorage.getEnergyStored(), 2000);
-                int accepted = core.receiveEnergy(toSend);
-                if (accepted > 0) {
-                    energyStorage.extractEnergy(accepted, false);
-                    if (sl.getGameTime() % 10L == 0L
-                            && sl.getNearestPlayer(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, 24.0D, false) != null) {
-                        double tx = core.getBlockPos().getX() + 0.5D;
-                        double tz = core.getBlockPos().getZ() + 0.5D;
-                        double sx = worldPosition.getX() + 0.5D;
-                        double sz = worldPosition.getZ() + 0.5D;
-                        for (int i = 1; i <= 3; i++) {
-                            double t = i / 4.0D;
-                            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK,
-                                    sx + (tx - sx) * t, worldPosition.getY() + 0.25D, sz + (tz - sz) * t,
-                                    1, 0.05, 0.02, 0.05, 0.01);
-                        }
+            for (Direction dir : Direction.values()) {
+                BlockPos adj = worldPosition.relative(dir);
+                if (!sl.isLoaded(adj)) continue;
+                IEnergyStorage target = sl.getCapability(Capabilities.EnergyStorage.BLOCK, adj, dir.getOpposite());
+                if (target != null && target.canReceive()) {
+                    int canPush = Math.min(energyStorage.getEnergyStored(), 2000);
+                    int pushed = target.receiveEnergy(canPush, false);
+                    if (pushed > 0) {
+                        energyStorage.extractEnergy(pushed, false);
                     }
                 }
-            }
-            if (energyStorage.getEnergyStored() > 0) {
-                for (Direction dir : Direction.values()) {
-                    BlockPos adj = worldPosition.relative(dir);
-                    if (!sl.isLoaded(adj)) continue;
-                    IEnergyStorage target = sl.getCapability(Capabilities.EnergyStorage.BLOCK, adj, dir.getOpposite());
-                    if (target != null && target.canReceive()) {
-                        int canPush = Math.min(energyStorage.getEnergyStored(), 2000);
-                        int pushed = target.receiveEnergy(canPush, false);
-                        if (pushed > 0) {
-                            energyStorage.extractEnergy(pushed, false);
-                        }
-                    }
-                    if (energyStorage.getEnergyStored() <= 0) break;
-                }
+                if (energyStorage.getEnergyStored() <= 0) break;
             }
         }
 

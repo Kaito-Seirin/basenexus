@@ -2,6 +2,7 @@ package com.basenexus.block;
 
 import com.basenexus.BaseNexusMod;
 import com.basenexus.compat.ModIntegrations;
+import com.basenexus.network.NexusPackets;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
@@ -14,6 +15,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -35,6 +37,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 import software.bernie.geckolib.animatable.GeoBlockEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
@@ -61,11 +64,20 @@ public class InfectedCoreBlockEntity extends BlockEntity implements GeoBlockEnti
     public static final int MAX_TIER = 5;
     public static final int BREACH_DURATION_TICKS = 1500; // 75 seconds (60-90s window)
     public static final int HACK_TARGET_TICKS = 200;      // 10 seconds solo, faster cooperatively
-    public static final int LIQUIDATION_DURATION_TICKS = 400; // 20 seconds
-    public static final float BREACH_HALF_ANGLE_DEG = 30.0F;
+    public static final int LIQUIDATION_DURATION_TICKS = 1800; // 90 seconds
+    public static final float BREACH_HALF_ANGLE_DEG = 8.0F;
 
-    private static final RawAnimation IDLE_ANIM = RawAnimation.begin().thenLoop("animation.infected_core.idle");
-    private static final RawAnimation LIQUIDATING_ANIM = RawAnimation.begin().thenLoop("animation.infected_core.liquidating");
+    private static final RawAnimation[] IDLE_ANIMS = new RawAnimation[6];
+    private static final RawAnimation[] SPINUP_ANIMS = new RawAnimation[6];
+    private static final RawAnimation[] CRITICAL_ANIMS = new RawAnimation[6];
+
+    static {
+        for (int i = 0; i < 6; i++) {
+            IDLE_ANIMS[i] = RawAnimation.begin().thenLoop("animation.base_core_t" + i + ".idle");
+            SPINUP_ANIMS[i] = RawAnimation.begin().thenLoop("animation.base_core_t" + i + ".sd_spinup");
+            CRITICAL_ANIMS[i] = RawAnimation.begin().thenLoop("animation.base_core_t" + i + ".sd_critical");
+        }
+    }
 
     private static final String[] SPORE_SAVED_DATA_CLASSES = {
             "com.Harbinger.Spore.Sentities.Utility.SporeSavedData",
@@ -149,13 +161,14 @@ public class InfectedCoreBlockEntity extends BlockEntity implements GeoBlockEnti
     }
 
     /**
-     * Returns true if the world position lies inside the active breach sector azimuth (±30°).
+     * Returns true if the world position lies inside the small crawl-hole breach portal (±8°, Y within ±2.2 blocks).
      */
     public boolean isInsideBreachSector(Vec3 pos) {
         if (breachTicks <= 0) return false;
         double dx = pos.x - (this.worldPosition.getX() + 0.5D);
         double dz = pos.z - (this.worldPosition.getZ() + 0.5D);
         if (dx * dx + dz * dz < 0.25D) return true;
+        if (Math.abs(pos.y - (this.worldPosition.getY() + 1.5D)) > 2.2D) return false;
         double angle = Math.atan2(dz, dx);
         float diffDeg = Math.abs(Mth.wrapDegrees((float) Math.toDegrees(angle - breachAngle)));
         return diffDeg <= BREACH_HALF_ANGLE_DEG;
@@ -215,9 +228,25 @@ public class InfectedCoreBlockEntity extends BlockEntity implements GeoBlockEnti
             }
         }
 
-        // Liquidation 20-second countdown
+        // Spore Ally AI: rally nearby Spore mobs to defend the Infected Core against non-creative players
+        if (core.tickCounter % 40 == 0) {
+            core.rallySporeDefenders(sl);
+        }
+
+        // Liquidation 90-second countdown
         if (core.liquidating) {
             core.liquidationTicks--;
+            if (core.liquidationTicks == 1200) {
+                core.broadcastSporeVoice(sl, "infected_t60", 128.0D);
+                core.notifyNearbyPlayers(sl, "§4[ПРОТО-РОЙ]: §c60 секунд до детонации Заражённого Ядра!", 96.0D);
+            } else if (core.liquidationTicks == 600) {
+                core.broadcastSporeVoice(sl, "infected_t30", 128.0D);
+                core.notifyNearbyPlayers(sl, "§4[ПРОТО-РОЙ]: §c30 секунд до детонации! Покиньте сектор!", 96.0D);
+            } else if (core.liquidationTicks == 200) {
+                core.broadcastSporeVoice(sl, "infected_t10", 128.0D);
+                core.notifyNearbyPlayers(sl, "§4§l[ПРОТО-РОЙ]: §c10 СЕКУНД! КРИТИЧЕСКАЯ ДЕСТАБИЛИЗАЦИЯ!", 112.0D);
+            }
+
             if (core.liquidationTicks % 20 == 0 && core.liquidationTicks > 0) {
                 int sec = core.liquidationTicks / 20;
                 float pitch = 0.8F + (1.0F - (core.liquidationTicks / (float) LIQUIDATION_DURATION_TICKS)) * 0.8F;
@@ -229,6 +258,7 @@ public class InfectedCoreBlockEntity extends BlockEntity implements GeoBlockEnti
                 core.syncToClients(sl);
             }
             if (core.liquidationTicks <= 0) {
+                core.broadcastSporeVoice(sl, "infected_detonate", 128.0D);
                 core.finishLiquidation(sl);
             }
         }
@@ -284,6 +314,63 @@ public class InfectedCoreBlockEntity extends BlockEntity implements GeoBlockEnti
             }
         }
         return 0;
+    }
+
+    /**
+     * Called when a player opens the Bio-Firewall HackingScreen near the crimson shield.
+     * Spawns Spore guardian defenders around the hacker while they complete the minigame.
+     */
+    public void onHackSessionStarted(ServerPlayer player) {
+        if (!(level instanceof ServerLevel sl) || liquidating) return;
+        if (hackSpawnCooldown <= 0) {
+            spawnGuardianDefenders(sl, player, 2);
+            hackSpawnCooldown = 80;
+        }
+    }
+
+    private void rallySporeDefenders(ServerLevel sl) {
+        double detectR = getShieldRadius() + 24.0D;
+        AABB box = new AABB(worldPosition).inflate(detectR);
+        List<Player> players = sl.getEntitiesOfClass(Player.class, box,
+                p -> p.isAlive() && !p.isSpectator() && !p.isCreative());
+        if (players.isEmpty()) return;
+
+        List<Mob> sporeMobs = sl.getEntitiesOfClass(Mob.class, box,
+                m -> m.isAlive() && ModIntegrations.isSporeEntity(m));
+        if (sporeMobs.isEmpty()) return;
+
+        Vec3 coreCenter = worldPosition.getCenter();
+        double rallyDistSq = (getShieldRadius() + 6.0D) * (getShieldRadius() + 6.0D);
+
+        for (Mob mob : sporeMobs) {
+            Player nearest = null;
+            double bestDistSq = Double.MAX_VALUE;
+            for (Player p : players) {
+                double dSq = p.distanceToSqr(mob);
+                if (dSq < bestDistSq) {
+                    bestDistSq = dSq;
+                    nearest = p;
+                }
+            }
+            if (nearest == null) continue;
+            LivingEntity curTarget = mob.getTarget();
+            if (curTarget == null || !curTarget.isAlive() || ModIntegrations.isSporeEntity(curTarget)) {
+                mob.setTarget(nearest);
+            }
+            if (mob.distanceToSqr(coreCenter) > rallyDistSq) {
+                mob.getNavigation().moveTo(nearest, 1.15D);
+            }
+        }
+    }
+
+    private void broadcastSporeVoice(ServerLevel sl, String clipId, double radius) {
+        NexusPackets.SelfDestructVoicePayload pkt = new NexusPackets.SelfDestructVoicePayload(this.worldPosition, "basenexus.sd.voice." + clipId);
+        double rSq = radius * radius;
+        for (ServerPlayer sp : sl.players()) {
+            if (sp.blockPosition().distSqr(worldPosition) <= rSq) {
+                PacketDistributor.sendToPlayer(sp, pkt);
+            }
+        }
     }
 
     /**
@@ -365,7 +452,11 @@ public class InfectedCoreBlockEntity extends BlockEntity implements GeoBlockEnti
         sl.sendParticles(ParticleTypes.CRIMSON_SPORE, cx, cy, cz, 40, 2.2D, 1.5D, 2.2D, 0.08D);
         sl.playSound(null, worldPosition, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.5F, 0.75F);
         sl.playSound(null, worldPosition, BaseNexusMod.SIREN_ALARM_SOUND.get(), SoundSource.BLOCKS, 1.5F, 0.9F);
-        notifyNearbyPlayers(sl, "§4[КОД ЛИКВИДАЦИИ ПРИНЯТ]: §cДетонация Заражённого Ядра через 20 сек!", 64.0D);
+        sl.playSound(null, worldPosition,
+                SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "infected_liquidation")),
+                SoundSource.RECORDS, 3.5F, 1.0F);
+        broadcastSporeVoice(sl, "infected_liquidation_start", 128.0D);
+        notifyNearbyPlayers(sl, "§4[КОД ЛИКВИДАЦИИ ПРИНЯТ]: §cДетонация Заражённого Ядра через 90 сек! Покиньте периметр!", 96.0D);
         spawnGuardianDefenders(sl, player, 3);
     }
 
@@ -526,8 +617,13 @@ public class InfectedCoreBlockEntity extends BlockEntity implements GeoBlockEnti
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, "infected_core_ctrl", 4, state ->
-                state.setAndContinue(liquidating ? LIQUIDATING_ANIM : IDLE_ANIM)));
+        controllers.add(new AnimationController<>(this, "infected_core_ctrl", 4, state -> {
+            int t = Mth.clamp(this.tier, 0, MAX_TIER);
+            if (this.liquidating) {
+                return state.setAndContinue(this.liquidationTicks <= 300 ? CRITICAL_ANIMS[t] : SPINUP_ANIMS[t]);
+            }
+            return state.setAndContinue(IDLE_ANIMS[t]);
+        }));
     }
 
     @Override

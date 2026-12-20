@@ -46,6 +46,7 @@ public final class NexusPackets {
     private static Consumer<PrototypeSyncPayload> prototypeSyncHandler = payload -> {};
     private static Consumer<OverwatchSyncPayload> overwatchSyncHandler = payload -> {};
     private static Consumer<WorldPingSyncPayload> worldPingHandler = payload -> {};
+    private static Consumer<OpenHackingScreenPayload> openHackingScreenHandler = payload -> {};
 
     private NexusPackets() {}
 
@@ -83,6 +84,10 @@ public final class NexusPackets {
 
     public static void setWorldPingHandler(Consumer<WorldPingSyncPayload> handler) {
         worldPingHandler = handler != null ? handler : payload -> {};
+    }
+
+    public static void setOpenHackingScreenHandler(Consumer<OpenHackingScreenPayload> handler) {
+        openHackingScreenHandler = handler != null ? handler : payload -> {};
     }
 
     public record AllyEntry(UUID uuid, String name) {
@@ -201,6 +206,8 @@ public final class NexusPackets {
         registrar.playToServer(OverwatchActionPayload.TYPE, OverwatchActionPayload.STREAM_CODEC, NexusPackets::handleOverwatchAction);
         registrar.playToClient(OverwatchSyncPayload.TYPE, OverwatchSyncPayload.STREAM_CODEC, NexusPackets::handleOverwatchSync);
         registrar.playToClient(WorldPingSyncPayload.TYPE, WorldPingSyncPayload.STREAM_CODEC, NexusPackets::handleWorldPingSync);
+        registrar.playToClient(OpenHackingScreenPayload.TYPE, OpenHackingScreenPayload.STREAM_CODEC, NexusPackets::handleOpenHackingScreen);
+        registrar.playToServer(InfectedHackCompletePayload.TYPE, InfectedHackCompletePayload.STREAM_CODEC, NexusPackets::handleInfectedHackComplete);
     }
 
     private static void handleGateConfig(GateConfigPayload payload, IPayloadContext ctx) {
@@ -1168,5 +1175,54 @@ public final class NexusPackets {
 
     private static void handleWorldPingSync(WorldPingSyncPayload payload, IPayloadContext ctx) {
         ctx.enqueueWork(() -> worldPingHandler.accept(payload));
+    }
+
+    public record OpenHackingScreenPayload(BlockPos corePos, int tier, float angle) implements CustomPacketPayload {
+        public static final Type<OpenHackingScreenPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "open_hacking_screen"));
+
+        public static final StreamCodec<FriendlyByteBuf, OpenHackingScreenPayload> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, OpenHackingScreenPayload::corePos,
+                ByteBufCodecs.VAR_INT, OpenHackingScreenPayload::tier,
+                ByteBufCodecs.FLOAT, OpenHackingScreenPayload::angle,
+                OpenHackingScreenPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record InfectedHackCompletePayload(BlockPos corePos, float angle) implements CustomPacketPayload {
+        public static final Type<InfectedHackCompletePayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "infected_hack_complete"));
+
+        public static final StreamCodec<FriendlyByteBuf, InfectedHackCompletePayload> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, InfectedHackCompletePayload::corePos,
+                ByteBufCodecs.FLOAT, InfectedHackCompletePayload::angle,
+                InfectedHackCompletePayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    private static void handleOpenHackingScreen(OpenHackingScreenPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> openHackingScreenHandler.accept(payload));
+    }
+
+    private static void handleInfectedHackComplete(InfectedHackCompletePayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            if (!(ctx.player() instanceof ServerPlayer sp) || !(sp.level() instanceof net.minecraft.server.level.ServerLevel sl)) return;
+            if (!sl.isLoaded(payload.corePos())) return;
+            if (!(sl.getBlockEntity(payload.corePos()) instanceof com.basenexus.block.InfectedCoreBlockEntity core)) return;
+            if (!core.isShieldActive()) return;
+            double maxDist = core.getShieldRadius() + 12.0D;
+            if (sp.position().distanceToSqr(payload.corePos().getCenter()) > maxDist * maxDist) return;
+            boolean holdingDevice = sp.getMainHandItem().is(BaseNexusMod.HACKING_DEVICE.get())
+                    || sp.getOffhandItem().is(BaseNexusMod.HACKING_DEVICE.get());
+            if (!holdingDevice && !sp.isCreative()) return;
+
+            core.openBreach(sl, payload.angle(), com.basenexus.block.InfectedCoreBlockEntity.BREACH_DURATION_TICKS);
+        });
     }
 }
