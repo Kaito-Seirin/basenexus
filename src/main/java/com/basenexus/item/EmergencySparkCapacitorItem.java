@@ -1,9 +1,7 @@
 package com.basenexus.item;
 
 import com.basenexus.block.BaseCoreBlockEntity;
-import com.basenexus.block.NexusCapacitorBlockEntity;
 import com.basenexus.block.NexusDummyBlockEntity;
-import com.basenexus.block.PowerRelayPoleBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -48,21 +46,19 @@ public class EmergencySparkCapacitorItem extends Item {
         int injected = 0;
         if (be instanceof BaseCoreBlockEntity core) {
             injected = core.receiveEnergy(INJECT_FE);
-        } else if (be instanceof PowerRelayPoleBlockEntity || be instanceof NexusCapacitorBlockEntity) {
-            IEnergyStorage es = sl.getCapability(Capabilities.EnergyStorage.BLOCK, pos, null);
+        } else {
+            IEnergyStorage es = sl.getCapability(Capabilities.EnergyStorage.BLOCK, pos, ctx.getClickedFace());
+            if (es == null || !es.canReceive()) {
+                es = sl.getCapability(Capabilities.EnergyStorage.BLOCK, pos, null);
+            }
             if (es != null && es.canReceive()) {
                 int remaining = INJECT_FE;
-                for (int i = 0; i < 64 && remaining > 0; i++) {
+                for (int i = 0; i < 512 && remaining > 0; i++) {
                     int added = es.receiveEnergy(remaining, false);
                     if (added <= 0) break;
                     injected += added;
                     remaining -= added;
                 }
-            }
-        } else {
-            IEnergyStorage es = sl.getCapability(Capabilities.EnergyStorage.BLOCK, pos, ctx.getClickedFace());
-            if (es != null && es.canReceive()) {
-                injected = es.receiveEnergy(INJECT_FE, false);
             }
         }
 

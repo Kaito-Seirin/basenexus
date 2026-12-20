@@ -8,8 +8,11 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -66,15 +69,52 @@ public class CreateKineticTurretPedestalBlockEntity extends GeneratingKineticBlo
         return RPM_PRESETS[Math.max(0, Math.min(RPM_PRESETS.length - 1, rpmPresetIdx))];
     }
 
+    private int getTotalBufferedAmmo() {
+        int total = 0;
+        for (int i = 0; i < ammoBuffer.getSlots(); i++) {
+            ItemStack st = ammoBuffer.getStackInSlot(i);
+            if (!st.isEmpty()) total += st.getCount();
+        }
+        return total;
+    }
+
+    private List<IItemHandler> findAdjacentItemHandlers(ServerLevel sl) {
+        List<IItemHandler> handlers = new ArrayList<>();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -2; dy <= 1; dy++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    if (dx == 0 && dy == 0 && dz == 0) continue;
+                    BlockPos check = worldPosition.offset(dx, dy, dz);
+                    if (!sl.isLoaded(check)) continue;
+                    IItemHandler h = sl.getCapability(Capabilities.ItemHandler.BLOCK, check, null);
+                    if (h != null && h != ammoBuffer && h.getSlots() > 0) {
+                        handlers.add(h);
+                    }
+                }
+            }
+        }
+        return handlers;
+    }
+
     public void cycleTargetRpm(Player player) {
         rpmPresetIdx = (rpmPresetIdx + 1) % RPM_PRESETS.length;
         updateGeneratedRotation();
         setChanged();
-        String turretInfo = (level instanceof ServerLevel sl) ? TaczTurretsCompat.describeTurretAt(sl, worldPosition) : "";
+        String turretInfo = "";
+        int adjContainers = 0;
+        if (level instanceof ServerLevel sl) {
+            sl.playSound(null, worldPosition, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.7F, 1.1F);
+            turretInfo = TaczTurretsCompat.describeTurretAt(sl, worldPosition);
+            adjContainers = findAdjacentItemHandlers(sl).size();
+        }
+        int totalAmmo = getTotalBufferedAmmo();
+        String ammoInfo = " §7| Патроны: §e" + totalAmmo
+                + (adjContainers > 0 ? " §a(Авто-подача: " + adjContainers + ")" : " §7(Авто-подача: нет)");
         player.displayClientMessage(Component.literal(
                 "§6[Пьедестал турели] §fЦель: §e" + getTargetRpm() + " RPM §7| FE: §e"
                         + energy.getEnergyStored() + "/" + energy.getMaxEnergyStored()
-                        + (powered ? " §a[ПИТАНИЕ OK]" : " §c[ПОДКЛЮЧИТЕ КАБЕЛЬ FE]") + turretInfo
+                        + (powered ? " §a[ПИТАНИЕ OK]" : " §c[ПОДКЛЮЧИТЕ КАБЕЛЬ FE]")
+                        + ammoInfo + turretInfo
         ), true);
     }
 
@@ -113,19 +153,7 @@ public class CreateKineticTurretPedestalBlockEntity extends GeneratingKineticBlo
             if (turret != null) {
                 List<IItemHandler> localSources = new ArrayList<>();
                 localSources.add(ammoBuffer);
-                for (int dx = -2; dx <= 2; dx++) {
-                    for (int dy = -2; dy <= 1; dy++) {
-                        for (int dz = -2; dz <= 2; dz++) {
-                            if (dx == 0 && dy == 0 && dz == 0) continue;
-                            BlockPos check = worldPosition.offset(dx, dy, dz);
-                            if (!sl.isLoaded(check)) continue;
-                            IItemHandler h = sl.getCapability(Capabilities.ItemHandler.BLOCK, check, null);
-                            if (h != null && h != ammoBuffer && h.getSlots() > 0) {
-                                localSources.add(h);
-                            }
-                        }
-                    }
-                }
+                localSources.addAll(findAdjacentItemHandlers(sl));
                 TaczTurretsCompat.refillTurretFromHandlers(turret, localSources, 32);
             }
         }

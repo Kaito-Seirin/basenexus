@@ -358,13 +358,21 @@ public class SporeVivariumBlockEntity extends BlockEntity implements GeoBlockEnt
                 viv.notifyNearby(sl, Component.translatable("message.basenexus.vivarium.blackout_warning")
                         .withStyle(ChatFormatting.RED));
             }
-            viv.unpoweredTicks += 4;
+            viv.unpoweredTicks += 2;
         }
 
         if (viv.tickCounter % 20 == 0) {
+            float leakRatio = Math.min(1.0F, viv.unpoweredTicks / (float) BREACH_THRESHOLD_TICKS);
             sl.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5, pos.getY() + 2.0, pos.getZ() + 0.5,
                     6, 0.6, 0.8, 0.6, 0.03);
-            sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7F, 0.6F);
+            sl.sendParticles(ParticleTypes.CRIMSON_SPORE, pos.getX() + 0.5, pos.getY() + 2.0, pos.getZ() + 0.5,
+                    8 + (int) (leakRatio * 14), 0.7, 0.9, 0.7, 0.04);
+            sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 0.7F, 0.6F + leakRatio * 0.4F);
+            if (viv.unpoweredTicks >= (BREACH_THRESHOLD_TICKS * 4) / 5) {
+                sl.playSound(null, pos, BaseNexusMod.SIREN_ALARM_SOUND.get(), SoundSource.BLOCKS, 1.2F, 1.35F);
+            } else if (viv.unpoweredTicks >= BREACH_THRESHOLD_TICKS / 2) {
+                sl.playSound(null, pos, BaseNexusMod.SIREN_ALARM_SOUND.get(), SoundSource.BLOCKS, 1.0F, 1.0F);
+            }
         }
 
         if (viv.unpoweredTicks >= BREACH_THRESHOLD_TICKS) {
@@ -383,6 +391,9 @@ public class SporeVivariumBlockEntity extends BlockEntity implements GeoBlockEnt
         sl.sendParticles(ParticleTypes.SPORE_BLOSSOM_AIR,
                 worldPosition.getX() + 0.5, worldPosition.getY() + 2.0, worldPosition.getZ() + 0.5,
                 40, 1.5, 1.5, 1.5, 0.1);
+        sl.sendParticles(ParticleTypes.CRIMSON_SPORE,
+                worldPosition.getX() + 0.5, worldPosition.getY() + 2.0, worldPosition.getZ() + 0.5,
+                65, 2.2, 1.8, 2.2, 0.12);
         sl.playSound(null, worldPosition, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 1.4F, 0.7F);
         sl.playSound(null, worldPosition, SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 0.9F, 1.1F);
 
@@ -398,6 +409,10 @@ public class SporeVivariumBlockEntity extends BlockEntity implements GeoBlockEnt
                     if (spawned instanceof Mob mob) {
                         mob.finalizeSpawn(sl, sl.getCurrentDifficultyAt(spawnPos), MobSpawnType.TRIGGERED, null);
                         mob.setPersistenceRequired();
+                        Player nearest = sl.getNearestPlayer(spawned, 48.0D);
+                        if (nearest != null && !nearest.isCreative() && !nearest.isSpectator()) {
+                            mob.setTarget(nearest);
+                        }
                     }
                     if (spawned instanceof LivingEntity living) {
                         living.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 400, 0));

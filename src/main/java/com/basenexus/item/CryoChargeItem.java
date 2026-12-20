@@ -53,7 +53,19 @@ public class CryoChargeItem extends Item {
             }
 
             sl.sendParticles(ParticleTypes.SNOWFLAKE, player.getX(), player.getY() + 1.0D, player.getZ(), 70, 3.5, 1.5, 3.5, 0.08);
+            double[] ringRadii = {2.5D, 5.0D, 8.0D};
+            for (double r : ringRadii) {
+                int count = (int) Math.round(r * 6.0D);
+                for (int i = 0; i < count; i++) {
+                    double angle = (i / (double) count) * Math.PI * 2.0D;
+                    double px = player.getX() + Math.cos(angle) * r;
+                    double pz = player.getZ() + Math.sin(angle) * r;
+                    sl.sendParticles(ParticleTypes.SNOWFLAKE, px, player.getY() + 0.5D, pz, 1, 0.08, 0.15, 0.08, 0.04);
+                }
+            }
             sl.playSound(null, player.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.0F, 1.5F);
+            sl.playSound(null, player.blockPosition(), SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 1.0F, 1.0F);
+            sl.playSound(null, player.blockPosition(), SoundEvents.POWDER_SNOW_BREAK, SoundSource.PLAYERS, 1.0F, 0.9F);
             player.displayClientMessage(Component.translatable(
                     quenched ? "message.basenexus.cryo_charge.quenched" : "message.basenexus.cryo_charge.frost"), true);
             player.getCooldowns().addCooldown(this, 20);

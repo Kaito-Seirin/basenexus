@@ -7,6 +7,7 @@ import com.basenexus.block.TelemetryMonitorBlockEntity;
 import com.basenexus.compat.ModIntegrations;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -35,6 +36,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -48,6 +50,8 @@ import java.util.List;
  */
 public class JtacDesignatorItem extends Item {
     public static final double MAX_RANGE = 160.0D;
+    private static final DustParticleOptions LASER_TRACER = new DustParticleOptions(new Vector3f(1.0F, 0.25F, 0.05F), 0.65F);
+    private static final DustParticleOptions IMPACT_MARKER = new DustParticleOptions(new Vector3f(1.0F, 0.45F, 0.05F), 1.25F);
 
     public JtacDesignatorItem() {
         super(new Properties().stacksTo(1).rarity(Rarity.RARE));
@@ -96,6 +100,8 @@ public class JtacDesignatorItem extends Item {
 
         if (player.isShiftKeyDown()) {
             deployAcousticFlare(sl, targetVec, cluster);
+        } else {
+            drawLaserTracer(sl, player, targetVec);
         }
 
         BaseCoreBlockEntity core = BaseCoreRegistry.findNearestCore(sl, player.blockPosition(), 192.0D);
@@ -130,6 +136,25 @@ public class JtacDesignatorItem extends Item {
         sl.playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8F, 1.4F);
         player.getCooldowns().addCooldown(this, 15);
         return InteractionResultHolder.sidedSuccess(stack, false);
+    }
+
+    private static void drawLaserTracer(ServerLevel sl, Player player, Vec3 targetVec) {
+        Vec3 from = player.getEyePosition().add(player.getLookAngle().scale(0.6D));
+        Vec3 delta = targetVec.subtract(from);
+        double len = delta.length();
+        int steps = Math.max(8, Math.min(64, (int) Math.ceil(len * 1.5D)));
+
+        for (ServerPlayer sp : sl.players()) {
+            if (sp.distanceToSqr(targetVec) <= 180.0D * 180.0D || sp == player) {
+                for (int i = 1; i <= steps; i++) {
+                    double t = i / (double) steps;
+                    Vec3 p = from.add(delta.scale(t));
+                    sl.sendParticles(sp, LASER_TRACER, true, p.x, p.y, p.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+                }
+                sl.sendParticles(sp, IMPACT_MARKER, true, targetVec.x, targetVec.y + 0.1D, targetVec.z, 8, 0.18D, 0.18D, 0.18D, 0.0D);
+            }
+        }
+        sl.playSound(null, player.blockPosition(), SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.PLAYERS, 0.85F, 1.75F);
     }
 
     private static void deployAcousticFlare(ServerLevel sl, Vec3 targetVec, List<LivingEntity> cluster) {
@@ -283,7 +308,8 @@ public class JtacDesignatorItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("tooltip.basenexus.jtac_designator"));
+        tooltip.add(Component.literal("§7ПКМ (до 160м): §cлазерный целеуказатель §7+ баллистический расчёт"));
+        tooltip.add(Component.literal("§7Shift+ПКМ: §6акустический маяк-флаер §7+ §eGlowing §7на врагах"));
         if (hasSavedTarget(stack)) {
             BlockPos p = getSavedTarget(stack);
             tooltip.add(Component.literal("§7Last Target: §e" + p.getX() + ", " + p.getY() + ", " + p.getZ()));

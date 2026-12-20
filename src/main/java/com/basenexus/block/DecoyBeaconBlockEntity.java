@@ -50,6 +50,7 @@ public class DecoyBeaconBlockEntity extends BlockEntity implements GeoBlockEntit
     private int energyStored = 0;
     private boolean enabled = true;
     private boolean broadcasting = false;
+    private int lastLuredCount = 0;
 
     private final IEnergyStorage energyStorage = new IEnergyStorage() {
         @Override
@@ -104,10 +105,13 @@ public class DecoyBeaconBlockEntity extends BlockEntity implements GeoBlockEntit
         enabled = !enabled;
         if (!enabled) {
             broadcasting = false;
+            lastLuredCount = 0;
             unregisterDecoy();
+        } else if (level instanceof ServerLevel sl && energyStored >= FE_PER_TICK) {
+            lastLuredCount = lureHostiles(sl, worldPosition);
         }
         player.displayClientMessage(Component.literal(enabled
-                ? "§b[Маяк-приманка] §aВКЛ §7(FE: " + energyStored + "/" + MAX_ENERGY + ")"
+                ? "§b[Маяк-приманка] §aВКЛ §7(FE: " + energyStored + "/" + MAX_ENERGY + " | §eПриманено врагов: §f" + lastLuredCount + "§7)"
                 : "§b[Маяк-приманка] §7ВЫКЛ"), true);
         markDirtyAndSync();
     }
@@ -155,6 +159,7 @@ public class DecoyBeaconBlockEntity extends BlockEntity implements GeoBlockEntit
                 && beacon.energyStored >= FE_PER_TICK;
 
         if (!shouldBroadcast) {
+            beacon.lastLuredCount = 0;
             if (beacon.broadcasting) {
                 beacon.broadcasting = false;
                 beacon.unregisterDecoy();
@@ -174,18 +179,38 @@ public class DecoyBeaconBlockEntity extends BlockEntity implements GeoBlockEntit
 
         if (sl.getGameTime() % 20L == 0L) {
             sl.sendParticles(ParticleTypes.SONIC_BOOM, pos.getX() + 0.5D, pos.getY() + 1.1D, pos.getZ() + 0.5D, 1, 0, 0, 0, 0);
-            sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, 0.7F, 0.65F);
+            double ringRadius = 2.0D + ((sl.getGameTime() / 20L) % 4L) * 1.5D;
+            int ringPoints = 24;
+            for (int i = 0; i < ringPoints; i++) {
+                double angle = (Math.PI * 2.0D * i) / ringPoints;
+                double rx = pos.getX() + 0.5D + Math.cos(angle) * ringRadius;
+                double rz = pos.getZ() + 0.5D + Math.sin(angle) * ringRadius;
+                sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, rx, pos.getY() + 0.15D, rz, 1, 0.02D, 0.02D, 0.02D, 0.0D);
+            }
+            sl.playSound(null, pos, SoundEvents.BEACON_AMBIENT, SoundSource.BLOCKS, 0.85F, 0.65F);
+            sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_DIDGERIDOO.value(), SoundSource.BLOCKS, 0.75F, 0.55F);
 
-            AABB scan = new AABB(pos).inflate(LURE_RADIUS);
-            for (Mob mob : sl.getEntitiesOfClass(Mob.class, scan)) {
-                if (!mob.isAlive()) continue;
-                if (mob instanceof Enemy || ModIntegrations.isSporeEntity(mob) || ModIntegrations.isHordeEntity(mob)) {
-                    if (mob.getTarget() == null || mob.distanceToSqr(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D) < 36.0D * 36.0D) {
-                        mob.getNavigation().moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 1.15D);
-                    }
+            beacon.lastLuredCount = lureHostiles(sl, pos);
+        }
+    }
+
+    private static int lureHostiles(ServerLevel sl, BlockPos pos) {
+        int lured = 0;
+        AABB scan = new AABB(pos).inflate(LURE_RADIUS);
+        double cx = pos.getX() + 0.5D;
+        double cy = pos.getY();
+        double cz = pos.getZ() + 0.5D;
+        for (Mob mob : sl.getEntitiesOfClass(Mob.class, scan)) {
+            if (!mob.isAlive()) continue;
+            if (mob instanceof Enemy || ModIntegrations.isSporeEntity(mob) || ModIntegrations.isHordeEntity(mob)) {
+                if (mob.getTarget() != null && mob.getTarget().distanceToSqr(mob) > 8.0D * 8.0D) {
+                    mob.setTarget(null);
                 }
+                mob.getNavigation().moveTo(cx, cy, cz, 1.2D);
+                lured++;
             }
         }
+        return lured;
     }
 
     @Override

@@ -3,12 +3,15 @@ package com.basenexus.block;
 import com.basenexus.BaseNexusMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -45,6 +48,10 @@ public class IffTransponderBlockEntity extends BlockEntity implements GeoBlockEn
             BaseCoreBlockEntity nearest = BaseCoreRegistry.findNearestCore(sl, worldPosition, 256.0D);
             if (nearest != null && nearest.isOwnerOrAlly(player.getUUID())) {
                 this.linkedCorePos = nearest.getBlockPos().immutable();
+                sl.playSound(null, worldPosition, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 0.85F, 1.25F);
+                sl.sendParticles(ParticleTypes.END_ROD,
+                        worldPosition.getX() + 0.5D, worldPosition.getY() + 0.9D, worldPosition.getZ() + 0.5D,
+                        12, 0.25, 0.35, 0.25, 0.03);
             }
         }
         markDirtyAndSync();
@@ -54,13 +61,24 @@ public class IffTransponderBlockEntity extends BlockEntity implements GeoBlockEn
         if (ownerUuid == null) {
             ownerUuid = player.getUUID();
         }
+        boolean newlyLinked = false;
         if (linkedCorePos == null && level instanceof ServerLevel sl) {
             BaseCoreBlockEntity nearest = BaseCoreRegistry.findNearestCore(sl, worldPosition, 512.0D);
             if (nearest != null && nearest.isOwnerOrAlly(player.getUUID())) {
                 linkedCorePos = nearest.getBlockPos().immutable();
+                newlyLinked = true;
             }
         }
         enabled = !enabled;
+        if (level instanceof ServerLevel sl) {
+            sl.playSound(null, worldPosition, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.7F, enabled ? 1.2F : 0.8F);
+            if (enabled || newlyLinked) {
+                sl.playSound(null, worldPosition, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 0.8F, 1.25F);
+            }
+            sl.sendParticles(ParticleTypes.END_ROD,
+                    worldPosition.getX() + 0.5D, worldPosition.getY() + 0.9D, worldPosition.getZ() + 0.5D,
+                    enabled ? 12 : 4, 0.25, 0.35, 0.25, 0.03);
+        }
         String coreStr = linkedCorePos != null
                 ? ("Ядро [" + linkedCorePos.getX() + ", " + linkedCorePos.getY() + ", " + linkedCorePos.getZ() + "]")
                 : "Свой/Союзник (авто-IFF)";

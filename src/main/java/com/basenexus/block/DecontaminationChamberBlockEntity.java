@@ -188,6 +188,7 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
         active = true;
         cycleTicks = 0;
         if (level instanceof ServerLevel sl) {
+            sl.playSound(null, worldPosition, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 1.2F, 0.8F);
             sl.playSound(null, worldPosition, BaseNexusMod.SIREN_ALARM_SOUND.get(), SoundSource.BLOCKS, 1.4F, 1.1F);
         }
         if (player != null) {
@@ -225,6 +226,14 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
 
         chamber.energyStored -= FE_PER_TICK;
         chamber.cycleTicks++;
+
+        // Live countdown in actionbar for player(s) inside
+        if (chamber.cycleTicks % 20 == 1) {
+            int secLeft = Math.max(1, (CYCLE_DURATION - chamber.cycleTicks + 19) / 20);
+            for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, interiorBox)) {
+                sp.displayClientMessage(Component.literal("§b[Дезинфекция]: §fОчистка... §e" + secLeft + "с"), true);
+            }
+        }
 
         // UV & steam particles inside chamber
         if (sl.getGameTime() % 4L == 0L) {
@@ -265,10 +274,9 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
         double cy = worldPosition.getY() + 1.4D;
         double cz = worldPosition.getZ() + 0.5D;
         sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, cx, cy, cz, 24, 0.6, 0.7, 0.6, 0.08);
+        sl.sendParticles(ParticleTypes.CLOUD, cx, cy, cz, 28, 0.8, 0.7, 0.8, 0.08);
+        sl.playSound(null, worldPosition, SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1.1F, 0.95F);
         sl.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.1F, 1.35F);
-        if (curedPlayers == 0) {
-            sl.sendParticles(ParticleTypes.CLOUD, cx, cy, cz, 16, 0.6, 0.6, 0.6, 0.05);
-        }
         markDirtyAndSync();
     }
 
@@ -389,7 +397,7 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
             Direction facing = getBlockState().hasProperty(DecontaminationChamberBlock.FACING)
                     ? getBlockState().getValue(DecontaminationChamberBlock.FACING)
                     : Direction.NORTH;
-            if (dx == facing.getStepX() && dz == facing.getStepZ()) {
+            if (!active && dx == facing.getStepX() && dz == facing.getStepZ()) {
                 return Shapes.empty();
             }
         }

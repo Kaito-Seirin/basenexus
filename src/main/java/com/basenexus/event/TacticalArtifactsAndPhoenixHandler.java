@@ -8,6 +8,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -160,13 +162,12 @@ public class TacticalArtifactsAndPhoenixHandler {
                     proj.discard();
                 }
             }
+            if (dome.ticksRemaining == 60) {
+                sl.playSound(null, dome.center.x, dome.center.y, dome.center.z,
+                        SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.BLOCKS, 1.0F, 1.6F);
+            }
             if (dome.ticksRemaining % 5 == 0) {
-                for (int i = 0; i < 12; i++) {
-                    double angle = (i / 12.0D) * Math.PI * 2.0D;
-                    double px = dome.center.x + Math.cos(angle) * AEGIS_RADIUS;
-                    double pz = dome.center.z + Math.sin(angle) * AEGIS_RADIUS;
-                    sl.sendParticles(ParticleTypes.END_ROD, px, dome.center.y + 0.8D, pz, 1, 0.0, 0.2, 0.0, 0.01);
-                }
+                renderAegisShell(sl, dome.center);
             }
         }
 
@@ -178,6 +179,24 @@ public class TacticalArtifactsAndPhoenixHandler {
                 taskIt.remove();
             }
         }
+    }
+
+    private static void renderAegisShell(ServerLevel sl, Vec3 center) {
+        double[] latAngles = {-0.40D, 0.0D, 0.58D, 1.10D};
+        int[] pointCounts = {8, 16, 12, 6};
+        for (int rIdx = 0; rIdx < latAngles.length; rIdx++) {
+            double lat = latAngles[rIdx];
+            double ringR = Math.cos(lat) * AEGIS_RADIUS;
+            double py = center.y + Math.sin(lat) * AEGIS_RADIUS;
+            int count = pointCounts[rIdx];
+            for (int i = 0; i < count; i++) {
+                double angle = (i / (double) count) * Math.PI * 2.0D;
+                double px = center.x + Math.cos(angle) * ringR;
+                double pz = center.z + Math.sin(angle) * ringR;
+                sl.sendParticles(ParticleTypes.END_ROD, px, py, pz, 1, 0.0, 0.0, 0.0, 0.0);
+            }
+        }
+        sl.sendParticles(ParticleTypes.END_ROD, center.x, center.y + AEGIS_RADIUS, center.z, 1, 0.0, 0.0, 0.0, 0.0);
     }
 
     @SubscribeEvent

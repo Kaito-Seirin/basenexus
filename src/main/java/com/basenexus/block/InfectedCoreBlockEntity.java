@@ -334,8 +334,12 @@ public class InfectedCoreBlockEntity extends BlockEntity implements GeoBlockEnti
         double bx = worldPosition.getX() + 0.5D + Math.cos(angle) * r;
         double by = worldPosition.getY() + 1.5D;
         double bz = worldPosition.getZ() + 0.5D + Math.sin(angle) * r;
-        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, bx, by, bz, 30, 1.5D, 1.5D, 1.5D, 0.1D);
-        sl.playSound(null, BlockPos.containing(bx, by, bz), BaseNexusMod.SHIELD_DISABLE_SOUND.get(), SoundSource.HOSTILE, 1.4F, 0.8F);
+        BlockPos breachPos = BlockPos.containing(bx, by, bz);
+        sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, bx, by, bz, 2, 0.6D, 0.6D, 0.6D, 0.0D);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, bx, by, bz, 45, 2.0D, 2.0D, 2.0D, 0.15D);
+        sl.sendParticles(ParticleTypes.CRIMSON_SPORE, bx, by, bz, 35, 2.0D, 2.0D, 2.0D, 0.08D);
+        sl.playSound(null, breachPos, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.4F, 0.9F);
+        sl.playSound(null, breachPos, BaseNexusMod.SHIELD_DISABLE_SOUND.get(), SoundSource.HOSTILE, 1.4F, 0.8F);
         notifyNearbyPlayers(sl, "§a[Взлом завершён]: §fСектор багрового щита прорван на " + (ticks / 20) + " сек!", 64.0D);
     }
 
@@ -353,6 +357,13 @@ public class InfectedCoreBlockEntity extends BlockEntity implements GeoBlockEnti
         setChanged();
         syncToClients(sl);
 
+        double cx = worldPosition.getX() + 0.5D;
+        double cy = worldPosition.getY() + 1.2D;
+        double cz = worldPosition.getZ() + 0.5D;
+        sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy, cz, 2, 0.8D, 0.8D, 0.8D, 0.0D);
+        sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, cx, cy, cz, 35, 1.8D, 1.5D, 1.8D, 0.1D);
+        sl.sendParticles(ParticleTypes.CRIMSON_SPORE, cx, cy, cz, 40, 2.2D, 1.5D, 2.2D, 0.08D);
+        sl.playSound(null, worldPosition, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.5F, 0.75F);
         sl.playSound(null, worldPosition, BaseNexusMod.SIREN_ALARM_SOUND.get(), SoundSource.BLOCKS, 1.5F, 0.9F);
         notifyNearbyPlayers(sl, "§4[КОД ЛИКВИДАЦИИ ПРИНЯТ]: §cДетонация Заражённого Ядра через 20 сек!", 64.0D);
         spawnGuardianDefenders(sl, player, 3);
@@ -428,6 +439,8 @@ public class InfectedCoreBlockEntity extends BlockEntity implements GeoBlockEnti
             }
         }
 
+        sl.playSound(null, target.blockPosition(), SoundEvents.EVOKER_PREPARE_SUMMON, SoundSource.HOSTILE, 1.2F, 0.85F);
+
         for (int i = 0; i < count; i++) {
             double ang = sl.random.nextDouble() * Math.PI * 2.0D;
             double dist = 4.0D + sl.random.nextDouble() * 4.0D;
@@ -453,7 +466,10 @@ public class InfectedCoreBlockEntity extends BlockEntity implements GeoBlockEnti
                 }
                 mob.setTarget(target);
                 sl.addFreshEntity(mob);
-                sl.sendParticles(ParticleTypes.CRIMSON_SPORE, mob.getX(), mob.getY() + 1.0D, mob.getZ(), 10, 0.3D, 0.5D, 0.3D, 0.03D);
+                sl.sendParticles(ParticleTypes.CRIMSON_SPORE, mob.getX(), mob.getY() + 1.0D, mob.getZ(), 18, 0.45D, 0.6D, 0.45D, 0.04D);
+                sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, mob.getX(), mob.getY() + 0.8D, mob.getZ(), 8, 0.3D, 0.4D, 0.3D, 0.03D);
+                sl.sendParticles(ParticleTypes.EXPLOSION, mob.getX(), mob.getY() + 1.0D, mob.getZ(), 1, 0.1D, 0.1D, 0.1D, 0.0D);
+                sl.playSound(null, spawnPos, SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.HOSTILE, 0.8F, 0.7F);
             }
         }
     }

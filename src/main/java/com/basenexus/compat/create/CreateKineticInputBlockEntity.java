@@ -12,6 +12,8 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -109,12 +111,38 @@ public class CreateKineticInputBlockEntity extends KineticBlockEntity implements
         return Math.max(1, Math.round(base * ocMult * BaseNexusConfig.KINETIC_FE_MULTIPLIER.get().floatValue()));
     }
 
+    private boolean hasAdjacentCoolingFan(boolean requireActiveSpeed) {
+        if (level == null) return false;
+        for (Direction dir : Direction.values()) {
+            BlockPos adj = worldPosition.relative(dir);
+            if (level.isLoaded(adj) && level.getBlockEntity(adj) instanceof EncasedFanBlockEntity fan) {
+                if (!requireActiveSpeed || Math.abs(fan.getSpeed()) >= 16.0F) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public void sendStatusMessage(Player player) {
-        String coreStatus = getLinkedCore() != null ? "§aПривязан к Ядру" : "§cЯдро не найдено";
+        float absRpm = Math.abs(getSpeed());
+        String ocStr = absRpm >= 224.0F ? " §d[Разгон +45%]" : (absRpm >= 128.0F ? " §b[Разгон +25%]" : "");
+        BaseCoreBlockEntity core = getLinkedCore();
+        String coreStatus = core != null ? "§aПривязан к Ядру" : "§cЯдро не найдено";
+        String fanStatus;
+        if (hasAdjacentCoolingFan(true)) {
+            boolean activelyCooling = core != null && core.getOverheatProgress() > 0.0F;
+            fanStatus = activelyCooling ? " §b| §3Вентилятор: ОХЛАЖДЕНИЕ" : " §b| §3Вентилятор: OK";
+        } else if (hasAdjacentCoolingFan(false)) {
+            fanStatus = " §7| Вентилятор: <16 RPM";
+        } else {
+            fanStatus = " §7| Вентилятор: нет";
+        }
         player.displayClientMessage(Component.literal("§6[Кинетический ввод Create] " + coreStatus
-                + " §7| §fRPM: §e" + Math.round(Math.abs(getSpeed()))
+                + " §7| §fRPM: §e" + Math.round(absRpm) + ocStr
                 + " §7| §a+" + lastFePerTick + " FE/тик"
-                + " §7| §eБуфер: " + energyStorage.getEnergyStored() + "/" + energyStorage.getMaxEnergyStored()), true);
+                + " §7| §eБуфер: " + energyStorage.getEnergyStored() + "/" + energyStorage.getMaxEnergyStored()
+                + fanStatus), true);
     }
 
     public void linkToCore(BaseCoreBlockEntity core) {
@@ -157,17 +185,14 @@ public class CreateKineticInputBlockEntity extends KineticBlockEntity implements
         }
 
         // #3 Create Encased Fan active cooling for linked Core overheat
-        if (sl.getGameTime() % 5L == 0L) {
-            for (Direction dir : Direction.values()) {
-                BlockPos adj = worldPosition.relative(dir);
-                if (sl.isLoaded(adj) && sl.getBlockEntity(adj) instanceof EncasedFanBlockEntity fan
-                        && Math.abs(fan.getSpeed()) >= 16.0F) {
-                    BaseCoreBlockEntity core = getLinkedCore();
-                    if (core != null && core.getOverheatProgress() > 0.0F) {
-                        core.coolOverheat(1.25F);
-                        sl.sendParticles(ParticleTypes.SNOWFLAKE, worldPosition.getX() + 0.5, worldPosition.getY() + 0.8, worldPosition.getZ() + 0.5, 2, 0.25, 0.2, 0.25, 0.02);
-                    }
-                    break;
+        if (sl.getGameTime() % 5L == 0L && hasAdjacentCoolingFan(true)) {
+            BaseCoreBlockEntity core = getLinkedCore();
+            if (core != null && core.getOverheatProgress() > 0.0F) {
+                core.coolOverheat(1.25F);
+                sl.sendParticles(ParticleTypes.SNOWFLAKE, worldPosition.getX() + 0.5, worldPosition.getY() + 0.8, worldPosition.getZ() + 0.5, 2, 0.25, 0.2, 0.25, 0.02);
+                sl.sendParticles(ParticleTypes.CLOUD, worldPosition.getX() + 0.5, worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5, 2, 0.2, 0.15, 0.2, 0.03);
+                if (sl.getGameTime() % 20L == 0L) {
+                    sl.playSound(null, worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.35F, 1.5F);
                 }
             }
         }

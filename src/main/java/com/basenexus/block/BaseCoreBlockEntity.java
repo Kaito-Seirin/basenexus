@@ -573,6 +573,15 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         if (sfx > 0.01F) {
             sl.playSound(null, worldPosition, BaseNexusMod.SHIELD_DISABLE_SOUND.get(), SoundSource.BLOCKS, 1.0F * sfx, 0.85F);
         }
+        sl.sendParticles(ParticleTypes.LARGE_SMOKE,
+                worldPosition.getX() + 0.5D, worldPosition.getY() + 1.2D, worldPosition.getZ() + 0.5D,
+                22, 0.65D, 0.45D, 0.65D, 0.02D);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                worldPosition.getX() + 0.5D, worldPosition.getY() + 0.8D, worldPosition.getZ() + 0.5D,
+                18, 0.55D, 0.35D, 0.55D, 0.05D);
+        sl.sendParticles(ParticleTypes.FALLING_OBSIDIAN_TEAR,
+                worldPosition.getX() + 0.5D, worldPosition.getY() + 1.6D, worldPosition.getZ() + 0.5D,
+                16, 0.6D, 0.25D, 0.6D, 0.0D);
         notifyAllies(sl, Component.literal("§4[БЛЭКАУТ] §cЭнергия истощена — все 4 контура отключены! Сбросьте рубильники A и B в Терминале."));
         markDirtyAndSync();
     }
@@ -1795,8 +1804,18 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             if (core.soloRestartTicks == 0) {
                 core.completeBlackoutReset(sl, null, false);
                 syncNeeded = true;
-            } else if (core.soloRestartTicks % 20 == 0) {
-                syncNeeded = true;
+            } else {
+                if (core.soloRestartTicks % 10 == 0) {
+                    float progress = 1.0F - (core.soloRestartTicks / 100.0F);
+                    float pitch = 0.7F + progress * 0.9F;
+                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                            pos.getX() + 0.5D, pos.getY() + 0.7D, pos.getZ() + 0.5D,
+                            10, 0.45D, 0.45D, 0.45D, 0.06D);
+                    sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.BLOCKS, 0.65F, pitch);
+                }
+                if (core.soloRestartTicks % 20 == 0) {
+                    syncNeeded = true;
+                }
             }
         }
         if (core.hadPowerOnce && !core.blackoutActive && !core.isInoperable() && core.energyStored <= 0 && (core.shieldActive || core.overloaded)) {

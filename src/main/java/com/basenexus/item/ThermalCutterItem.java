@@ -60,9 +60,12 @@ public class ThermalCutterItem extends Item {
 
         if (cable.isBranchDeenergized(sl)) {
             cable.setMyceliumInfected(false);
-            sl.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, 18, 0.25, 0.25, 0.25, 0.04);
-            sl.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5D, pos.getY() + 0.6D, pos.getZ() + 0.5D, 12, 0.2, 0.2, 0.2, 0.02);
-            sl.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.9F, 1.2F);
+            sl.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, 24, 0.3, 0.3, 0.3, 0.05);
+            sl.sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5D, pos.getY() + 0.55D, pos.getZ() + 0.5D, 8, 0.25, 0.25, 0.25, 0.04);
+            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5D, pos.getY() + 0.55D, pos.getZ() + 0.5D, 16, 0.3, 0.3, 0.3, 0.08);
+            sl.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5D, pos.getY() + 0.6D, pos.getZ() + 0.5D, 14, 0.2, 0.2, 0.2, 0.03);
+            sl.playSound(null, pos, SoundEvents.LAVA_EXTINGUISH, SoundSource.PLAYERS, 0.95F, 1.15F);
+            sl.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.7F, 1.35F);
 
             ItemStack sample = createBiomassSample();
             ItemEntity drop = new ItemEntity(sl, pos.getX() + 0.5D, pos.getY() + 0.8D, pos.getZ() + 0.5D, sample);
@@ -113,5 +116,7 @@ public class ThermalCutterItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("tooltip.basenexus.thermal_cutter"));
+        tooltip.add(Component.literal("§c⚠ ОПАСНО: §7резка кабеля под напряжением вызовет §cдуговой разряд §7(урон + отбрасывание)!"));
+        tooltip.add(Component.literal("§7Сначала обесточьте ветку (§fShift+ПКМ §7по кабелю или контур Промзоны)."));
     }
 }

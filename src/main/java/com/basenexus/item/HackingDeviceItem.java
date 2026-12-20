@@ -102,11 +102,35 @@ public class HackingDeviceItem extends Item implements GeoItem {
         // Advance cooperative hack progress (+1 per tick; multiple players stack)
         core.addCooperativeHack(player, angle, 1);
 
-        if (player.tickCount % 10 == 0) {
-            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK,
-                    player.getX(), player.getY() + 1.2D, player.getZ(),
-                    5, 0.3D, 0.3D, 0.3D, 0.04D);
-            sl.playSound(null, player.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.4F, 1.6F);
+        float progress = Math.min(1.0F, core.getHackProgress() / (float) InfectedCoreBlockEntity.HACK_TARGET_TICKS);
+
+        if (player.tickCount % 2 == 0) {
+            Vec3 start = player.position().add(0.0D, 1.15D, 0.0D);
+            Vec3 dirToCore = cPos.subtract(start);
+            double len = dirToCore.length();
+            if (len > 0.1D) {
+                Vec3 unit = dirToCore.scale(1.0D / len);
+                Vec3 shieldWall = len > core.getShieldRadius()
+                        ? cPos.subtract(unit.scale(core.getShieldRadius()))
+                        : cPos;
+                for (int i = 1; i <= 5; i++) {
+                    Vec3 pt = start.lerp(shieldWall, i / 5.0D);
+                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                            pt.x, pt.y, pt.z,
+                            1, 0.05D, 0.05D, 0.05D, 0.01D);
+                }
+                sl.sendParticles(ParticleTypes.END_ROD,
+                        shieldWall.x, shieldWall.y, shieldWall.z,
+                        2, 0.15D, 0.15D, 0.15D, 0.02D);
+            }
+        }
+
+        if (player.tickCount % 6 == 0) {
+            float pitch = 0.75F + progress * 1.15F;
+            sl.playSound(null, player.blockPosition(), SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.PLAYERS, 0.55F, pitch);
+        }
+        if (player.tickCount % 20 == 0) {
+            sl.playSound(null, player.blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 0.5F, 0.8F + progress * 0.8F);
         }
 
         if (core.hasActiveBreach() && core.isInsideBreachSector(player.position())) {

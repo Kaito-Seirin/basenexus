@@ -58,9 +58,14 @@ public class OrbitalSupplyPodBlockEntity extends BlockEntity implements GeoBlock
             sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,
                     pos.getX() + 0.5D, pos.getY() + 1.1D, pos.getZ() + 0.5D,
                     2, 0.15D, 0.25D, 0.15D, 0.02D);
-            sl.sendParticles(ParticleTypes.END_ROD,
-                    pos.getX() + 0.5D, pos.getY() + 1.4D, pos.getZ() + 0.5D,
-                    1, 0.1D, 0.8D, 0.1D, 0.01D);
+            for (int y = 1; y <= 14; y += 2) {
+                sl.sendParticles(ParticleTypes.END_ROD,
+                        pos.getX() + 0.5D, pos.getY() + 0.5D + y, pos.getZ() + 0.5D,
+                        1, 0.06D, 0.2D, 0.06D, 0.005D);
+            }
+        }
+        if (pod.tickCounter % 60 == 0) {
+            sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, 0.45F, 1.5F);
         }
     }
 
@@ -83,7 +88,11 @@ public class OrbitalSupplyPodBlockEntity extends BlockEntity implements GeoBlock
             }
         }
 
-        sl.playSound(null, worldPosition, SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1.1F, 1.2F);
+        sl.playSound(null, worldPosition, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 1.0F, 0.85F);
+        sl.playSound(null, worldPosition, SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1.1F, 1.15F);
+        sl.sendParticles(ParticleTypes.CLOUD,
+                worldPosition.getX() + 0.5D, worldPosition.getY() + 1.0D, worldPosition.getZ() + 0.5D,
+                18, 0.45D, 0.45D, 0.45D, 0.06D);
         sl.sendParticles(ParticleTypes.HAPPY_VILLAGER,
                 worldPosition.getX() + 0.5D, worldPosition.getY() + 1.0D, worldPosition.getZ() + 0.5D,
                 16, 0.4D, 0.4D, 0.4D, 0.05D);

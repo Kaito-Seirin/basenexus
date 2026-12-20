@@ -33,7 +33,7 @@ public class LiquidationCodeItem extends Item implements GeoItem {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("§dСинтезированный триангуляцией код ликвидации."));
-        tooltip.add(Component.literal("§cПКМ по Заражённому Ядру: запускает 20с обратный отсчёт."));
+        tooltip.add(Component.literal("§d[RU] Прорыв багрового щита -> ПКМ по Заражённому Ядру -> удерживать 20с против стражей."));
+        tooltip.add(Component.literal("§7[EN] Breach crimson shield -> Right-Click Infected Core -> hold 20s against guardians."));
     }
 }

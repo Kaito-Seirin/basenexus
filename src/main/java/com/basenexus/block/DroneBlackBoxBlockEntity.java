@@ -147,6 +147,8 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
             }
             if (box.extractionTicks % 20 == 0 && box.extractionTicks > 0) {
                 int sec = (box.extractionTicks + 19) / 20;
+                float pitch = 0.85F + (1.0F - (box.extractionTicks / (float) EXTRACTION_DURATION)) * 0.75F;
+                sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.BLOCKS, 0.75F, pitch);
                 for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, new AABB(pos).inflate(16.0D))) {
                     sp.displayClientMessage(Component.literal("§e[Чёрный ящик] Расшифровка: §f" + sec + "с"), true);
                 }
@@ -200,6 +202,11 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
                 if (target != null) mob.setTarget(target);
                 mob.getNavigation().moveTo(worldPosition.getX() + 0.5, worldPosition.getY(), worldPosition.getZ() + 0.5, 1.25D);
                 sl.addFreshEntity(mob);
+            }
+        }
+        if (count > 0) {
+            for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, new AABB(worldPosition).inflate(32.0D))) {
+                sp.displayClientMessage(Component.literal("§c[Тревога] §eИз спорового бугра прорываются враги (" + count + ")!"), false);
             }
         }
     }
@@ -287,7 +294,8 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
                     new ItemStack(Items.IRON_INGOT, 4));
         }
 
-        sl.playSound(null, worldPosition, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.9F, 1.2F);
+        sl.playSound(null, worldPosition, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.95F, 1.2F);
+        sl.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, 1.0F, 1.5F);
         sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING,
                 worldPosition.getX() + 0.5, worldPosition.getY() + 0.8, worldPosition.getZ() + 0.5,
                 20, 0.4, 0.5, 0.4, 0.1);

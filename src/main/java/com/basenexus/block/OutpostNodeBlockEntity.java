@@ -65,6 +65,9 @@ public class OutpostNodeBlockEntity extends BlockEntity implements GeoBlockEntit
     // Daily Orbital Supply Pod & Triangulation Cooldown
     private int supplyDropTicks = 0;
     private int codeCooldownTicks = 0;
+    private int triangulateTicks = 0;
+    @Nullable
+    private UUID triangulatePlayerUuid = null;
     private int tickCounter = 0;
 
     public OutpostNodeBlockEntity(BlockPos pos, BlockState state) {
@@ -119,6 +122,29 @@ public class OutpostNodeBlockEntity extends BlockEntity implements GeoBlockEntit
         }
 
         if (!node.isActive()) return;
+
+        // Escalating triangulation pulse sequence before awarding liquidation_code
+        if (node.triangulateTicks > 0) {
+            node.triangulateTicks--;
+            if (node.triangulateTicks % 8 == 7) {
+                float progress = 1.0F - (node.triangulateTicks / 40.0F);
+                sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS,
+                        0.9F + progress * 0.4F, 0.85F + progress * 0.85F);
+                sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.BLOCKS,
+                        0.6F, 0.9F + progress * 0.9F);
+                for (double y = 1.5D; y <= 14.0D; y += 1.25D) {
+                    sl.sendParticles(ParticleTypes.END_ROD,
+                            pos.getX() + 0.5D, pos.getY() + y, pos.getZ() + 0.5D,
+                            2, 0.08D, 0.1D, 0.08D, 0.01D);
+                }
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                        pos.getX() + 0.5D, pos.getY() + 1.4D, pos.getZ() + 0.5D,
+                        8, 0.35D, 0.4D, 0.35D, 0.04D);
+            }
+            if (node.triangulateTicks == 0) {
+                node.awardLiquidationCode(sl);
+            }
+        }
 
         // Ambient active beacon ping
         if (node.tickCounter % 40 == 0) {
@@ -195,30 +221,62 @@ public class OutpostNodeBlockEntity extends BlockEntity implements GeoBlockEntit
             player.sendSystemMessage(Component.literal("§b[Триангуляция аванпоста]: §fУзлов: §a" + activeCount
                     + " §7| §fБиомасса: §c" + bestBiomass + " §7| §fОрды: §6" + bestHordes + " §7| §d" + poiText));
 
-            if (codeCooldownTicks <= 0) {
-                ItemStack code = new ItemStack(BaseNexusMod.LIQUIDATION_CODE.get());
-                if (!player.addItem(code)) {
-                    sl.addFreshEntity(new ItemEntity(sl,
-                            worldPosition.getX() + 0.5D, worldPosition.getY() + 1.2D, worldPosition.getZ() + 0.5D, code));
-                }
-                codeCooldownTicks = CODE_SYNTHESIS_COOLDOWN_TICKS;
+            if (triangulateTicks > 0) {
+                player.displayClientMessage(Component.literal("§b[Триангуляция]: §eСинтез кода ликвидации..."), true);
+            } else if (codeCooldownTicks <= 0) {
+                triangulateTicks = 40;
+                triangulatePlayerUuid = player.getUUID();
                 setChanged();
-                sl.playSound(null, worldPosition, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.1F, 1.4F);
-                sl.sendParticles(ParticleTypes.END_ROD,
-                        worldPosition.getX() + 0.5D, worldPosition.getY() + 1.6D, worldPosition.getZ() + 0.5D,
-                        24, 0.4D, 0.6D, 0.4D, 0.08D);
-                player.displayClientMessage(Component.literal("§a[Триангуляция завершена]: §fСинтезирован §dКод ликвидации§f!"), true);
+                sl.playSound(null, worldPosition, SoundEvents.BEACON_AMBIENT, SoundSource.BLOCKS, 1.0F, 1.2F);
+                player.displayClientMessage(Component.literal("§b[Триангуляция]: §eЗапущена синхронизация узлов..."), true);
             } else {
                 int sec = Math.max(1, codeCooldownTicks / 20);
                 player.displayClientMessage(Component.literal("§e[Триангуляция]: §7Повторный синтез кода через " + sec + "с."), true);
             }
         } else {
+            if (activeCount == 1) {
+                if (!bestPoi.equals(BlockPos.ZERO)) {
+                    double dx = bestPoi.getX() - worldPosition.getX();
+                    double dz = bestPoi.getZ() - worldPosition.getZ();
+                    double deg = Math.toDegrees(Math.atan2(dx, -dz));
+                    if (deg < 0.0D) deg += 360.0D;
+                    String[] dirs = {"С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ"};
+                    String dirLabel = dirs[((int) Math.round(deg / 45.0D)) & 7];
+                    int approxDist = Math.max(25, ((int) Math.round(Math.sqrt(dx * dx + dz * dz) / 25.0D)) * 25);
+                    player.sendSystemMessage(Component.literal("§b[Пеленг аванпоста (1/2)]: §7Слабый сигнал Заражённого Ядра: §e"
+                            + dirLabel + " (" + Math.round(deg) + "°)§7, дистанция ~§f" + approxDist + "м§7. Нужен 2-й узел для триангуляции."));
+                } else {
+                    player.sendSystemMessage(Component.literal("§b[Пеленг аванпоста (1/2)]: §7Сигнал Заражённого Ядра не зафиксирован в радиусе 512м."));
+                }
+            }
             int dropRemSec = Math.max(0, (ORBITAL_DROP_INTERVAL_TICKS - supplyDropTicks) / 20);
             player.displayClientMessage(Component.literal(
                     "§b[Аванпост]: §fАктивных узлов: §e" + activeCount + "/2 §7| Разведка: "
                             + (anyRecon ? "§aОК" : "§cНет данных Дрона-разведчика")
                             + " §7| Сброс капсулы: §b" + dropRemSec + "с"), true);
         }
+    }
+
+    private void awardLiquidationCode(ServerLevel sl) {
+        ItemStack code = new ItemStack(BaseNexusMod.LIQUIDATION_CODE.get());
+        Player target = triangulatePlayerUuid != null ? sl.getPlayerByUUID(triangulatePlayerUuid) : null;
+        triangulatePlayerUuid = null;
+        if (target != null) {
+            if (!target.addItem(code)) {
+                sl.addFreshEntity(new ItemEntity(sl,
+                        worldPosition.getX() + 0.5D, worldPosition.getY() + 1.2D, worldPosition.getZ() + 0.5D, code));
+            }
+            target.displayClientMessage(Component.literal("§a[Триангуляция завершена]: §fСинтезирован §dКод ликвидации§f!"), true);
+        } else {
+            sl.addFreshEntity(new ItemEntity(sl,
+                    worldPosition.getX() + 0.5D, worldPosition.getY() + 1.2D, worldPosition.getZ() + 0.5D, code));
+        }
+        codeCooldownTicks = CODE_SYNTHESIS_COOLDOWN_TICKS;
+        setChanged();
+        sl.playSound(null, worldPosition, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.1F, 1.4F);
+        sl.sendParticles(ParticleTypes.END_ROD,
+                worldPosition.getX() + 0.5D, worldPosition.getY() + 1.6D, worldPosition.getZ() + 0.5D,
+                28, 0.4D, 0.8D, 0.4D, 0.08D);
     }
 
     private void spawnOrbitalSupplyPod(ServerLevel sl) {
@@ -232,13 +290,27 @@ public class OutpostNodeBlockEntity extends BlockEntity implements GeoBlockEntit
             if (!sl.isLoaded(dropPos)) continue;
             if (sl.getBlockState(dropPos).canBeReplaced()) {
                 sl.setBlock(dropPos, BaseNexusMod.ORBITAL_SUPPLY_POD_BLOCK.get().defaultBlockState(), Block.UPDATE_ALL);
+                sl.playSound(null, dropPos.above(16), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.BLOCKS, 1.6F, 0.7F);
+                for (int dy = 48; dy >= 1; dy -= 2) {
+                    sl.sendParticles(ParticleTypes.FLAME,
+                            dropPos.getX() + 0.5D, dropPos.getY() + dy, dropPos.getZ() + 0.5D,
+                            3, 0.18D, 0.3D, 0.18D, 0.02D);
+                    sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,
+                            dropPos.getX() + 0.5D, dropPos.getY() + dy, dropPos.getZ() + 0.5D,
+                            2, 0.22D, 0.3D, 0.22D, 0.02D);
+                }
                 sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,
                         dropPos.getX() + 0.5D, dropPos.getY() + 1.0D, dropPos.getZ() + 0.5D,
                         28, 0.8D, 1.5D, 0.8D, 0.04D);
+                sl.sendParticles(ParticleTypes.FLAME,
+                        dropPos.getX() + 0.5D, dropPos.getY() + 0.6D, dropPos.getZ() + 0.5D,
+                        20, 0.6D, 0.4D, 0.6D, 0.08D);
                 sl.sendParticles(ParticleTypes.EXPLOSION,
                         dropPos.getX() + 0.5D, dropPos.getY() + 0.5D, dropPos.getZ() + 0.5D,
                         3, 0.3D, 0.3D, 0.3D, 0.02D);
-                sl.playSound(null, dropPos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.4F, 0.8F);
+                sl.playSound(null, dropPos, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 1.5F, 0.85F);
+                sl.playSound(null, dropPos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 1.3F, 0.65F);
+                sl.playSound(null, dropPos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.2F, 0.9F);
 
                 if (ownerUuid != null) {
                     Player owner = sl.getPlayerByUUID(ownerUuid);
@@ -267,6 +339,8 @@ public class OutpostNodeBlockEntity extends BlockEntity implements GeoBlockEntit
         tag.putLong("LastReconGameTime", lastReconGameTime);
         tag.putInt("SupplyDropTicks", supplyDropTicks);
         tag.putInt("CodeCooldownTicks", codeCooldownTicks);
+        tag.putInt("TriangulateTicks", triangulateTicks);
+        if (triangulatePlayerUuid != null) tag.putUUID("TriangulatePlayer", triangulatePlayerUuid);
     }
 
     @Override
@@ -283,6 +357,8 @@ public class OutpostNodeBlockEntity extends BlockEntity implements GeoBlockEntit
         lastReconGameTime = tag.getLong("LastReconGameTime");
         supplyDropTicks = tag.getInt("SupplyDropTicks");
         codeCooldownTicks = tag.getInt("CodeCooldownTicks");
+        triangulateTicks = Math.max(0, tag.getInt("TriangulateTicks"));
+        triangulatePlayerUuid = tag.hasUUID("TriangulatePlayer") ? tag.getUUID("TriangulatePlayer") : null;
     }
 
     @Override

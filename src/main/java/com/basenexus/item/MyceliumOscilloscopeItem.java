@@ -118,8 +118,20 @@ public class MyceliumOscilloscopeItem extends Item {
             }
 
             if (nearest != null) {
+                BlockPos np = nearest.getBlockPos();
+                boolean nearestSafe = nearest.isBranchDeenergized(sl);
+                DustParticleOptions nearestDust = nearestSafe ? INFECTED_SAFE_PARTICLE : INFECTED_LIVE_PARTICLE;
+                for (int i = 0; i < 12; i++) {
+                    sl.sendParticles(sp, nearestDust, true,
+                            np.getX() + 0.5D, np.getY() + 0.5D + i * 0.35D, np.getZ() + 0.5D,
+                            3, 0.08D, 0.08D, 0.08D, 0.0D);
+                }
+                sl.sendParticles(sp, ParticleTypes.END_ROD, true,
+                        np.getX() + 0.5D, np.getY() + 2.8D, np.getZ() + 0.5D,
+                        6, 0.12D, 0.35D, 0.12D, 0.01D);
+
                 Vec3 from = sp.getEyePosition().add(sp.getLookAngle().scale(0.8D));
-                Vec3 to = Vec3.atCenterOf(nearest.getBlockPos());
+                Vec3 to = Vec3.atCenterOf(np);
                 Vec3 delta = to.subtract(from);
                 int steps = Math.max(6, Math.min(24, (int) (delta.length() * 2.0D)));
                 for (int i = 1; i <= steps; i++) {
@@ -154,5 +166,7 @@ public class MyceliumOscilloscopeItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("tooltip.basenexus.mycelium_oscilloscope"));
+        tooltip.add(Component.literal("§dПурпурный маркер§7 = под напряжением (опасно!)"));
+        tooltip.add(Component.literal("§bБирюзовый маркер§7 = обесточен (безопасно резать)"));
     }
 }

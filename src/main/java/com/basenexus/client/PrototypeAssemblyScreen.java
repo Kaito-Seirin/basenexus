@@ -390,6 +390,22 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
                     g.fill(kx, ky, kx + 48, ky + 26, 0xFF1E2D40);
                     g.renderOutline(kx, ky, 48, 26, 0xFF4488BB);
                 }
+                // Visual remaining-time progress bar
+                boolean showTarget = decryptTicks < MEMORIZE_TICKS;
+                float frac = showTarget
+                        ? Math.max(0.0F, Math.min(1.0F, (MEMORIZE_TICKS - decryptTicks) / (float) MEMORIZE_TICKS))
+                        : Math.max(0.0F, Math.min(1.0F, (MEMORIZE_TICKS + INPUT_TICKS - decryptTicks) / (float) INPUT_TICKS));
+                int barX = px + 20;
+                int barY = py + 164;
+                int barW = 164;
+                int barH = 6;
+                g.fill(barX, barY, barX + barW, barY + barH, 0xFF0A1018);
+                g.renderOutline(barX, barY, barW, barH, 0xFF2E5475);
+                int fillW = Math.round((barW - 2) * frac);
+                int barCol = showTarget ? 0xFFFFDD44 : (frac < 0.25F ? 0xFFFF4444 : 0xFF44FF77);
+                if (fillW > 0) {
+                    g.fill(barX + 1, barY + 1, barX + 1 + fillW, barY + barH - 1, barCol);
+                }
             }
         }
     }
@@ -533,29 +549,43 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
                     for (int i = 0; i < 4; i++) {
                         int ly = py + 44 + i * 32;
                         if (mouseX >= px + 20 && mouseX <= px + 38 && mouseY >= ly && mouseY <= ly + 18) {
-                            if (wireConn[i] < 0) {
-                                selectedLeft = i;
+                            if (wireConn[i] >= 0) {
+                                wireConn[i] = -1;
+                                selectedLeft = -1;
+                                playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.85F);
+                            } else {
+                                selectedLeft = (selectedLeft == i) ? -1 : i;
                                 playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1.2F);
                             }
                             return true;
                         }
                         int ry = py + 44 + i * 32;
-                        if (selectedLeft >= 0 && mouseX >= px + 166 && mouseX <= px + 184 && mouseY >= ry && mouseY <= ry + 18) {
-                            if (leftColors[selectedLeft] != rightColors[i]) {
-                                triggerFail();
+                        if (mouseX >= px + 166 && mouseX <= px + 184 && mouseY >= ry && mouseY <= ry + 18) {
+                            if (selectedLeft >= 0) {
+                                if (leftColors[selectedLeft] != rightColors[i]) {
+                                    triggerFail();
+                                    return true;
+                                }
+                                if (wouldCrossExisting(selectedLeft, i)) {
+                                    triggerFail();
+                                    return true;
+                                }
+                                wireConn[selectedLeft] = i;
+                                selectedLeft = -1;
+                                playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1.35F);
+                                if (wireConn[0] >= 0 && wireConn[1] >= 0 && wireConn[2] >= 0 && wireConn[3] >= 0) {
+                                    triggerWin();
+                                }
                                 return true;
+                            } else {
+                                for (int l = 0; l < 4; l++) {
+                                    if (wireConn[l] == i) {
+                                        wireConn[l] = -1;
+                                        playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.85F);
+                                        return true;
+                                    }
+                                }
                             }
-                            if (wouldCrossExisting(selectedLeft, i)) {
-                                triggerFail();
-                                return true;
-                            }
-                            wireConn[selectedLeft] = i;
-                            selectedLeft = -1;
-                            playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1.35F);
-                            if (wireConn[0] >= 0 && wireConn[1] >= 0 && wireConn[2] >= 0 && wireConn[3] >= 0) {
-                                triggerWin();
-                            }
-                            return true;
                         }
                     }
                 }

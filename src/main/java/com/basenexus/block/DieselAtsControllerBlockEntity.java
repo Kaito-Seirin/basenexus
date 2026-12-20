@@ -4,6 +4,7 @@ import com.basenexus.BaseNexusMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -97,8 +98,9 @@ public class DieselAtsControllerBlockEntity extends BlockEntity implements GeoBl
                 ? "§aNORMAL (15=Старт / TFMG)"
                 : "§eINVERTED (0=Старт / Create Diesel)";
         String stateText = emergencyActive ? "§cЗАПУСК" : "§aОЖИДАНИЕ";
+        int shutoffPct = Math.min(100, thresholdPct + 15);
         player.displayClientMessage(Component.literal(
-                "§b[ATS] §fFE: §e" + lastMeasuredPct + "% §7| §fПорог: §e" + thresholdPct + "% §7| " + stateText + " §7| " + polText), true);
+                "§b[ATS] §fFE: §e" + lastMeasuredPct + "% §7| §fСтарт: §e≤" + thresholdPct + "% §7/ §fСтоп: §a≥" + shutoffPct + "% §7| " + stateText + " §7| " + polText), true);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, DieselAtsControllerBlockEntity ats) {
@@ -119,6 +121,11 @@ public class DieselAtsControllerBlockEntity extends BlockEntity implements GeoBl
             ats.emergencyActive = nextActive;
             ats.markDirtyAndSync();
             sl.playSound(null, pos, SoundEvents.COMPARATOR_CLICK, SoundSource.BLOCKS, 0.7F, nextActive ? 1.3F : 0.8F);
+            if (nextActive) {
+                sl.playSound(null, pos, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.95F, 0.65F);
+                sl.playSound(null, pos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.45F, 0.55F);
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5D, pos.getY() + 0.6D, pos.getZ() + 0.5D, 14, 0.3D, 0.25D, 0.3D, 0.08D);
+            }
         }
         ats.updateRedstoneState(sl);
     }

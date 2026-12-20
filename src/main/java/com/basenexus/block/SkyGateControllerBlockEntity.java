@@ -43,6 +43,7 @@ public class SkyGateControllerBlockEntity extends BlockEntity implements GeoBloc
     private boolean enabled = true;
     private int holdOpenTicks = 0;
     private int tickCounter = 0;
+    private String lastDetectionMode = "Elytra/Drone IFF";
 
     public SkyGateControllerBlockEntity(BlockPos pos, BlockState state) {
         super(BaseNexusMod.SKY_GATE_CONTROLLER_BE.get(), pos, state);
@@ -80,9 +81,10 @@ public class SkyGateControllerBlockEntity extends BlockEntity implements GeoBloc
         if (!enabled) {
             setGateOpenState(false);
         }
+        String modeStr = SableCompat.hasSable() ? "Sable SubLevel + Elytra/Drone IFF" : "Elytra/Drone IFF";
         player.displayClientMessage(Component.literal(enabled
-                ? "§b[Небесный шлюз]: §aАВТО-СКАН IFF ВКЛЮЧЁН"
-                : "§b[Небесный шлюз]: §7ОТКЛЮЧЁН"), true);
+                ? "§b[Небесный шлюз]: §aАВТО-СКАН IFF ВКЛЮЧЁН §7(" + modeStr + ")"
+                : "§b[Небесный шлюз]: §7ОТКЛЮЧЁН §7(" + modeStr + ")"), true);
         markDirtyAndSync();
     }
 
@@ -93,18 +95,43 @@ public class SkyGateControllerBlockEntity extends BlockEntity implements GeoBloc
     }
 
     private void setGateOpenState(boolean open) {
-        if (this.gateOpen != open) {
+        boolean transitioned = this.gateOpen != open;
+        if (transitioned) {
             this.gateOpen = open;
             if (level instanceof ServerLevel sl) {
                 sl.playSound(null, worldPosition,
                         open ? BaseNexusMod.GATE_OPEN_SOUND.get() : BaseNexusMod.GATE_CLOSE_SOUND.get(),
                         SoundSource.BLOCKS, 0.85F, 1.1F);
+                if (open) {
+                    spawnCorridorRingParticles(sl);
+                    for (Player p : sl.players()) {
+                        if (p.blockPosition().distSqr(worldPosition) <= 4096.0D) {
+                            p.displayClientMessage(Component.literal(
+                                    "§b[Небесный шлюз]: §aОТКРЫТ §7(Режим: " + lastDetectionMode + ")"), true);
+                        }
+                    }
+                }
             }
             markDirtyAndSync();
         }
         if (level instanceof ServerLevel sl && linkedCorePos != null && sl.isLoaded(linkedCorePos)
                 && sl.getBlockEntity(linkedCorePos) instanceof BaseCoreBlockEntity core) {
             core.setSkyGateOpen(open);
+        }
+    }
+
+    private void spawnCorridorRingParticles(ServerLevel sl) {
+        double cx = worldPosition.getX() + 0.5D;
+        double cy = worldPosition.getY() + 1.5D;
+        double cz = worldPosition.getZ() + 0.5D;
+        for (int ring = 0; ring < 3; ring++) {
+            double ry = cy + ring * 2.0D;
+            for (int i = 0; i < 20; i++) {
+                double angle = (i / 20.0D) * Math.PI * 2.0D;
+                double px = cx + Math.cos(angle) * 2.4D;
+                double pz = cz + Math.sin(angle) * 2.4D;
+                sl.sendParticles(ParticleTypes.END_ROD, px, ry, pz, 1, 0.0, 0.08, 0.0, 0.02);
+            }
         }
     }
 
@@ -141,6 +168,7 @@ public class SkyGateControllerBlockEntity extends BlockEntity implements GeoBloc
             // 1. Sable / Create: Aeronautics SubLevel scan via safe reflection
             if (SableCompat.hasAuthorizedShipInVolume(sl, approachVolume, core)) {
                 detected = true;
+                skyGate.lastDetectionMode = "Sable SubLevel";
             }
 
             // 2. Fallback: Ark Evacuation Drone or allied airborne player/vehicle approaching upper dome
@@ -149,6 +177,7 @@ public class SkyGateControllerBlockEntity extends BlockEntity implements GeoBloc
                         d.isAlive() && d.isArkEvacActive() && core.getBlockPos().equals(d.getHomeCorePos()));
                 if (!drones.isEmpty()) {
                     detected = true;
+                    skyGate.lastDetectionMode = "Elytra/Drone IFF";
                 }
             }
 
@@ -161,6 +190,7 @@ public class SkyGateControllerBlockEntity extends BlockEntity implements GeoBloc
                                 && core.isOwnerOrAlly(p.getUUID()));
                 if (!flyers.isEmpty()) {
                     detected = true;
+                    skyGate.lastDetectionMode = "Elytra/Drone IFF";
                 } else {
                     // Also check any non-player vehicle with an allied controlling passenger
                     List<Entity> vehicles = sl.getEntitiesOfClass(Entity.class, approachVolume, e ->
@@ -169,6 +199,7 @@ public class SkyGateControllerBlockEntity extends BlockEntity implements GeoBloc
                                     && core.isOwnerOrAlly(cp.getUUID()));
                     if (!vehicles.isEmpty()) {
                         detected = true;
+                        skyGate.lastDetectionMode = "Elytra/Drone IFF";
                     }
                 }
             }
