@@ -210,5 +210,8 @@
   "message.basenexus.overwatch.no_fe": "§c[Overwatch] Требуется %s FE в Ядре!",
   "message.basenexus.overwatch.no_supply": "§e[Overwatch] Нет предметов в Складе припасов или инвентаре.",
   "message.basenexus.overwatch.drop_sent": "§a[Overwatch] Сброс на парашюте запущен: §f%s",
-  "message.basenexus.overwatch.pulse_hit": "§b[Overwatch] Ультразвуковой импульс дезориентировал врагов: %s!"
+  "message.basenexus.overwatch.pulse_hit": "§b[Overwatch] Ультразвуковой импульс дезориентировал врагов: %s!",
+  "gui.basenexus.grid_map.toggle": "§bКарта сети",
+  "gui.basenexus.grid_map.title": "Карта угроз и сети",
+  "gui.basenexus.grid_map.short": "Карта угроз и сети"
 }

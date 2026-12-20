@@ -4,12 +4,15 @@ import com.basenexus.BaseNexusMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
@@ -17,6 +20,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -42,11 +46,19 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
     private static final VoxelShape MAST_SHAPE = Block.box(3, 0, 3, 13, 16, 13);
     private static final VoxelShape BASE_SHAPE = Block.box(1, 0, 1, 15, 16, 15);
 
+    private static final int OVERLOAD_TRIP_TICKS = 300; // >15s sustained overload
+    private static final int TRIP_COOLDOWN_TICKS = 200; // 10s disabled cooldown
+
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private final List<BlockPos> dummyPositions = new ArrayList<>();
     private final List<BlockPos> cachedDropTargets = new ArrayList<>();
     private boolean disassembling = false;
     private long lastTargetScanTick = -100L;
+    private int receivedThisTick = 0;
+    private int extractedThisTick = 0;
+    private int overloadTicks = 0;
+    private int trippedCooldownTicks = 0;
+    private long lastOverloadWarnTick = -200L;
 
     private final class PoleEnergyStorage extends EnergyStorage {
         PoleEnergyStorage(int capacity, int throughput) {
@@ -54,16 +66,34 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
         }
 
         @Override
+        public boolean canReceive() {
+            return trippedCooldownTicks <= 0 && super.canReceive();
+        }
+
+        @Override
+        public boolean canExtract() {
+            return trippedCooldownTicks <= 0 && super.canExtract();
+        }
+
+        @Override
         public int receiveEnergy(int maxReceive, boolean simulate) {
+            if (trippedCooldownTicks > 0) return 0;
             int acc = super.receiveEnergy(maxReceive, simulate);
-            if (!simulate && acc > 0) setChanged();
+            if (!simulate && acc > 0) {
+                receivedThisTick += acc;
+                setChanged();
+            }
             return acc;
         }
 
         @Override
         public int extractEnergy(int maxExtract, boolean simulate) {
+            if (trippedCooldownTicks > 0) return 0;
             int ext = super.extractEnergy(maxExtract, simulate);
-            if (!simulate && ext > 0) setChanged();
+            if (!simulate && ext > 0) {
+                extractedThisTick += ext;
+                setChanged();
+            }
             return ext;
         }
 
@@ -198,10 +228,18 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
     public void sendStatusMessage(Player player) {
         PoleTier tier = getTier();
         IEnergyStorage es = getEnergyStorage();
+        String overloadInfo = "";
+        if (trippedCooldownTicks > 0) {
+            overloadInfo = " §c| ОТКЛЮЧЕНА (" + ((trippedCooldownTicks + 19) / 20) + "с)";
+        } else if (overloadTicks > 0) {
+            int pct = Math.min(100, (overloadTicks * 100) / OVERLOAD_TRIP_TICKS);
+            overloadInfo = " §c| ПЕРЕГРУЗКА " + pct + "%";
+        }
         player.displayClientMessage(Component.literal(
                 "§b[" + tier.defaultDisplayName + "] §fЗаряд: §e" + es.getEnergyStored()
                         + "/" + es.getMaxEnergyStored() + " FE §7| Пропуск: §a" + tier.throughput + " FE/t"
                         + " §7| Линий: §b" + getLinkedPoles().size() + " §7| Отводов: §e" + cachedDropTargets.size()
+                        + overloadInfo
         ), true);
     }
 
@@ -281,10 +319,26 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
     public static void tickServer(Level level, BlockPos pos, BlockState state, PowerRelayPoleBlockEntity be) {
         if (!(level instanceof ServerLevel sl)) return;
         PoleEnergyStorage energy = be.ensureEnergy();
-        int rate = be.getTier().throughput;
+        PoleTier tier = be.getTier();
+        int rate = tier.throughput;
 
         if (sl.getGameTime() - be.lastTargetScanTick >= 40L) {
             be.refreshDropTargets(sl);
+        }
+
+        if (be.trippedCooldownTicks > 0) {
+            be.trippedCooldownTicks--;
+            be.receivedThisTick = 0;
+            be.extractedThisTick = 0;
+            if (be.trippedCooldownTicks % 10 == 0) {
+                double topY = pos.getY() + tier.fallbackAnchorY;
+                sl.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5D, topY, pos.getZ() + 0.5D, 3, 0.15, 0.15, 0.15, 0.02);
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5D, topY, pos.getZ() + 0.5D, 2, 0.2, 0.2, 0.2, 0.03);
+            }
+            if (be.trippedCooldownTicks == 0) {
+                be.setChanged();
+            }
+            return;
         }
 
         // 1. Pull FE from adjacent blocks AND nearby generators/cores (via overhead drop-lines)
@@ -324,50 +378,89 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
             }
         }
 
-        if (energy.getEnergyStored() <= 0) return;
-
-        // 2. Push FE to adjacent blocks (cables/machines/pedestals)
-        for (Direction dir : Direction.values()) {
-            if (energy.getEnergyStored() <= 0) break;
-            BlockPos adj = pos.relative(dir);
-            if (!sl.isLoaded(adj)) continue;
-            BlockEntity adjBe = sl.getBlockEntity(adj);
-            if (adjBe instanceof PowerRelayPoleBlockEntity || adjBe instanceof NexusDummyBlockEntity) continue;
-            IEnergyStorage target = sl.getCapability(Capabilities.EnergyStorage.BLOCK, adj, dir.getOpposite());
-            if (target != null && target.canReceive()) {
-                int toSend = Math.min(rate, energy.getEnergyStored());
-                int acc = target.receiveEnergy(toSend, false);
-                if (acc > 0) energy.extractEnergy(acc, false);
+        if (energy.getEnergyStored() > 0) {
+            // 2. Push FE to adjacent blocks (cables/machines/pedestals)
+            for (Direction dir : Direction.values()) {
+                if (energy.getEnergyStored() <= 0) break;
+                BlockPos adj = pos.relative(dir);
+                if (!sl.isLoaded(adj)) continue;
+                BlockEntity adjBe = sl.getBlockEntity(adj);
+                if (adjBe instanceof PowerRelayPoleBlockEntity || adjBe instanceof NexusDummyBlockEntity) continue;
+                IEnergyStorage target = sl.getCapability(Capabilities.EnergyStorage.BLOCK, adj, dir.getOpposite());
+                if (target != null && target.canReceive()) {
+                    int toSend = Math.min(rate, energy.getEnergyStored());
+                    int acc = target.receiveEnergy(toSend, false);
+                    if (acc > 0) energy.extractEnergy(acc, false);
+                }
             }
-        }
 
-        // 3. Push FE via drop-lines to connected buildings (hangar, radar, depot, pedestal, gates, cables, core)
-        for (BlockPos targetPos : be.cachedDropTargets) {
-            if (energy.getEnergyStored() <= 0) break;
-            if (!sl.isLoaded(targetPos)) continue;
-            BlockEntity tbe = sl.getBlockEntity(targetPos);
-            if (tbe instanceof EnergyCollectorBlockEntity || tbe instanceof RelicGeneratorBlockEntity) continue;
-            IEnergyStorage target = sl.getCapability(Capabilities.EnergyStorage.BLOCK, targetPos, Direction.UP);
-            if (target != null && target.canReceive()) {
-                int toSend = Math.min(rate, energy.getEnergyStored());
-                int acc = target.receiveEnergy(toSend, false);
-                if (acc > 0) energy.extractEnergy(acc, false);
+            // 3. Push FE via drop-lines to connected buildings (hangar, radar, depot, pedestal, gates, cables, core)
+            for (BlockPos targetPos : be.cachedDropTargets) {
+                if (energy.getEnergyStored() <= 0) break;
+                if (!sl.isLoaded(targetPos)) continue;
+                BlockEntity tbe = sl.getBlockEntity(targetPos);
+                if (tbe instanceof EnergyCollectorBlockEntity || tbe instanceof RelicGeneratorBlockEntity) continue;
+                IEnergyStorage target = sl.getCapability(Capabilities.EnergyStorage.BLOCK, targetPos, Direction.UP);
+                if (target != null && target.canReceive()) {
+                    int toSend = Math.min(rate, energy.getEnergyStored());
+                    int acc = target.receiveEnergy(toSend, false);
+                    if (acc > 0) energy.extractEnergy(acc, false);
+                }
             }
-        }
 
-        // 4. Equalize FE across overhead wires to neighboring poles
-        if (sl.getGameTime() % 2L == 0L && energy.getEnergyStored() > 20) {
-            for (BlockPos otherPos : be.getLinkedPoles()) {
-                if (!sl.isLoaded(otherPos)) continue;
-                if (sl.getBlockEntity(otherPos) instanceof PowerRelayPoleBlockEntity other) {
-                    PoleEnergyStorage otherEnergy = other.ensureEnergy();
-                    int diff = energy.getEnergyStored() - otherEnergy.getEnergyStored();
-                    if (diff > 20) {
-                        int send = Math.min(Math.min(rate, other.getTier().throughput), diff / 2);
-                        int acc = otherEnergy.receiveEnergy(send, false);
-                        if (acc > 0) energy.extractEnergy(acc, false);
+            // 4. Equalize FE across overhead wires to neighboring poles
+            if (sl.getGameTime() % 2L == 0L && energy.getEnergyStored() > 20) {
+                for (BlockPos otherPos : be.getLinkedPoles()) {
+                    if (!sl.isLoaded(otherPos)) continue;
+                    if (sl.getBlockEntity(otherPos) instanceof PowerRelayPoleBlockEntity other) {
+                        PoleEnergyStorage otherEnergy = other.ensureEnergy();
+                        int diff = energy.getEnergyStored() - otherEnergy.getEnergyStored();
+                        if (diff > 20) {
+                            int send = Math.min(Math.min(rate, other.getTier().throughput), diff / 2);
+                            int acc = otherEnergy.receiveEnergy(send, false);
+                            if (acc > 0) energy.extractEnergy(acc, false);
+                        }
                     }
                 }
+            }
+        }
+
+        // 5. Real Pole Overload detection for LV (power_pole_wooden) and MV (power_relay_pole)
+        int tickFlow = Math.max(be.receivedThisTick, be.extractedThisTick);
+        be.receivedThisTick = 0;
+        be.extractedThisTick = 0;
+
+        if ((tier == PoleTier.LV || tier == PoleTier.MV) && tickFlow > rate) {
+            be.overloadTicks++;
+            double topY = pos.getY() + tier.fallbackAnchorY;
+            if (sl.getGameTime() % 4L == 0L) {
+                sl.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5D, topY, pos.getZ() + 0.5D, 3, 0.18, 0.18, 0.18, 0.02);
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5D, topY, pos.getZ() + 0.5D, 4, 0.22, 0.22, 0.22, 0.04);
+            }
+            if (sl.getGameTime() - be.lastOverloadWarnTick >= 100L) {
+                be.lastOverloadWarnTick = sl.getGameTime();
+                be.warnNearbyAllies(sl, pos, "§cПерегрузка опоры ЛЭП — замените на СН/ВН!");
+            }
+            if (be.overloadTicks > OVERLOAD_TRIP_TICKS) {
+                be.trippedCooldownTicks = TRIP_COOLDOWN_TICKS;
+                be.overloadTicks = 0;
+                sl.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5D, topY, pos.getZ() + 0.5D, 14, 0.35, 0.35, 0.35, 0.04);
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5D, topY, pos.getZ() + 0.5D, 18, 0.4, 0.4, 0.4, 0.08);
+                sl.playSound(null, pos, SoundEvents.REDSTONE_TORCH_BURNOUT, SoundSource.BLOCKS, 0.9F, 0.85F);
+                be.warnNearbyAllies(sl, pos, "§cПерегрузка опоры ЛЭП — передача отключена на 10с! Замените на СН/ВН!");
+                be.setChanged();
+            }
+        } else if (be.overloadTicks > 0) {
+            be.overloadTicks = Math.max(0, be.overloadTicks - 2);
+        }
+    }
+
+    private void warnNearbyAllies(ServerLevel sl, BlockPos pos, String message) {
+        BaseCoreBlockEntity core = BaseCoreRegistry.findNearestCore(sl, pos, 64.0D);
+        Component msg = Component.literal(message);
+        for (Player p : sl.getEntitiesOfClass(Player.class, new AABB(pos).inflate(28.0D))) {
+            if (core == null || core.isOwnerOrAlly(p.getUUID())) {
+                p.displayClientMessage(msg, true);
             }
         }
     }
@@ -380,6 +473,8 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putInt("Energy", ensureEnergy().getEnergyStored());
+        tag.putInt("OverloadTicks", overloadTicks);
+        tag.putInt("TrippedCooldown", trippedCooldownTicks);
         MultiblockHelper.saveDummies(tag, dummyPositions);
         net.minecraft.nbt.ListTag dropList = new net.minecraft.nbt.ListTag();
         for (BlockPos p : cachedDropTargets) {
@@ -394,6 +489,8 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
         if (tag.contains("Energy")) {
             ensureEnergy().setStoredEnergy(tag.getInt("Energy"));
         }
+        overloadTicks = tag.getInt("OverloadTicks");
+        trippedCooldownTicks = tag.getInt("TrippedCooldown");
         MultiblockHelper.loadDummies(tag, dummyPositions);
         cachedDropTargets.clear();
         if (tag.contains("DropTargets", net.minecraft.nbt.Tag.TAG_LIST)) {

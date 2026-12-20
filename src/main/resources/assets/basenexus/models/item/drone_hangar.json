@@ -1,1 +1,6 @@
-{"parent":"builtin/entity","textures":{"particle":"basenexus:block/drone_hangar"}}
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "basenexus:item/drone_hangar"
+  }
+}

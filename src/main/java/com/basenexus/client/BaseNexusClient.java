@@ -132,22 +132,12 @@ public final class BaseNexusClient {
                 "geo/block/holo_tactical_table.geo.json", "textures/block/holo_tactical_table.png", "animations/block/holo_tactical_table.animation.json");
         registerGeoItemClient(e, BaseNexusMod.POWER_PYLON_ITEM.get(),
                 "geo/block/power_pylon.geo.json", "textures/block/power_pylon.png", "animations/block/power_pylon.animation.json");
-        registerGeoItemClient(e, BaseNexusMod.DRONE_HANGAR_ITEM.get(),
-                "geo/block/drone_hangar.geo.json", "textures/block/drone_hangar.png", "animations/block/drone_hangar.animation.json");
         registerGeoItemClient(e, BaseNexusMod.POWER_POLE_WOODEN_ITEM.get(),
                 "geo/block/power_pole_wooden.geo.json", "textures/block/power_pole_wooden.png", "animations/block/power_pole_wooden.animation.json");
         registerGeoItemClient(e, BaseNexusMod.POWER_RELAY_POLE_ITEM.get(),
                 "geo/block/power_relay_pole.geo.json", "textures/block/power_relay_pole.png", "animations/block/power_relay_pole.animation.json");
-        registerGeoItemClient(e, BaseNexusMod.HV_TRANSMISSION_TOWER_ITEM.get(),
-                "geo/block/hv_transmission_tower.geo.json", "textures/block/hv_transmission_tower.png", "animations/block/hv_transmission_tower.animation.json");
-        registerGeoItemClient(e, BaseNexusMod.RELIC_SOLAR_ARRAY_ITEM.get(),
-                "geo/block/relic_solar_array.geo.json", "textures/block/relic_solar_array.png", "animations/block/relic_solar_array.animation.json");
         registerGeoItemClient(e, BaseNexusMod.RELIC_RTG_CORE_ITEM.get(),
                 "geo/block/relic_rtg_core.geo.json", "textures/block/relic_rtg_core.png", "animations/block/relic_rtg_core.animation.json");
-        registerGeoItemClient(e, BaseNexusMod.QUANTUM_CORE_TAP_ITEM.get(),
-                "geo/block/quantum_core_tap.geo.json", "textures/block/quantum_core_tap.png", "animations/block/quantum_core_tap.animation.json");
-        registerGeoItemClient(e, BaseNexusMod.SPORE_VIVARIUM_ITEM.get(),
-                "geo/block/spore_vivarium.geo.json", "textures/block/spore_vivarium.png", "animations/block/spore_vivarium.animation.json");
         registerGeoItemClient(e, BaseNexusMod.INFECTED_CORE_ITEM.get(),
                 "geo/block/infected_core.geo.json", "textures/block/infected_core.png", "animations/block/infected_core.animation.json");
         registerGeoItemClient(e, BaseNexusMod.OUTPOST_NODE_ITEM.get(),
@@ -160,8 +150,6 @@ public final class BaseNexusClient {
                 "geo/block/sky_gate_controller.geo.json", "textures/block/sky_gate_controller.png", "animations/block/sky_gate_controller.animation.json");
         registerGeoItemClient(e, BaseNexusMod.IFF_TRANSPONDER_ITEM.get(),
                 "geo/block/iff_transponder.geo.json", "textures/block/iff_transponder.png", "animations/block/iff_transponder.animation.json");
-        registerGeoItemClient(e, BaseNexusMod.DECON_CHAMBER_ITEM.get(),
-                "geo/block/decon_chamber_controller.geo.json", "textures/block/decon_chamber_controller.png", "animations/block/decon_chamber_controller.animation.json");
         registerGeoItemClient(e, BaseNexusMod.DECOY_BEACON_ITEM.get(),
                 "geo/block/decoy_beacon.geo.json", "textures/block/decoy_beacon.png", "animations/block/decoy_beacon.animation.json");
         registerGeoItemClient(e, BaseNexusMod.LIQUIDATION_CODE.get(),

@@ -580,9 +580,19 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
         int sporeCount = 0;
         int hordeCount = 0;
         for (Mob m : threats) {
-            m.addEffect(new MobEffectInstance(MobEffects.GLOWING, 120, 0, false, false));
+            m.addEffect(new MobEffectInstance(MobEffects.GLOWING, 100, 0, false, false));
             if (ModIntegrations.isSporeEntity(m)) sporeCount++;
             if (ModIntegrations.isHordeEntity(m)) hordeCount++;
+        }
+        Mob designated = TaczTurretsCompat.selectPriorityThreat(threats, blockPosition());
+        if (designated != null) {
+            TaczTurretsCompat.markLaserDesignated(designated, sl, 100);
+            designated.addEffect(new MobEffectInstance(MobEffects.GLOWING, 100, 0, false, false));
+            setBeam(designated.blockPosition(), 0xFF3344);
+            emitBeamParticles(sl, designated.getX(), designated.getY() + designated.getBbHeight() * 0.5D, designated.getZ(), false);
+            TaczTurretsCompat.alertFriendlyTurrets(sl, blockPosition(), 48.0D, homeCore, designated);
+        } else {
+            setBeam(BlockPos.ZERO, 0x00E5FF);
         }
         int hiveminds = com.basenexus.block.InfectedCoreBlockEntity.querySporeHiveminds(sl);
         int biomass = sporeCount + hiveminds * 5;
@@ -619,6 +629,12 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
             double ty = horizDist > 14.0D ? cruiseY : (evacBeaconPos.getY() + 3.4D);
 
             steerSmoothly(tx, ty, tz, 0.90D);
+            if (target != null && tickCount % 20 == 0) {
+                double dist3d = Math.sqrt(distanceToSqr(tx, evacBeaconPos.getY() + 3.4D, tz));
+                int etaSec = Math.max(1, (int) Math.ceil(dist3d / 18.0D) + 1);
+                target.displayClientMessage(Component.literal(
+                        "§b[Ковчег] §fПодлёт дрона: §eETA " + etaSec + "с §7| §fДистанция: §b" + Math.round(dist3d) + "м"), true);
+            }
             if (tickCount % 5 == 0) {
                 sl.sendParticles(ParticleTypes.END_ROD, getX(), getY() - 0.2D, getZ(), 2, 0.1, 0.1, 0.1, 0.01);
             }
@@ -638,6 +654,12 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
             evacCableTicks++;
             float cable = Math.min(1.8F, (evacCableTicks / 24.0F) * 1.8F);
             setEvacCableLength(cable);
+            if (target != null && evacCableTicks % 20 == 1) {
+                int etaSec = Math.max(1, (24 - evacCableTicks + 19) / 20);
+                int dist = (int) Math.round(Math.sqrt(distanceToSqr(tx, evacBeaconPos.getY() + 0.5D, tz)));
+                target.displayClientMessage(Component.literal(
+                        "§b[Ковчег] §fПодлёт дрона: §eETA " + etaSec + "с §7| §fДистанция: §b" + dist + "м"), true);
+            }
             if (tickCount % 3 == 0) {
                 sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() - cable, getZ(), 3, 0.12, 0.15, 0.12, 0.01);
             }

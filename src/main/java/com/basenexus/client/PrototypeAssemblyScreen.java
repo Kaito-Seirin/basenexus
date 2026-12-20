@@ -5,11 +5,15 @@ import com.basenexus.block.PrototypeRecipes.IngredientCost;
 import com.basenexus.block.PrototypeRecipes.PrototypeRecipe;
 import com.basenexus.menu.PrototypeAssemblyMenu;
 import com.basenexus.network.NexusPackets;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -55,7 +59,7 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
     private final int[] targetSeq = new int[4];
     private int decryptStep = 0;
     private int decryptTicks = 0;
-    private static final int MEMORIZE_TICKS = 50;
+    private static final int MEMORIZE_TICKS = 90;
     private static final int INPUT_TICKS = 240;
 
     private Button btnStartPrototype;
@@ -199,9 +203,14 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
         }
     }
 
+    private void playUiSound(SoundEvent sound, float pitch) {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch));
+    }
+
     private void triggerWin() {
         PrototypeRecipe r = getSelectedRecipe();
         activeMinigame = -1;
+        playUiSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
         if (r != null) {
             PacketDistributor.sendToServer(new NexusPackets.PrototypeCraftPayload(menu.getBenchPos(), r.id(), false, true));
         }
@@ -209,6 +218,7 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
 
     private void triggerFail() {
         activeMinigame = -1;
+        playUiSound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.7F);
         PacketDistributor.sendToServer(new NexusPackets.PrototypeFailPayload(menu.getBenchPos()));
     }
 
@@ -509,6 +519,7 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
                     int ry = y + 44 + row * 17;
                     if (mouseX >= x + 11 && mouseX <= x + 141 && mouseY >= ry && mouseY <= ry + 16) {
                         selectedIndex = idx;
+                        playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1.1F);
                         return true;
                     }
                 }
@@ -522,7 +533,10 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
                     for (int i = 0; i < 4; i++) {
                         int ly = py + 44 + i * 32;
                         if (mouseX >= px + 20 && mouseX <= px + 38 && mouseY >= ly && mouseY <= ly + 18) {
-                            if (wireConn[i] < 0) selectedLeft = i;
+                            if (wireConn[i] < 0) {
+                                selectedLeft = i;
+                                playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1.2F);
+                            }
                             return true;
                         }
                         int ry = py + 44 + i * 32;
@@ -537,6 +551,7 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
                             }
                             wireConn[selectedLeft] = i;
                             selectedLeft = -1;
+                            playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1.35F);
                             if (wireConn[0] >= 0 && wireConn[1] >= 0 && wireConn[2] >= 0 && wireConn[3] >= 0) {
                                 triggerWin();
                             }
@@ -548,11 +563,13 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
                     if (mouseX >= px + 18 && mouseX <= px + 186) {
                         if (mouseY >= py + 116 && mouseY <= py + 136) {
                             draggingSlider = 0;
+                            playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F);
                             updatePhaseSlider(mouseX, px + 18, 168);
                             return true;
                         }
                         if (mouseY >= py + 148 && mouseY <= py + 168) {
                             draggingSlider = 1;
+                            playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F);
                             updatePhaseSlider(mouseX, px + 18, 168);
                             return true;
                         }
@@ -565,10 +582,12 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
                         if (mouseY >= by + 106 && mouseY <= by + 122) {
                             if (mouseX >= bx && mouseX <= bx + 13) {
                                 adjustValve(i, -10);
+                                playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.95F);
                                 return true;
                             }
                             if (mouseX >= bx + 17 && mouseX <= bx + 30) {
                                 adjustValve(i, 10);
+                                playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1.15F);
                                 return true;
                             }
                         }
@@ -582,6 +601,7 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
                             if (mouseX >= kx && mouseX <= kx + 48 && mouseY >= ky && mouseY <= ky + 26) {
                                 if (i == targetSeq[decryptStep]) {
                                     decryptStep++;
+                                    playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1.15F + decryptStep * 0.1F);
                                     if (decryptStep >= 4) triggerWin();
                                 } else {
                                     triggerFail();

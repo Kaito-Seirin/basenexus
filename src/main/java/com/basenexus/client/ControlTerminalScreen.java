@@ -5,6 +5,7 @@ import com.basenexus.block.PowerCircuit;
 import com.basenexus.item.BaseModuleItem.ModuleType;
 import com.basenexus.menu.ControlTerminalMenu;
 import com.basenexus.network.NexusPackets;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -12,6 +13,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
@@ -33,6 +35,11 @@ public class ControlTerminalScreen extends AbstractContainerScreen<ControlTermin
     private Button btnTabToggle;
     private Button btnShieldToggle;
     private Button btnStrictWall;
+
+    private boolean gridMapMode = false;
+    private TacticalTableScreen.ThreatGridData cachedGrid =
+            new TacticalTableScreen.ThreatGridData(BlockPos.ZERO, 64, List.of(), List.of());
+    private int gridScanCooldown = 0;
 
     public ControlTerminalScreen(ControlTerminalMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
@@ -59,6 +66,14 @@ public class ControlTerminalScreen extends AbstractContainerScreen<ControlTermin
         int y = topPos;
 
         // Left tactical radar actions
+        addRenderableWidget(Button.builder(Component.literal("§b⊞"),
+                b -> {
+                    gridMapMode = !gridMapMode;
+                    if (gridMapMode) refreshGridData();
+                })
+                .bounds(x + 102, y + 6, 22, 14)
+                .tooltip(Tooltip.create(Component.translatable("gui.basenexus.grid_map.toggle")))
+                .build());
         addRenderableWidget(Button.builder(Component.literal("Скан"),
                 b -> sendAction(12))
                 .bounds(x + 8, y + 142, 54, 16)
@@ -271,6 +286,21 @@ public class ControlTerminalScreen extends AbstractContainerScreen<ControlTermin
         }
         refreshModuleButtons();
         refreshCircuitAndBreakerButtons();
+        if (gridMapMode) {
+            if (gridScanCooldown <= 0) {
+                refreshGridData();
+                gridScanCooldown = 10;
+            } else {
+                gridScanCooldown--;
+            }
+        }
+    }
+
+    private void refreshGridData() {
+        Level level = Minecraft.getInstance().level;
+        if (level == null) return;
+        int range = Math.max(48, Math.max(menu.getRadius() + 24, 72));
+        cachedGrid = TacticalTableScreen.scanThreatGrid(level, menu.getCorePos(), range);
     }
 
     private void refreshCircuitAndBreakerButtons() {
@@ -313,8 +343,13 @@ public class ControlTerminalScreen extends AbstractContainerScreen<ControlTermin
         g.fill(x + 127, y + 6, x + 128, y + imageHeight - 6, 0xFF1F3852);
         g.fill(x + 407, y + 6, x + 408, y + imageHeight - 6, 0xFF1F3852);
 
-        // Left Tactical Radar Display
-        drawTacticalRadar(g, x + 8, y + 24, 114, 114);
+        // Left Tactical Radar / Threat & Grid Map Display
+        if (gridMapMode) {
+            TacticalTableScreen.drawThreatGridMap(g, x + 8, y + 24, 114, 114, cachedGrid,
+                    menu.isCoreLinked(), menu.getRadius(), menu.getShapeMode(), menu.isShieldActive(), radarBlips);
+        } else {
+            drawTacticalRadar(g, x + 8, y + 24, 114, 114);
+        }
 
         // Modpack status card under radar
         g.fill(x + 8, y + 162, x + 122, y + 216, 0xFF101924);
@@ -447,7 +482,9 @@ public class ControlTerminalScreen extends AbstractContainerScreen<ControlTermin
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, "Радар периметра", 10, 10, 0x00E5FF, false);
+        g.drawString(font, gridMapMode
+                ? Component.translatable("gui.basenexus.grid_map.short")
+                : Component.literal("Радар периметра"), 10, 10, 0x00E5FF, false);
 
         String header = (menu.isRemoteMode() ? "КПК | " : "Ядро ")
                 + (menu.isCoreLinked()

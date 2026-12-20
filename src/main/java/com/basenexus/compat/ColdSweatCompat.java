@@ -149,4 +149,46 @@ public final class ColdSweatCompat {
             }
         }
     }
+
+    /**
+     * Warms a freezing/cold player using recuperated waste heat from the Base Core.
+     * Only raises WORLD/CORE/BASE temperatures toward comfortable neutral (~22°C / 0.0 core) — never overheats.
+     */
+    public static void warmFreezingPlayer(Player player, float heatStrength) {
+        if (player == null || player.level().isClientSide || heatStrength <= 0.01F) return;
+        float clamped = Math.max(0.0F, Math.min(1.0F, heatStrength));
+        if (player.getTicksFrozen() > 0) {
+            player.setTicksFrozen(0);
+        }
+
+        ensureInit();
+        if (!available) return;
+
+        try {
+            double worldVal = ((Number) getMethod.invoke(null, player, traitWorld)).doubleValue();
+            if (worldVal < comfortableWorldTempMc - 0.04D) {
+                double nextWorld = worldVal + (comfortableWorldTempMc - worldVal) * (0.45D + 0.35D * clamped);
+                setMethod.invoke(null, player, traitWorld, nextWorld);
+            }
+
+            double coreVal = ((Number) getMethod.invoke(null, player, traitCore)).doubleValue();
+            if (coreVal < -0.5D) {
+                double nextCore = coreVal * (0.55D - 0.25D * clamped);
+                if (nextCore > -0.8D) nextCore = 0.0D;
+                setMethod.invoke(null, player, traitCore, nextCore);
+            }
+
+            if (traitBase != null) {
+                double baseVal = ((Number) getMethod.invoke(null, player, traitBase)).doubleValue();
+                if (baseVal < -20.0D) {
+                    setMethod.invoke(null, player, traitBase, baseVal * 0.65D);
+                }
+            }
+        } catch (Throwable t) {
+            if (!warnedOnce) {
+                warnedOnce = true;
+                BaseNexusMod.LOGGER.warn("BaseNexus: Error warming Cold Sweat player: {}", t.toString());
+            }
+        }
+    }
 }

@@ -210,5 +210,8 @@
   "message.basenexus.overwatch.no_fe": "§c[Overwatch] Need %s FE in Core!",
   "message.basenexus.overwatch.no_supply": "§e[Overwatch] No items available in Supply Depot or inventory.",
   "message.basenexus.overwatch.drop_sent": "§a[Overwatch] Parachute drop launched: §f%s",
-  "message.basenexus.overwatch.pulse_hit": "§b[Overwatch] Ultrasonic Pulse disoriented %s hostiles!"
+  "message.basenexus.overwatch.pulse_hit": "§b[Overwatch] Ultrasonic Pulse disoriented %s hostiles!",
+  "gui.basenexus.grid_map.toggle": "§bGrid & Threats",
+  "gui.basenexus.grid_map.title": "Threat & Grid Map",
+  "gui.basenexus.grid_map.short": "Grid & Threat Map"
 }

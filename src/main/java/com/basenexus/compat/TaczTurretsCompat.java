@@ -86,15 +86,66 @@ public final class TaczTurretsCompat {
         return available && turretClass.isInstance(e);
     }
 
+    public static final String TAG_DESIGNATED_UNTIL = "basenexus_designated_until";
+
+    public static void markLaserDesignated(LivingEntity target, ServerLevel sl, int durationTicks) {
+        if (target == null || !target.isAlive()) return;
+        target.getPersistentData().putLong(TAG_DESIGNATED_UNTIL, sl.getGameTime() + Math.max(20, durationTicks));
+    }
+
+    public static boolean isLaserDesignated(@Nullable LivingEntity entity) {
+        if (entity == null || !entity.isAlive()) return false;
+        return entity.getPersistentData().getLong(TAG_DESIGNATED_UNTIL) > entity.level().getGameTime();
+    }
+
+    public static boolean isAerialThreat(@Nullable LivingEntity entity) {
+        if (entity == null) return false;
+        return !entity.onGround()
+                || entity.isNoGravity()
+                || entity instanceof net.minecraft.world.entity.FlyingMob
+                || entity.getDeltaMovement().y > 0.15D;
+    }
+
+    public static double getThreatPriorityScore(net.minecraft.world.entity.Mob threat, BlockPos origin) {
+        double score = 0.0D;
+        if (isLaserDesignated(threat)) score += 1_000_000.0D;
+        boolean spore = ModIntegrations.isSporeEntity(threat);
+        boolean aerial = isAerialThreat(threat);
+        if (spore && aerial) score += 500_000.0D;
+        else if (aerial) score += 250_000.0D;
+        else if (spore) score += 50_000.0D;
+        score += threat.getMaxHealth() * 100.0D;
+        double distSq = threat.distanceToSqr(origin.getX() + 0.5D, origin.getY() + 0.5D, origin.getZ() + 0.5D);
+        score -= Math.min(10_000.0D, distSq);
+        return score;
+    }
+
+    @Nullable
+    public static net.minecraft.world.entity.Mob selectPriorityThreat(List<? extends net.minecraft.world.entity.Mob> threats, BlockPos origin) {
+        net.minecraft.world.entity.Mob best = null;
+        double bestScore = Double.NEGATIVE_INFINITY;
+        for (net.minecraft.world.entity.Mob m : threats) {
+            if (m == null || !m.isAlive()) continue;
+            double s = getThreatPriorityScore(m, origin);
+            if (s > bestScore) {
+                bestScore = s;
+                best = m;
+            }
+        }
+        return best;
+    }
+
     /**
-     * Feeds a radar-detected priority threat directly into all friendly tacz_turrets inside the perimeter.
+     * Feeds a radar-detected or drone-designated priority threat directly into all friendly tacz_turrets inside the perimeter.
+     * Expands alert range by +25% for laser-designated or aerial threats.
      */
     public static int alertFriendlyTurrets(ServerLevel sl, BlockPos center, double radius,
                                            @Nullable BaseCoreBlockEntity core, LivingEntity threat) {
         ensureInit();
         if (!available || threat == null || !threat.isAlive()) return 0;
+        double effectiveRadius = (isLaserDesignated(threat) || isAerialThreat(threat)) ? radius * 1.25D : radius;
         int alerted = 0;
-        for (Entity e : sl.getEntitiesOfClass(Entity.class, new AABB(center).inflate(radius), turretClass::isInstance)) {
+        for (Entity e : sl.getEntitiesOfClass(Entity.class, new AABB(center).inflate(effectiveRadius), turretClass::isInstance)) {
             if (!e.isAlive()) continue;
             if (core != null && !core.isEntityAlly(e)) continue;
             try {

@@ -1,11 +1,13 @@
 package com.basenexus.entity;
 
 import com.basenexus.compat.ModIntegrations;
+import com.basenexus.compat.TaczTurretsCompat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import org.joml.Vector3f;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -46,7 +48,9 @@ public class ArkTurretEntity extends Mob {
     private UUID ownerUuid;
     private BlockPos beaconPos = BlockPos.ZERO;
     private int lifeTicks = 2400; // 120 seconds default LZ defense
+    private int maxLifeTicks = 2400;
     private int fireCooldown = 10;
+    private int lastDisplayedPct = -1;
 
     public ArkTurretEntity(EntityType<? extends Mob> type, Level level) {
         super(type, level);
@@ -71,7 +75,9 @@ public class ArkTurretEntity extends Mob {
     public void configure(@Nullable UUID ownerUuid, BlockPos beaconPos, int durationTicks) {
         this.ownerUuid = ownerUuid;
         this.beaconPos = beaconPos != null ? beaconPos.immutable() : BlockPos.ZERO;
-        this.lifeTicks = Math.max(200, durationTicks);
+        this.maxLifeTicks = Math.max(200, durationTicks);
+        this.lifeTicks = this.maxLifeTicks;
+        this.lastDisplayedPct = -1;
     }
 
     @Nullable
@@ -146,20 +152,33 @@ public class ArkTurretEntity extends Mob {
             return;
         }
 
+        int pct = Mth.clamp(Math.round((lifeTicks * 100.0F) / Math.max(1, maxLifeTicks)), 0, 100);
+        if (pct != lastDisplayedPct) {
+            lastDisplayedPct = pct;
+            setCustomName(Component.literal("§bТурель «Ковчег» §7[" + pct + "%]"));
+            setCustomNameVisible(false);
+        }
+
         if (fireCooldown > 0) {
             fireCooldown--;
         }
 
-        AABB scan = getBoundingBox().inflate(RANGE);
-        List<Mob> hostiles = sl.getEntitiesOfClass(Mob.class, scan, m ->
-                m.isAlive() && m != this && ModIntegrations.isHostileThreat(m) && this.hasLineOfSight(m));
+        double boostedRange = RANGE * 1.25D;
+        double baseRangeSq = RANGE * RANGE;
+        double boostedRangeSq = boostedRange * boostedRange;
+        AABB scan = getBoundingBox().inflate(boostedRange);
+        List<Mob> hostiles = sl.getEntitiesOfClass(Mob.class, scan, m -> {
+            if (!m.isAlive() || m == this || !ModIntegrations.isHostileThreat(m) || !this.hasLineOfSight(m)) {
+                return false;
+            }
+            boolean aaOrDesignated = TaczTurretsCompat.isLaserDesignated(m) || TaczTurretsCompat.isAerialThreat(m);
+            return this.distanceToSqr(m) <= (aaOrDesignated ? boostedRangeSq : baseRangeSq);
+        });
         if (hostiles.isEmpty()) {
             return;
         }
 
-        Mob target = hostiles.stream()
-                .min(Comparator.comparingDouble(this::distanceToSqr))
-                .orElse(null);
+        Mob target = TaczTurretsCompat.selectPriorityThreat(hostiles, blockPosition());
         if (target == null) {
             return;
         }
@@ -226,7 +245,9 @@ public class ArkTurretEntity extends Mob {
         sl.sendParticles(ParticleTypes.CRIT, tx, ty, tz, 4, 0.15, 0.15, 0.15, 0.05);
         sl.playSound(null, blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.NEUTRAL, 0.65F, 1.85F);
 
-        target.hurt(sl.damageSources().mobAttack(this), BOLT_DAMAGE);
+        boolean aaOrDesignated = TaczTurretsCompat.isLaserDesignated(target) || TaczTurretsCompat.isAerialThreat(target);
+        float dmg = aaOrDesignated ? BOLT_DAMAGE * 1.25F : BOLT_DAMAGE;
+        target.hurt(sl.damageSources().mobAttack(this), dmg);
     }
 
     @Override
@@ -237,6 +258,7 @@ public class ArkTurretEntity extends Mob {
         }
         tag.putLong("BeaconPos", beaconPos.asLong());
         tag.putInt("LifeTicks", lifeTicks);
+        tag.putInt("MaxLifeTicks", maxLifeTicks);
         tag.putInt("FireCooldown", fireCooldown);
     }
 
@@ -246,6 +268,8 @@ public class ArkTurretEntity extends Mob {
         ownerUuid = tag.hasUUID("OwnerUuid") ? tag.getUUID("OwnerUuid") : null;
         beaconPos = tag.contains("BeaconPos") ? BlockPos.of(tag.getLong("BeaconPos")) : BlockPos.ZERO;
         lifeTicks = tag.contains("LifeTicks") ? tag.getInt("LifeTicks") : 2400;
+        maxLifeTicks = tag.contains("MaxLifeTicks") ? Math.max(200, tag.getInt("MaxLifeTicks")) : Math.max(2400, lifeTicks);
         fireCooldown = tag.getInt("FireCooldown");
+        lastDisplayedPct = -1;
     }
 }

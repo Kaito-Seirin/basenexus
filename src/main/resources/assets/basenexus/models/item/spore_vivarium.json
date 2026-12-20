@@ -1,40 +1,6 @@
 {
-  "parent": "minecraft:builtin/entity",
-  "display": {
-    "gui": {
-      "rotation": [30, 225, 0],
-      "translation": [0, -3.0, 0],
-      "scale": [0.18, 0.18, 0.18]
-    },
-    "ground": {
-      "rotation": [0, 0, 0],
-      "translation": [0, 2, 0],
-      "scale": [0.12, 0.12, 0.12]
-    },
-    "fixed": {
-      "rotation": [0, 0, 0],
-      "translation": [0, -2, 0],
-      "scale": [0.18, 0.18, 0.18]
-    },
-    "thirdperson_righthand": {
-      "rotation": [65, 45, 0],
-      "translation": [0, 1.0, 0],
-      "scale": [0.10, 0.10, 0.10]
-    },
-    "thirdperson_lefthand": {
-      "rotation": [65, 45, 0],
-      "translation": [0, 1.0, 0],
-      "scale": [0.10, 0.10, 0.10]
-    },
-    "firstperson_righthand": {
-      "rotation": [0, 45, 0],
-      "translation": [0, 0, 0],
-      "scale": [0.10, 0.10, 0.10]
-    },
-    "firstperson_lefthand": {
-      "rotation": [0, 225, 0],
-      "translation": [0, 0, 0],
-      "scale": [0.10, 0.10, 0.10]
-    }
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "basenexus:item/spore_vivarium"
   }
 }

@@ -2329,6 +2329,29 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         }
     }
 
+    public boolean isGeneratingHeat() {
+        return !isInoperable() && (overheatProgress > 1.0F || overheatCooldownTicks > 0
+                || (isShieldActive() && (hasModule(ModuleType.OVERDRIVE) || sarcophagusActive)));
+    }
+
+    public int applyThermalRecuperation(ServerLevel sl, float intensity) {
+        if (isInoperable()) return 0;
+        double r = Math.max(12.0D, getShieldRadius());
+        AABB area = new AABB(worldPosition).inflate(r);
+        int warmed = 0;
+        for (Player p : sl.getEntitiesOfClass(Player.class, area)) {
+            if (isOwnerOrAlly(p.getUUID())) {
+                com.basenexus.compat.ColdSweatCompat.warmFreezingPlayer(p, intensity);
+                warmed++;
+            }
+        }
+        if (warmed > 0 && overheatProgress > 0.0F) {
+            overheatProgress = Math.max(0.0F, overheatProgress - 0.08F);
+            setChanged();
+        }
+        return warmed;
+    }
+
     public void triggerSelfDestruct(net.minecraft.server.level.ServerPlayer sp) {
         if (level instanceof net.minecraft.server.level.ServerLevel sl) {
             selfDestruct.armOrConfirm(sp, sl, worldPosition);

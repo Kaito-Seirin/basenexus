@@ -81,6 +81,7 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
     @Nullable
     private BlockPos corePos;
     private boolean coolingActive = false;
+    private boolean heatingMode = false;
     private final List<BlockPos> dummyPositions = new ArrayList<>();
     private boolean disassembling = false;
 
@@ -142,6 +143,25 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
 
     public boolean isCoolingActive() {
         return coolingActive;
+    }
+
+    public boolean isHeatingMode() {
+        return heatingMode;
+    }
+
+    public void toggleHeatingMode(@Nullable Player player) {
+        heatingMode = !heatingMode;
+        markDirtyAndSync();
+        if (level instanceof ServerLevel sl) {
+            sl.playSound(null, worldPosition, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.8F, heatingMode ? 1.25F : 0.85F);
+        }
+        if (player != null) {
+            player.displayClientMessage(Component.literal(
+                    heatingMode
+                            ? "§6[Узел охлаждения] §eРежим обогрева бункера ВКЛ §7(рекуперация тепла Ядра без топлива)"
+                            : "§b[Узел охлаждения] §aКрио-режим ВКЛ §7(максимальное охлаждение жидкостью)"
+            ), true);
+        }
     }
 
     public SimpleContainer getBucketSlots() {
@@ -226,6 +246,10 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
             player.displayClientMessage(Component.literal("§cНет доступа к Узлу охлаждения!"), true);
             return;
         }
+        if (player.isShiftKeyDown()) {
+            toggleHeatingMode(player);
+            return;
+        }
         if (player instanceof ServerPlayer sp) {
             sp.openMenu(this, worldPosition);
         }
@@ -235,6 +259,10 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
         BaseCoreBlockEntity core = getLinkedCore();
         if (core != null && !core.isOwnerOrAlly(sp.getUUID()) && !sp.isCreative()) {
             sp.displayClientMessage(Component.literal("§cНет прав доступа!"), true);
+            return;
+        }
+        if (actionId == 1) {
+            toggleHeatingMode(sp);
             return;
         }
         if (actionId == 0 && level instanceof ServerLevel sl) {
@@ -277,26 +305,42 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
             if (core != null) unit.setCorePos(core.getBlockPos());
         }
 
-        boolean shouldCool = core != null && !core.isInoperable()
-                && (core.getOverheatProgress() > 0.0F || core.getOverheatCooldownTicks() > 0)
-                && unit.fluidTank.getFluidAmount() >= 5;
-
-        if (shouldCool) {
-            int kind = unit.getFluidKind();
-            unit.fluidTank.drain(5, IFluidHandler.FluidAction.EXECUTE);
-            if (kind == 2) {
-                core.applyActiveCooling(0.45F, 2); // TFMG cooling_fluid: ~4x cooling
-            } else {
-                core.applyActiveCooling(0.22F, 1); // Water: ~2.5x cooling
+        boolean activeNow = false;
+        if (unit.heatingMode) {
+            // Bunker Heating Mode: recuperate excess Core heat to warm allied players inside the dome (zero extra fuel)
+            if (core != null && core.isGeneratingHeat()) {
+                activeNow = true;
+                if (sl.getGameTime() % 10L == 0L) {
+                    float heatStrength = Math.max(0.35F, Math.min(1.0F, core.getOverheatProgress() / 100.0F));
+                    core.applyThermalRecuperation(sl, heatStrength);
+                    sl.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5D, pos.getY() + 1.15D, pos.getZ() + 0.5D,
+                            2, 0.25, 0.15, 0.25, 0.01);
+                }
             }
-            if (sl.getGameTime() % 8L == 0L) {
-                sl.sendParticles(ParticleTypes.CLOUD, pos.getX() + 0.5D, pos.getY() + 1.2D, pos.getZ() + 0.5D,
-                        2, 0.35, 0.2, 0.35, 0.02);
+        } else {
+            // Cryo Mode: maximum cooling using water / tfmg:cooling_fluid
+            boolean shouldCool = core != null && !core.isInoperable()
+                    && (core.getOverheatProgress() > 0.0F || core.getOverheatCooldownTicks() > 0)
+                    && unit.fluidTank.getFluidAmount() >= 5;
+
+            if (shouldCool) {
+                activeNow = true;
+                int kind = unit.getFluidKind();
+                unit.fluidTank.drain(5, IFluidHandler.FluidAction.EXECUTE);
+                if (kind == 2) {
+                    core.applyActiveCooling(0.45F, 2); // TFMG cooling_fluid: ~4x cooling
+                } else {
+                    core.applyActiveCooling(0.22F, 1); // Water: ~2.5x cooling
+                }
+                if (sl.getGameTime() % 8L == 0L) {
+                    sl.sendParticles(ParticleTypes.CLOUD, pos.getX() + 0.5D, pos.getY() + 1.2D, pos.getZ() + 0.5D,
+                            2, 0.35, 0.2, 0.35, 0.02);
+                }
             }
         }
 
-        if (unit.coolingActive != shouldCool) {
-            unit.coolingActive = shouldCool;
+        if (unit.coolingActive != activeNow) {
+            unit.coolingActive = activeNow;
             unit.markDirtyAndSync();
         }
     }
@@ -330,6 +374,7 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
             tag.putInt("CoreZ", corePos.getZ());
         }
         tag.putBoolean("CoolingActive", coolingActive);
+        tag.putBoolean("HeatingMode", heatingMode);
         MultiblockHelper.saveDummies(tag, dummyPositions);
     }
 
@@ -344,6 +389,7 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
             corePos = null;
         }
         coolingActive = tag.getBoolean("CoolingActive");
+        heatingMode = tag.getBoolean("HeatingMode");
         MultiblockHelper.loadDummies(tag, dummyPositions);
     }
 
