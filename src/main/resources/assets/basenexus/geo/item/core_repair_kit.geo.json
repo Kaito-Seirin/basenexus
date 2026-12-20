@@ -6,411 +6,49 @@
         "identifier": "geometry.basenexus.core_repair_kit",
         "texture_width": 128,
         "texture_height": 128,
-        "visible_bounds_width": 2,
-        "visible_bounds_height": 2,
-        "visible_bounds_offset": [
-          0,
-          0.5,
-          0
-        ]
+        "visible_bounds_width": 1.00,
+        "visible_bounds_height": 1.00,
+        "visible_bounds_offset": [0, 0.50, 0]
       },
       "bones": [
         {
           "name": "wrench_body",
-          "pivot": [
-            0,
-            8,
-            0
-          ],
+          "pivot": [0.00, 0.00, 0.00],
           "cubes": [
             {
-              "origin": [
-                -1,
-                0,
-                -1
-              ],
-              "size": [
-                2,
-                10,
-                2
-              ],
+              "origin": [-1.50, 0.00, -1.00],
+              "size": [3.00, 10.00, 2.00],
               "uv": {
-                "north": {
-                  "uv": [
-                    1,
-                    1
-                  ],
-                  "uv_size": [
-                    4,
-                    20
-                  ]
-                },
-                "south": {
-                  "uv": [
-                    6,
-                    1
-                  ],
-                  "uv_size": [
-                    4,
-                    20
-                  ]
-                },
-                "east": {
-                  "uv": [
-                    11,
-                    1
-                  ],
-                  "uv_size": [
-                    4,
-                    20
-                  ]
-                },
-                "west": {
-                  "uv": [
-                    16,
-                    1
-                  ],
-                  "uv_size": [
-                    4,
-                    20
-                  ]
-                },
-                "up": {
-                  "uv": [
-                    42,
-                    22
-                  ],
-                  "uv_size": [
-                    4,
-                    4
-                  ]
-                },
-                "down": {
-                  "uv": [
-                    47,
-                    22
-                  ],
-                  "uv_size": [
-                    4,
-                    4
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        {
-          "name": "wrench_head",
-          "pivot": [
-            0,
-            11,
-            0
-          ],
-          "cubes": [
-            {
-              "origin": [
-                -3,
-                10,
-                -2
-              ],
-              "size": [
-                6,
-                3,
-                4
-              ],
-              "uv": {
-                "north": {
-                  "uv": [
-                    57,
-                    1
-                  ],
-                  "uv_size": [
-                    12,
-                    6
-                  ]
-                },
-                "south": {
-                  "uv": [
-                    70,
-                    1
-                  ],
-                  "uv_size": [
-                    12,
-                    6
-                  ]
-                },
-                "east": {
-                  "uv": [
-                    83,
-                    1
-                  ],
-                  "uv_size": [
-                    8,
-                    6
-                  ]
-                },
-                "west": {
-                  "uv": [
-                    92,
-                    1
-                  ],
-                  "uv_size": [
-                    8,
-                    6
-                  ]
-                },
-                "up": {
-                  "uv": [
-                    31,
-                    1
-                  ],
-                  "uv_size": [
-                    12,
-                    8
-                  ]
-                },
-                "down": {
-                  "uv": [
-                    44,
-                    1
-                  ],
-                  "uv_size": [
-                    12,
-                    8
-                  ]
-                }
+                "north": {"uv": [1, 1], "uv_size": [3, 10]},
+                "south": {"uv": [5, 1], "uv_size": [3, 10]},
+                "east": {"uv": [9, 1], "uv_size": [2, 10]},
+                "west": {"uv": [12, 1], "uv_size": [2, 10]},
+                "up": {"uv": [15, 1], "uv_size": [3, 2]},
+                "down": {"uv": [19, 1], "uv_size": [3, 2]}
               }
             },
             {
-              "origin": [
-                -4,
-                13,
-                -1
-              ],
-              "size": [
-                2,
-                3,
-                2
-              ],
+              "origin": [-4.00, 10.00, -1.50],
+              "size": [8.00, 4.00, 3.00],
               "uv": {
-                "north": {
-                  "uv": [
-                    101,
-                    1
-                  ],
-                  "uv_size": [
-                    4,
-                    6
-                  ]
-                },
-                "south": {
-                  "uv": [
-                    106,
-                    1
-                  ],
-                  "uv_size": [
-                    4,
-                    6
-                  ]
-                },
-                "east": {
-                  "uv": [
-                    111,
-                    1
-                  ],
-                  "uv_size": [
-                    4,
-                    6
-                  ]
-                },
-                "west": {
-                  "uv": [
-                    116,
-                    1
-                  ],
-                  "uv_size": [
-                    4,
-                    6
-                  ]
-                },
-                "up": {
-                  "uv": [
-                    52,
-                    22
-                  ],
-                  "uv_size": [
-                    4,
-                    4
-                  ]
-                },
-                "down": {
-                  "uv": [
-                    57,
-                    22
-                  ],
-                  "uv_size": [
-                    4,
-                    4
-                  ]
-                }
+                "north": {"uv": [23, 1], "uv_size": [8, 4]},
+                "south": {"uv": [32, 1], "uv_size": [8, 4]},
+                "east": {"uv": [41, 1], "uv_size": [3, 4]},
+                "west": {"uv": [45, 1], "uv_size": [3, 4]},
+                "up": {"uv": [49, 1], "uv_size": [8, 3]},
+                "down": {"uv": [58, 1], "uv_size": [8, 3]}
               }
             },
             {
-              "origin": [
-                2,
-                13,
-                -1
-              ],
-              "size": [
-                2,
-                3,
-                2
-              ],
+              "origin": [-2.00, 11.00, -1.80],
+              "size": [4.00, 2.00, 3.60],
               "uv": {
-                "north": {
-                  "uv": [
-                    121,
-                    1
-                  ],
-                  "uv_size": [
-                    4,
-                    6
-                  ]
-                },
-                "south": {
-                  "uv": [
-                    1,
-                    22
-                  ],
-                  "uv_size": [
-                    4,
-                    6
-                  ]
-                },
-                "east": {
-                  "uv": [
-                    6,
-                    22
-                  ],
-                  "uv_size": [
-                    4,
-                    6
-                  ]
-                },
-                "west": {
-                  "uv": [
-                    11,
-                    22
-                  ],
-                  "uv_size": [
-                    4,
-                    6
-                  ]
-                },
-                "up": {
-                  "uv": [
-                    62,
-                    22
-                  ],
-                  "uv_size": [
-                    4,
-                    4
-                  ]
-                },
-                "down": {
-                  "uv": [
-                    67,
-                    22
-                  ],
-                  "uv_size": [
-                    4,
-                    4
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        {
-          "name": "wrench_core",
-          "pivot": [
-            0,
-            12,
-            0
-          ],
-          "cubes": [
-            {
-              "origin": [
-                -1,
-                11,
-                -3
-              ],
-              "size": [
-                2,
-                2,
-                6
-              ],
-              "uv": {
-                "north": {
-                  "uv": [
-                    72,
-                    22
-                  ],
-                  "uv_size": [
-                    4,
-                    4
-                  ]
-                },
-                "south": {
-                  "uv": [
-                    77,
-                    22
-                  ],
-                  "uv_size": [
-                    4,
-                    4
-                  ]
-                },
-                "east": {
-                  "uv": [
-                    16,
-                    22
-                  ],
-                  "uv_size": [
-                    12,
-                    4
-                  ]
-                },
-                "west": {
-                  "uv": [
-                    29,
-                    22
-                  ],
-                  "uv_size": [
-                    12,
-                    4
-                  ]
-                },
-                "up": {
-                  "uv": [
-                    21,
-                    1
-                  ],
-                  "uv_size": [
-                    4,
-                    12
-                  ]
-                },
-                "down": {
-                  "uv": [
-                    26,
-                    1
-                  ],
-                  "uv_size": [
-                    4,
-                    12
-                  ]
-                }
+                "north": {"uv": [67, 1], "uv_size": [4, 2]},
+                "south": {"uv": [72, 1], "uv_size": [4, 2]},
+                "east": {"uv": [77, 1], "uv_size": [4, 2]},
+                "west": {"uv": [82, 1], "uv_size": [4, 2]},
+                "up": {"uv": [87, 1], "uv_size": [4, 4]},
+                "down": {"uv": [92, 1], "uv_size": [4, 4]}
               }
             }
           ]

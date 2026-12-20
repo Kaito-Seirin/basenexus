@@ -2,6 +2,7 @@ package com.basenexus.client;
 
 import com.basenexus.BaseNexusMod;
 import com.basenexus.block.BaseCoreBlockEntity;
+import com.basenexus.block.ShieldGateBlock;
 import com.basenexus.block.ShieldGateBlockEntity;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -15,74 +16,32 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
-import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
-
-import java.util.List;
+import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
 public class ShieldGateRenderer extends GeoBlockRenderer<ShieldGateBlockEntity> {
-    private static ResourceLocation[] presetTex(String suffix) {
-        return new ResourceLocation[]{
-                ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/shield_gate_1x2_" + suffix + ".png"),
-                ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/shield_gate_2x3_" + suffix + ".png"),
-                ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/shield_gate_4x4_" + suffix + ".png"),
-                ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/shield_gate_6x5_" + suffix + ".png")
-        };
-    }
-
-    private static final ResourceLocation[] POST_TEX = presetTex("post");
-    private static final ResourceLocation[] ARCH_TEX = presetTex("arch");
-    private static final ResourceLocation[] GLOW_TEX = presetTex("glowmask");
     private static final ResourceLocation ENERGY_TEX =
             ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/shield_glass.png");
 
     private static final RenderType GATE_ENERGY_TYPE = GateRenderTypes.createEnergyType(ENERGY_TEX);
 
-    private static int presetIdx(ShieldGateBlockEntity gate) {
-        int idx = gate != null ? gate.getPresetIndex() : 1;
-        return Math.max(0, Math.min(3, idx));
-    }
-
     public ShieldGateRenderer(BlockEntityRendererProvider.Context ctx) {
         super(new ShieldGateModel());
-        addRenderLayer(new MultiPartGeoLayer<>(
-                this,
-                List.of("gate_plinth"),
-                List.of(
-                        new MultiPartGeoLayer.PartSpec<>(List.of("gate_posts"), null, a -> POST_TEX[presetIdx(a)], false, null),
-                        new MultiPartGeoLayer.PartSpec<>(List.of("gate_arch"), null, a -> ARCH_TEX[presetIdx(a)], false, null),
-                        new MultiPartGeoLayer.PartSpec<>(
-                                List.of("gate_emitters"), null,
-                                a -> GLOW_TEX[presetIdx(a)], true,
-                                a -> RenderLodHelper.getLodTier(a.getBlockPos()) < 2
-                        )
-                )
-        ));
+        addRenderLayer(new AutoGlowingGeoLayer<>(this));
     }
 
     @Override
-    protected void rotateBlock(net.minecraft.core.Direction facing, PoseStack poseStack) {
-        // ShieldGateRenderer rotates both the GeoModel frame and the energy barrier uniformly by yaw-to-core
+    protected void rotateBlock(Direction facing, PoseStack poseStack) {
+        // ShieldGateRenderer rotates GeoModel, energy barrier, and docking collar uniformly by FACING
     }
 
     @Override
     public RenderType getRenderType(ShieldGateBlockEntity animatable, ResourceLocation texture,
                                     MultiBufferSource bufferSource, float partialTick) {
         return RenderType.entityCutoutNoCull(texture);
-    }
-
-    @Override
-    public void preRender(PoseStack poseStack, ShieldGateBlockEntity animatable, BakedGeoModel model,
-                          MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender,
-                          float partialTick, int packedLight, int packedOverlay, int colour) {
-        if (!isReRender) {
-            model.getBone("gate_posts").ifPresent(b -> b.setHidden(true));
-            model.getBone("gate_arch").ifPresent(b -> b.setHidden(true));
-            model.getBone("gate_emitters").ifPresent(b -> b.setHidden(true));
-        }
-        super.preRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
     }
 
     @Override
@@ -117,29 +76,20 @@ public class ShieldGateRenderer extends GeoBlockRenderer<ShieldGateBlockEntity> 
         float uvScrollV = (time * 0.10F) % 1.0F;
         float pulse = 0.78F + 0.12F * (float) Math.sin(time * 2.6F);
 
+        Direction facing = gate.getBlockState().getValue(ShieldGateBlock.FACING);
+        float rotDeg = switch (facing) {
+            case SOUTH -> 180.0F;
+            case WEST -> 90.0F;
+            case EAST -> -90.0F;
+            default -> 0.0F; // NORTH
+        };
+
         poseStack.pushPose();
-        double yaw = gate.getYawToCore();
 
-        // Align radial offset with the core shield sphere if linked
-        if (core != null && core.isShieldActive()) {
-            BlockPos gp = gate.getBlockPos();
-            BlockPos cp = core.getBlockPos();
-            double dx = (gp.getX() + 0.5D) - (cp.getX() + 0.5D);
-            double dz = (gp.getZ() + 0.5D) - (cp.getZ() + 0.5D);
-            double dy = (gp.getY() + height * 0.4D) - (cp.getY() + 0.5D);
-            double horizDist = Math.sqrt(dx * dx + dz * dz);
-            double targetR = core.getShieldRadius();
-            double sphereHoriz = Math.sqrt(Math.max(1.0D, targetR * targetR - dy * dy));
-            double radialOffset = sphereHoriz - horizDist;
-            if (Math.abs(radialOffset) <= 3.5D) {
-                poseStack.translate(Math.cos(yaw) * radialOffset, 0.0D, Math.sin(yaw) * radialOffset);
-            }
-        }
-
-        // Render clean GeoBlockModel frame (gate_plinth + MultiPartGeoLayer: gate_posts, gate_arch, gate_emitters)
+        // Render clean GeoBlockModel frame aligned 100% with worldPosition & physical gateDummies
         poseStack.pushPose();
         poseStack.translate(0.5D, 0.0D, 0.5D);
-        poseStack.mulPose(Axis.YP.rotation((float) (Math.PI * 0.5D - yaw)));
+        poseStack.mulPose(Axis.YP.rotationDegrees(rotDeg));
         poseStack.translate(-0.5D, 0.0D, -0.5D);
         int safeLight = (packedLight & 0xFFFF) < 0x80 ? 0x00D000D0 : packedLight;
         super.render(gate, partialTick, poseStack, bufferSource, safeLight, packedOverlay);
@@ -147,7 +97,7 @@ public class ShieldGateRenderer extends GeoBlockRenderer<ShieldGateBlockEntity> 
 
         // Render clean dual-layer hex energy barrier inside opening
         boolean shieldUp = core == null || core.isShieldActive();
-        boolean stealth = false;
+        boolean stealth = core != null && core.isStealthActive();
         Minecraft mc = Minecraft.getInstance();
         boolean isAlly = core == null || mc.player == null || core.isOwnerOrAlly(mc.player.getUUID());
         float doorAlpha = shieldUp ? pulse * (1.0F - openProg * 0.85F) : 0.0F;
@@ -162,7 +112,7 @@ public class ShieldGateRenderer extends GeoBlockRenderer<ShieldGateBlockEntity> 
         if (doorAlpha > 0.03F) {
             poseStack.pushPose();
             poseStack.translate(0.5D, 0.0D, 0.5D);
-            poseStack.mulPose(Axis.YP.rotation((float) (Math.PI * 0.5D - yaw)));
+            poseStack.mulPose(Axis.YP.rotationDegrees(rotDeg));
             PoseStack.Pose pose = poseStack.last();
 
             float halfW = width * 0.5F;
@@ -207,24 +157,26 @@ public class ShieldGateRenderer extends GeoBlockRenderer<ShieldGateBlockEntity> 
             poseStack.popPose();
         }
 
-        // Docking hex-energy collar (left/right side wings + top hood) sealing large gates into the curved dome
+        // Docking hex-energy collar (left/right side wings + top hood) sealing gates seamlessly into Sphere/Cube/Contour shields
         if (shieldUp && core != null) {
             poseStack.pushPose();
             poseStack.translate(0.5D, 0.0D, 0.5D);
-            poseStack.mulPose(Axis.YP.rotation((float) (Math.PI * 0.5D - yaw)));
+            poseStack.mulPose(Axis.YP.rotationDegrees(rotDeg));
             PoseStack.Pose collarPose = poseStack.last();
             float halfW = width * 0.5F;
             float rShield = Math.max(4.0F, core.getShieldRadius());
-            float wingDepth = Math.min(3.5F, Math.max(0.85F, (halfW * halfW + height * height * 0.22F) / (2.0F * rShield) + 0.55F));
-            float wingAlpha = pulse * 0.72F;
+            float wingDepth = Math.min(4.0F, Math.max(1.25F, (halfW * halfW + height * height * 0.25F) / (2.0F * rShield) + 0.85F));
+            BlockPos gp = gate.getBlockPos();
+            BlockPos cp = core.getBlockPos();
+            double dot = (gp.getX() - cp.getX()) * facing.getStepX() + (gp.getZ() - cp.getZ()) * facing.getStepZ();
+            float zInner = dot >= 0.0D ? wingDepth : -wingDepth;
+            float zOuter = dot >= 0.0D ? -0.45F : 0.45F;
+            float wingAlpha = pulse * (stealth ? (isAlly ? 0.34F : 0.06F) : 0.82F);
             VertexConsumer collarVc = bufferSource.getBuffer(GATE_ENERGY_TYPE);
 
-            // Left wing (-halfW, z: 0 -> -wingDepth)
-            drawSideWingQuad(collarVc, collarPose, -halfW, 0.125F, height, 0.0F, -wingDepth, er, eg, eb, wingAlpha, uvScrollU, uvScrollV);
-            // Right wing (+halfW, z: 0 -> -wingDepth)
-            drawSideWingQuad(collarVc, collarPose, halfW, 0.125F, height, 0.0F, -wingDepth, er, eg, eb, wingAlpha, uvScrollU, uvScrollV);
-            // Top hood (y = height, x: -halfW -> +halfW, z: 0 -> -wingDepth)
-            drawTopHoodQuad(collarVc, collarPose, -halfW, halfW, height, 0.0F, -wingDepth, er, eg, eb, wingAlpha, uvScrollU, uvScrollV);
+            drawSideWingQuad(collarVc, collarPose, -halfW, 0.125F, height, zOuter, zInner, er, eg, eb, wingAlpha, uvScrollU, uvScrollV);
+            drawSideWingQuad(collarVc, collarPose, halfW, 0.125F, height, zOuter, zInner, er, eg, eb, wingAlpha, uvScrollU, uvScrollV);
+            drawTopHoodQuad(collarVc, collarPose, -halfW, halfW, height, zOuter, zInner, er, eg, eb, wingAlpha, uvScrollU, uvScrollV);
             poseStack.popPose();
         }
 

@@ -1,21 +1,25 @@
 package com.basenexus;
 
 import com.basenexus.block.*;
-import com.basenexus.client.*;
 import com.basenexus.compat.ModIntegrations;
 import com.basenexus.compat.create.CreateCompat;
 import com.basenexus.config.BaseNexusConfig;
+import com.basenexus.effect.BioFilterMobEffect;
+import com.basenexus.entity.ArkTurretEntity;
 import com.basenexus.entity.NexusDroneEntity;
 import com.basenexus.event.BaseProtectionEvents;
+import com.basenexus.event.TacticalArtifactsAndPhoenixHandler;
 import com.basenexus.item.*;
 import com.basenexus.item.BaseModuleItem.ModuleType;
 import com.basenexus.menu.ControlTerminalMenu;
+import com.basenexus.menu.CoreCoolingUnitMenu;
+import com.basenexus.menu.PrototypeAssemblyMenu;
 import com.basenexus.menu.ShieldGateMenu;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.item.BlockItem;
 import com.basenexus.menu.TacticalTableMenu;
 import com.basenexus.menu.RadarMenu;
 import com.basenexus.network.NexusPackets;
-import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -28,19 +32,12 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
-import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -49,7 +46,6 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import software.bernie.geckolib.animatable.GeoAnimatable;
 
 import java.util.List;
 
@@ -67,7 +63,13 @@ public class BaseNexusMod {
     public static final DeferredHolder<EntityType<?>, EntityType<NexusDroneEntity>> NEXUS_DRONE_ENTITY = ENTITIES.register("nexus_drone",
             () -> EntityType.Builder.of(NexusDroneEntity::new, MobCategory.MISC)
                     .sized(0.7F, 0.45F).clientTrackingRange(8).build("nexus_drone"));
+    public static final DeferredHolder<EntityType<?>, EntityType<ArkTurretEntity>> ARK_TURRET_ENTITY = ENTITIES.register("ark_turret",
+            () -> EntityType.Builder.of(ArkTurretEntity::new, MobCategory.MISC)
+                    .sized(0.7F, 1.0F).clientTrackingRange(8).build("ark_turret"));
     public static final DeferredRegister<CreativeModeTab> CREATIVE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MOD_ID);
+    public static final DeferredRegister<MobEffect> MOB_EFFECTS = DeferredRegister.create(Registries.MOB_EFFECT, MOD_ID);
+    public static final DeferredHolder<MobEffect, BioFilterMobEffect> BIO_FILTER_EFFECT =
+            MOB_EFFECTS.register("bio_filter", BioFilterMobEffect::new);
 
     // Core, Terminal & Gate Blocks
     public static final DeferredBlock<BaseCoreBlock> BASE_CORE_BLOCK = BLOCKS.register("base_core",
@@ -103,6 +105,62 @@ public class BaseNexusMod {
     public static final DeferredBlock<PowerPylonBlock> POWER_PYLON_BLOCK = BLOCKS.register("power_pylon",
             () -> new PowerPylonBlock(BlockBehaviour.Properties.of().strength(4.5F, 200.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 6)));
 
+    // BaseNexus v8.0 ("Architect & Lore"): Relic Generators, Drone Hangar, Supply Depot, Kinetic Turret Pedestal
+    public static final DeferredBlock<RelicGeneratorBlock> RELIC_SOLAR_ARRAY_BLOCK = BLOCKS.register("relic_solar_array",
+            () -> new RelicGeneratorBlock(RelicGeneratorBlock.RelicType.SOLAR_ARRAY,
+                    BlockBehaviour.Properties.of().strength(5.0F, 180.0F).sound(SoundType.METAL).lightLevel(s -> 6)));
+    public static final DeferredBlock<RelicGeneratorBlock> RELIC_RTG_CORE_BLOCK = BLOCKS.register("relic_rtg_core",
+            () -> new RelicGeneratorBlock(RelicGeneratorBlock.RelicType.RTG_CORE,
+                    BlockBehaviour.Properties.of().strength(8.0F, 400.0F).sound(SoundType.NETHERITE_BLOCK).lightLevel(s -> 11)));
+    public static final DeferredBlock<RelicGeneratorBlock> QUANTUM_CORE_TAP_BLOCK = BLOCKS.register("quantum_core_tap",
+            () -> new RelicGeneratorBlock(RelicGeneratorBlock.RelicType.QUANTUM_TAP,
+                    BlockBehaviour.Properties.of().strength(10.0F, 600.0F).sound(SoundType.NETHERITE_BLOCK).lightLevel(s -> 13)));
+    public static final DeferredBlock<DroneHangarBlock> DRONE_HANGAR_BLOCK = BLOCKS.register("drone_hangar",
+            () -> new DroneHangarBlock(BlockBehaviour.Properties.of().strength(5.0F, 200.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 7)));
+    public static final DeferredBlock<SupplyDepotBlock> SUPPLY_DEPOT_BLOCK = BLOCKS.register("supply_depot",
+            () -> new SupplyDepotBlock(BlockBehaviour.Properties.of().strength(4.0F, 120.0F).sound(SoundType.METAL).lightLevel(s -> 5)));
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> KINETIC_TURRET_PEDESTAL_BLOCK = BLOCKS.register("kinetic_turret_pedestal",
+            () -> {
+                BlockBehaviour.Properties props = BlockBehaviour.Properties.of().strength(5.0F, 200.0F).sound(SoundType.METAL).lightLevel(s -> 6);
+                return ModIntegrations.hasCreate() ? CreateCompat.createPedestalBlock(props) : new TurretPedestalBlock(props);
+            });
+    public static final DeferredBlock<ConstructionScaffoldBlock> CONSTRUCTION_SCAFFOLD_BLOCK = BLOCKS.register("construction_scaffold",
+            ConstructionScaffoldBlock::new);
+    public static final DeferredBlock<UndergroundCableBlock> UNDERGROUND_CABLE_BLOCK = BLOCKS.register("underground_energy_cable",
+            UndergroundCableBlock::new);
+    public static final DeferredBlock<PowerRelayPoleBlock> POWER_POLE_WOODEN_BLOCK = BLOCKS.register("power_pole_wooden",
+            () -> new PowerRelayPoleBlock(PoleTier.LV));
+    public static final DeferredBlock<PowerRelayPoleBlock> POWER_RELAY_POLE_BLOCK = BLOCKS.register("power_relay_pole",
+            () -> new PowerRelayPoleBlock(PoleTier.MV));
+    public static final DeferredBlock<PowerRelayPoleBlock> HV_TRANSMISSION_TOWER_BLOCK = BLOCKS.register("hv_transmission_tower",
+            () -> new PowerRelayPoleBlock(PoleTier.HV));
+    public static final DeferredBlock<CoreCoolingUnitBlock> CORE_COOLING_UNIT_BLOCK = BLOCKS.register("core_cooling_unit",
+            () -> new CoreCoolingUnitBlock(BlockBehaviour.Properties.of().strength(-1.0F, 3600000.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 6)));
+    public static final DeferredBlock<DieselAtsControllerBlock> DIESEL_ATS_BLOCK = BLOCKS.register("diesel_ats_controller",
+            DieselAtsControllerBlock::new);
+    public static final DeferredBlock<DroneBlackBoxBlock> DRONE_BLACK_BOX_BLOCK = BLOCKS.register("drone_black_box",
+            DroneBlackBoxBlock::new);
+    public static final DeferredBlock<PrototypeAssemblyBenchBlock> PROTOTYPE_ASSEMBLY_BENCH_BLOCK = BLOCKS.register("prototype_assembly_bench",
+            () -> new PrototypeAssemblyBenchBlock(BlockBehaviour.Properties.of().strength(4.0F, 150.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 6)));
+    public static final DeferredBlock<DecontaminationChamberBlock> DECON_CHAMBER_BLOCK = BLOCKS.register("decon_chamber_controller",
+            () -> new DecontaminationChamberBlock(BlockBehaviour.Properties.of().strength(5.0F, 150.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 8)));
+    public static final DeferredBlock<DecoyBeaconBlock> DECOY_BEACON_BLOCK = BLOCKS.register("decoy_beacon",
+            () -> new DecoyBeaconBlock(BlockBehaviour.Properties.of().strength(3.5F, 80.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 6)));
+    public static final DeferredBlock<InfectedCoreBlock> INFECTED_CORE_BLOCK = BLOCKS.register("infected_core",
+            () -> new InfectedCoreBlock(BlockBehaviour.Properties.of().strength(-1.0F, 3600000.0F).sound(SoundType.SLIME_BLOCK).noOcclusion().lightLevel(s -> 9)));
+    public static final DeferredBlock<OutpostNodeBlock> OUTPOST_NODE_BLOCK = BLOCKS.register("outpost_node",
+            () -> new OutpostNodeBlock(BlockBehaviour.Properties.of().strength(4.0F, 150.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 7)));
+    public static final DeferredBlock<OrbitalSupplyPodBlock> ORBITAL_SUPPLY_POD_BLOCK = BLOCKS.register("orbital_supply_pod",
+            () -> new OrbitalSupplyPodBlock(BlockBehaviour.Properties.of().strength(3.5F, 120.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 8)));
+    public static final DeferredBlock<ArkBeaconBlock> ARK_BEACON_BLOCK = BLOCKS.register("ark_beacon",
+            () -> new ArkBeaconBlock(BlockBehaviour.Properties.of().strength(4.0F, 150.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 8)));
+    public static final DeferredBlock<SkyGateControllerBlock> SKY_GATE_CONTROLLER_BLOCK = BLOCKS.register("sky_gate_controller",
+            () -> new SkyGateControllerBlock(BlockBehaviour.Properties.of().strength(4.5F, 200.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 7)));
+    public static final DeferredBlock<IffTransponderBlock> IFF_TRANSPONDER_BLOCK = BLOCKS.register("iff_transponder",
+            () -> new IffTransponderBlock(BlockBehaviour.Properties.of().strength(3.0F, 100.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 5)));
+    public static final DeferredBlock<SporeVivariumBlock> SPORE_VIVARIUM_BLOCK = BLOCKS.register("spore_vivarium",
+            () -> new SporeVivariumBlock(BlockBehaviour.Properties.of().strength(4.5F, 150.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 7)));
+
     public static final DeferredItem<BlockItem> ENERGY_COLLECTOR_ITEM = ITEMS.register("energy_collector",
             () -> new BlockItem(ENERGY_COLLECTOR_BLOCK.get(), new Item.Properties()));
     public static final DeferredItem<BlockItem> NEXUS_CAPACITOR_ITEM = ITEMS.register("nexus_capacitor",
@@ -118,6 +176,37 @@ public class BaseNexusMod {
     public static final DeferredItem<NexusGeoBlockItem> POWER_PYLON_ITEM = ITEMS.register("power_pylon",
             () -> new NexusGeoBlockItem(POWER_PYLON_BLOCK.get(), new Item.Properties()));
 
+    public static final DeferredItem<NexusGeoBlockItem> RELIC_SOLAR_ARRAY_ITEM = ITEMS.register("relic_solar_array",
+            () -> new NexusGeoBlockItem(RELIC_SOLAR_ARRAY_BLOCK.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final DeferredItem<NexusGeoBlockItem> RELIC_RTG_CORE_ITEM = ITEMS.register("relic_rtg_core",
+            () -> new NexusGeoBlockItem(RELIC_RTG_CORE_BLOCK.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+    public static final DeferredItem<NexusGeoBlockItem> QUANTUM_CORE_TAP_ITEM = ITEMS.register("quantum_core_tap",
+            () -> new NexusGeoBlockItem(QUANTUM_CORE_TAP_BLOCK.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+    public static final DeferredItem<NexusGeoBlockItem> DRONE_HANGAR_ITEM = ITEMS.register("drone_hangar",
+            () -> new NexusGeoBlockItem(DRONE_HANGAR_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<BlockItem> SUPPLY_DEPOT_ITEM = ITEMS.register("supply_depot",
+            () -> new BlockItem(SUPPLY_DEPOT_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<BlockItem> KINETIC_TURRET_PEDESTAL_ITEM = ITEMS.register("kinetic_turret_pedestal",
+            () -> new BlockItem(KINETIC_TURRET_PEDESTAL_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<BlockItem> UNDERGROUND_CABLE_ITEM = ITEMS.register("underground_energy_cable",
+            () -> new BlockItem(UNDERGROUND_CABLE_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<NexusGeoBlockItem> POWER_POLE_WOODEN_ITEM = ITEMS.register("power_pole_wooden",
+            () -> new NexusGeoBlockItem(POWER_POLE_WOODEN_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<NexusGeoBlockItem> POWER_RELAY_POLE_ITEM = ITEMS.register("power_relay_pole",
+            () -> new NexusGeoBlockItem(POWER_RELAY_POLE_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<NexusGeoBlockItem> HV_TRANSMISSION_TOWER_ITEM = ITEMS.register("hv_transmission_tower",
+            () -> new NexusGeoBlockItem(HV_TRANSMISSION_TOWER_BLOCK.get(), new Item.Properties()));
+
+    public static final DeferredItem<DroneCoreItem> DRONE_CORE_BUILDER = ITEMS.register("drone_core_builder",
+            () -> new DroneCoreItem(NexusDroneEntity.Role.BUILDER));
+    public static final DeferredItem<DroneCoreItem> DRONE_CORE_LOGISTICS = ITEMS.register("drone_core_logistics",
+            () -> new DroneCoreItem(NexusDroneEntity.Role.LOGISTICS));
+    public static final DeferredItem<DroneCoreItem> DRONE_CORE_SCOUT = ITEMS.register("drone_core_scout",
+            () -> new DroneCoreItem(NexusDroneEntity.Role.SCOUT));
+    public static final DeferredItem<DroneCoreItem> DRONE_CORE_EVACUATOR = ITEMS.register("drone_core_evacuator",
+            () -> new DroneCoreItem(NexusDroneEntity.Role.EVACUATOR));
+    public static final DeferredItem<LoreDataPadItem> LORE_DATA_PAD = ITEMS.register("lore_data_pad", LoreDataPadItem::new);
+
     // Block Items
     public static final DeferredItem<NexusGeoBlockItem> BASE_CORE_ITEM = ITEMS.register("base_core",
             () -> new NexusGeoBlockItem(BASE_CORE_BLOCK.get(), new Item.Properties()));
@@ -125,21 +214,65 @@ public class BaseNexusMod {
             () -> new ControlTerminalItem(CONTROL_TERMINAL_BLOCK.get(), new Item.Properties()));
     public static final DeferredItem<ShieldGateItem> SHIELD_GATE_ITEM = ITEMS.register("shield_gate",
             () -> new ShieldGateItem(SHIELD_GATE_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<CoreCoolingUnitItem> CORE_COOLING_UNIT_ITEM = ITEMS.register("core_cooling_unit",
+            () -> new CoreCoolingUnitItem(CORE_COOLING_UNIT_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<NexusGeoBlockItem> DIESEL_ATS_ITEM = ITEMS.register("diesel_ats_controller",
+            () -> new NexusGeoBlockItem(DIESEL_ATS_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<NexusGeoBlockItem> DRONE_BLACK_BOX_ITEM = ITEMS.register("drone_black_box",
+            () -> new NexusGeoBlockItem(DRONE_BLACK_BOX_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<NexusGeoBlockItem> PROTOTYPE_ASSEMBLY_BENCH_ITEM = ITEMS.register("prototype_assembly_bench",
+            () -> new NexusGeoBlockItem(PROTOTYPE_ASSEMBLY_BENCH_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<NexusGeoBlockItem> DECON_CHAMBER_ITEM = ITEMS.register("decon_chamber_controller",
+            () -> new NexusGeoBlockItem(DECON_CHAMBER_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<NexusGeoBlockItem> DECOY_BEACON_ITEM = ITEMS.register("decoy_beacon",
+            () -> new NexusGeoBlockItem(DECOY_BEACON_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<NexusGeoBlockItem> INFECTED_CORE_ITEM = ITEMS.register("infected_core",
+            () -> new NexusGeoBlockItem(INFECTED_CORE_BLOCK.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+    public static final DeferredItem<NexusGeoBlockItem> OUTPOST_NODE_ITEM = ITEMS.register("outpost_node",
+            () -> new NexusGeoBlockItem(OUTPOST_NODE_BLOCK.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final DeferredItem<NexusGeoBlockItem> ORBITAL_SUPPLY_POD_ITEM = ITEMS.register("orbital_supply_pod",
+            () -> new NexusGeoBlockItem(ORBITAL_SUPPLY_POD_BLOCK.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final DeferredItem<NexusGeoBlockItem> ARK_BEACON_ITEM = ITEMS.register("ark_beacon",
+            () -> new NexusGeoBlockItem(ARK_BEACON_BLOCK.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final DeferredItem<NexusGeoBlockItem> SKY_GATE_CONTROLLER_ITEM = ITEMS.register("sky_gate_controller",
+            () -> new NexusGeoBlockItem(SKY_GATE_CONTROLLER_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<NexusGeoBlockItem> IFF_TRANSPONDER_ITEM = ITEMS.register("iff_transponder",
+            () -> new NexusGeoBlockItem(IFF_TRANSPONDER_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<NexusGeoBlockItem> SPORE_VIVARIUM_ITEM = ITEMS.register("spore_vivarium",
+            () -> new NexusGeoBlockItem(SPORE_VIVARIUM_BLOCK.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+
+    // Tactical Artifacts & Protocol Phoenix
+    public static final DeferredItem<EmpDisruptorItem> EMP_DISRUPTOR = ITEMS.register("emp_disruptor", EmpDisruptorItem::new);
+    public static final DeferredItem<CryoChargeItem> CRYO_CHARGE = ITEMS.register("cryo_charge", CryoChargeItem::new);
+    public static final DeferredItem<PocketAegisGeneratorItem> POCKET_AEGIS_GENERATOR = ITEMS.register("pocket_aegis_generator", PocketAegisGeneratorItem::new);
+    public static final DeferredItem<EmergencySparkCapacitorItem> EMERGENCY_SPARK_CAPACITOR = ITEMS.register("emergency_spark_capacitor", EmergencySparkCapacitorItem::new);
+    public static final DeferredItem<BioFilterMaskItem> BIO_FILTER_MASK = ITEMS.register("bio_filter_mask", BioFilterMaskItem::new);
+    public static final DeferredItem<BioContainmentCapsuleItem> BIO_CONTAINMENT_CAPSULE = ITEMS.register("bio_containment_capsule",
+            () -> new BioContainmentCapsuleItem(new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<CoreMemorySeedItem> CORE_MEMORY_SEED = ITEMS.register("core_memory_seed", CoreMemorySeedItem::new);
 
     // Tools, PDA & Upgraders
     public static final DeferredItem<NexusPdaItem> NEXUS_PDA = ITEMS.register("nexus_pda", NexusPdaItem::new);
     public static final DeferredItem<PdaBlueprintItem> PDA_BLUEPRINT = ITEMS.register("pda_blueprint", PdaBlueprintItem::new);
     public static final DeferredItem<CoreRepairKitItem> CORE_REPAIR_KIT = ITEMS.register("core_repair_kit", CoreRepairKitItem::new);
+    public static final DeferredItem<CoreReconstructorItem> CORE_RECONSTRUCTOR = ITEMS.register("core_reconstructor", CoreReconstructorItem::new);
     public static final DeferredItem<AllyLinkerItem> ALLY_LINKER = ITEMS.register("ally_linker", AllyLinkerItem::new);
     public static final DeferredItem<CoreUpgraderItem> CORE_UPGRADER_T1 = ITEMS.register("core_upgrader_t1", () -> new CoreUpgraderItem(1));
     public static final DeferredItem<CoreUpgraderItem> CORE_UPGRADER_T2 = ITEMS.register("core_upgrader_t2", () -> new CoreUpgraderItem(2));
     public static final DeferredItem<CoreUpgraderItem> CORE_UPGRADER_T3 = ITEMS.register("core_upgrader_t3", () -> new CoreUpgraderItem(3));
+    public static final DeferredItem<CoreUpgraderItem> CORE_UPGRADER_T4 = ITEMS.register("core_upgrader_t4", () -> new CoreUpgraderItem(4));
+    public static final DeferredItem<CoreUpgraderItem> CORE_UPGRADER_T5 = ITEMS.register("core_upgrader_t5", () -> new CoreUpgraderItem(5));
     public static final DeferredItem<Item> NEXUS_RELIC_KEY = ITEMS.register("nexus_relic_key", () -> new Item(new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.EPIC)));
     public static final DeferredBlock<com.basenexus.block.TelemetryMonitorBlock> TELEMETRY_MONITOR = BLOCKS.register("telemetry_monitor", com.basenexus.block.TelemetryMonitorBlock::new);
     public static final DeferredItem<net.minecraft.world.item.BlockItem> TELEMETRY_MONITOR_ITEM = ITEMS.register("telemetry_monitor", () -> new net.minecraft.world.item.BlockItem(TELEMETRY_MONITOR.get(), new Item.Properties()));
     public static final DeferredItem<com.basenexus.item.RtsBuilderToolItem> RTS_BUILDER_TOOL = ITEMS.register("rts_builder_tool", com.basenexus.item.RtsBuilderToolItem::new);
+    public static final DeferredItem<com.basenexus.item.JtacDesignatorItem> JTAC_DESIGNATOR = ITEMS.register("jtac_designator", com.basenexus.item.JtacDesignatorItem::new);
+    public static final DeferredItem<com.basenexus.item.MyceliumOscilloscopeItem> MYCELIUM_OSCILLOSCOPE = ITEMS.register("mycelium_oscilloscope", com.basenexus.item.MyceliumOscilloscopeItem::new);
+    public static final DeferredItem<com.basenexus.item.ThermalCutterItem> THERMAL_CUTTER = ITEMS.register("thermal_cutter", com.basenexus.item.ThermalCutterItem::new);
+    public static final DeferredItem<com.basenexus.item.HackingDeviceItem> HACKING_DEVICE = ITEMS.register("hacking_device", com.basenexus.item.HackingDeviceItem::new);
+    public static final DeferredItem<com.basenexus.item.LiquidationCodeItem> LIQUIDATION_CODE = ITEMS.register("liquidation_code", com.basenexus.item.LiquidationCodeItem::new);
 
-    // 6 Core Modules
+    // 14 Core Modules
     public static final DeferredItem<BaseModuleItem> MODULE_OVERDRIVE = ITEMS.register("module_overdrive", () -> new BaseModuleItem(ModuleType.OVERDRIVE));
     public static final DeferredItem<BaseModuleItem> MODULE_CRYO = ITEMS.register("module_cryo", () -> new BaseModuleItem(ModuleType.CRYO));
     public static final DeferredItem<BaseModuleItem> MODULE_CLIMATE = ITEMS.register("module_climate", () -> new BaseModuleItem(ModuleType.CLIMATE));
@@ -147,6 +280,13 @@ public class BaseNexusMod {
     public static final DeferredItem<BaseModuleItem> MODULE_BACKUP_CHARGE = ITEMS.register("module_backup_charge", () -> new BaseModuleItem(ModuleType.BACKUP_CHARGE));
     public static final DeferredItem<BaseModuleItem> MODULE_EMERGENCY = ITEMS.register("module_emergency", () -> new BaseModuleItem(ModuleType.EMERGENCY));
     public static final DeferredItem<BaseModuleItem> MODULE_AUTO_DESTRUCT = ITEMS.register("module_auto_destruct", () -> new BaseModuleItem(ModuleType.AUTO_DESTRUCT));
+    public static final DeferredItem<BaseModuleItem> MODULE_STEALTH = ITEMS.register("module_stealth", () -> new BaseModuleItem(ModuleType.STEALTH));
+    public static final DeferredItem<BaseModuleItem> MODULE_THORNS = ITEMS.register("module_thorns", () -> new BaseModuleItem(ModuleType.THORNS));
+    public static final DeferredItem<BaseModuleItem> MODULE_NANOREPAIR = ITEMS.register("module_nanorepair", () -> new BaseModuleItem(ModuleType.NANOREPAIR));
+    public static final DeferredItem<BaseModuleItem> MODULE_DRONE_BAY = ITEMS.register("module_drone_bay", () -> new BaseModuleItem(ModuleType.DRONE_BAY));
+    public static final DeferredItem<BaseModuleItem> MODULE_SHIELD = ITEMS.register("module_shield", () -> new BaseModuleItem(ModuleType.SHIELD_CAP));
+    public static final DeferredItem<BaseModuleItem> MODULE_ENERGY = ITEMS.register("module_energy", () -> new BaseModuleItem(ModuleType.ENERGY_OPT));
+    public static final DeferredItem<BaseModuleItem> MODULE_WIRELESS_CHARGE = ITEMS.register("module_wireless_charge", () -> new BaseModuleItem(ModuleType.WIRELESS_CHARGE));
 
     // Block Entities
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BaseCoreBlockEntity>> BASE_CORE_BE =
@@ -169,20 +309,65 @@ public class BaseNexusMod {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HoloTacticalTableBlockEntity>> HOLO_TABLE_BE =
             BLOCK_ENTITIES.register("holo_tactical_table", () -> BlockEntityType.Builder.of(HoloTacticalTableBlockEntity::new, HOLO_TABLE_BLOCK.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EnergyCableBlockEntity>> ENERGY_CABLE_BE =
-            BLOCK_ENTITIES.register("energy_cable", () -> BlockEntityType.Builder.of(EnergyCableBlockEntity::new, ENERGY_CABLE_BLOCK.get()).build(null));
+            BLOCK_ENTITIES.register("energy_cable", () -> BlockEntityType.Builder.of(
+                    EnergyCableBlockEntity::new, ENERGY_CABLE_BLOCK.get(), UNDERGROUND_CABLE_BLOCK.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PowerPylonBlockEntity>> POWER_PYLON_BE =
             BLOCK_ENTITIES.register("power_pylon", () -> BlockEntityType.Builder.of(PowerPylonBlockEntity::new, POWER_PYLON_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TelemetryMonitorBlockEntity>> TELEMETRY_MONITOR_BE =
+            BLOCK_ENTITIES.register("telemetry_monitor", () -> BlockEntityType.Builder.of(TelemetryMonitorBlockEntity::new, TELEMETRY_MONITOR.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RelicGeneratorBlockEntity>> RELIC_GENERATOR_BE =
+            BLOCK_ENTITIES.register("relic_generator", () -> BlockEntityType.Builder.of(
+                    RelicGeneratorBlockEntity::new,
+                    RELIC_SOLAR_ARRAY_BLOCK.get(), RELIC_RTG_CORE_BLOCK.get(), QUANTUM_CORE_TAP_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DroneHangarBlockEntity>> DRONE_HANGAR_BE =
+            BLOCK_ENTITIES.register("drone_hangar", () -> BlockEntityType.Builder.of(DroneHangarBlockEntity::new, DRONE_HANGAR_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SupplyDepotBlockEntity>> SUPPLY_DEPOT_BE =
+            BLOCK_ENTITIES.register("supply_depot", () -> BlockEntityType.Builder.of(SupplyDepotBlockEntity::new, SUPPLY_DEPOT_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PowerRelayPoleBlockEntity>> POWER_RELAY_POLE_BE =
+            BLOCK_ENTITIES.register("power_relay_pole", () -> BlockEntityType.Builder.of(
+                    PowerRelayPoleBlockEntity::new,
+                    POWER_POLE_WOODEN_BLOCK.get(), POWER_RELAY_POLE_BLOCK.get(), HV_TRANSMISSION_TOWER_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CoreCoolingUnitBlockEntity>> CORE_COOLING_UNIT_BE =
+            BLOCK_ENTITIES.register("core_cooling_unit", () -> BlockEntityType.Builder.of(CoreCoolingUnitBlockEntity::new, CORE_COOLING_UNIT_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DieselAtsControllerBlockEntity>> DIESEL_ATS_BE =
+            BLOCK_ENTITIES.register("diesel_ats_controller", () -> BlockEntityType.Builder.of(DieselAtsControllerBlockEntity::new, DIESEL_ATS_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DroneBlackBoxBlockEntity>> DRONE_BLACK_BOX_BE =
+            BLOCK_ENTITIES.register("drone_black_box", () -> BlockEntityType.Builder.of(DroneBlackBoxBlockEntity::new, DRONE_BLACK_BOX_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PrototypeAssemblyBenchBlockEntity>> PROTOTYPE_ASSEMBLY_BENCH_BE =
+            BLOCK_ENTITIES.register("prototype_assembly_bench", () -> BlockEntityType.Builder.of(PrototypeAssemblyBenchBlockEntity::new, PROTOTYPE_ASSEMBLY_BENCH_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DecontaminationChamberBlockEntity>> DECON_CHAMBER_BE =
+            BLOCK_ENTITIES.register("decon_chamber_controller", () -> BlockEntityType.Builder.of(DecontaminationChamberBlockEntity::new, DECON_CHAMBER_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DecoyBeaconBlockEntity>> DECOY_BEACON_BE =
+            BLOCK_ENTITIES.register("decoy_beacon", () -> BlockEntityType.Builder.of(DecoyBeaconBlockEntity::new, DECOY_BEACON_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<InfectedCoreBlockEntity>> INFECTED_CORE_BE =
+            BLOCK_ENTITIES.register("infected_core", () -> BlockEntityType.Builder.of(InfectedCoreBlockEntity::new, INFECTED_CORE_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<OutpostNodeBlockEntity>> OUTPOST_NODE_BE =
+            BLOCK_ENTITIES.register("outpost_node", () -> BlockEntityType.Builder.of(OutpostNodeBlockEntity::new, OUTPOST_NODE_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<OrbitalSupplyPodBlockEntity>> ORBITAL_SUPPLY_POD_BE =
+            BLOCK_ENTITIES.register("orbital_supply_pod", () -> BlockEntityType.Builder.of(OrbitalSupplyPodBlockEntity::new, ORBITAL_SUPPLY_POD_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ArkBeaconBlockEntity>> ARK_BEACON_BE =
+            BLOCK_ENTITIES.register("ark_beacon", () -> BlockEntityType.Builder.of(ArkBeaconBlockEntity::new, ARK_BEACON_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SkyGateControllerBlockEntity>> SKY_GATE_CONTROLLER_BE =
+            BLOCK_ENTITIES.register("sky_gate_controller", () -> BlockEntityType.Builder.of(SkyGateControllerBlockEntity::new, SKY_GATE_CONTROLLER_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<IffTransponderBlockEntity>> IFF_TRANSPONDER_BE =
+            BLOCK_ENTITIES.register("iff_transponder", () -> BlockEntityType.Builder.of(IffTransponderBlockEntity::new, IFF_TRANSPONDER_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SporeVivariumBlockEntity>> SPORE_VIVARIUM_BE =
+            BLOCK_ENTITIES.register("spore_vivarium", () -> BlockEntityType.Builder.of(SporeVivariumBlockEntity::new, SPORE_VIVARIUM_BLOCK.get()).build(null));
 
     // Menus
     public static final DeferredHolder<MenuType<?>, MenuType<ControlTerminalMenu>> CONTROL_TERMINAL_MENU =
             MENUS.register("control_terminal", () -> IMenuTypeExtension.create(ControlTerminalMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<ShieldGateMenu>> SHIELD_GATE_MENU =
             MENUS.register("shield_gate", () -> IMenuTypeExtension.create(ShieldGateMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<CoreCoolingUnitMenu>> CORE_COOLING_UNIT_MENU =
+            MENUS.register("core_cooling_unit", () -> IMenuTypeExtension.create(CoreCoolingUnitMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<RadarMenu>> RADAR_MENU =
             MENUS.register("sensor_radar", () -> IMenuTypeExtension.create(RadarMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<TacticalTableMenu>> TACTICAL_TABLE_MENU =
             MENUS.register("holo_tactical_table", () -> IMenuTypeExtension.create(TacticalTableMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<PrototypeAssemblyMenu>> PROTOTYPE_ASSEMBLY_BENCH_MENU =
+            MENUS.register("prototype_assembly_bench", () -> IMenuTypeExtension.create(PrototypeAssemblyMenu::new));
 
     // Sounds
     public static final DeferredHolder<SoundEvent, SoundEvent> SIREN_ALARM_SOUND = SOUNDS.register("siren_alarm",
@@ -209,19 +394,25 @@ public class BaseNexusMod {
                         output.accept(BASE_CORE_ITEM.get());
                         output.accept(CONTROL_TERMINAL_ITEM.get());
                         output.accept(SHIELD_GATE_ITEM.get());
+                        output.accept(CORE_COOLING_UNIT_ITEM.get());
+                        output.accept(DIESEL_ATS_ITEM.get());
+                        output.accept(DRONE_BLACK_BOX_ITEM.get());
                         if (ModIntegrations.hasCreate()) {
                             CreateCompat.addToCreativeTab(output);
                         }
                         output.accept(NEXUS_PDA.get());
                         output.accept(PDA_BLUEPRINT.get());
                         output.accept(CORE_REPAIR_KIT.get());
+                        output.accept(CORE_RECONSTRUCTOR.get());
                         output.accept(ALLY_LINKER.get());
                         output.accept(CORE_UPGRADER_T1.get());
                         output.accept(CORE_UPGRADER_T2.get());
                         output.accept(CORE_UPGRADER_T3.get());
-            output.accept(NEXUS_RELIC_KEY.get());
-            output.accept(RTS_BUILDER_TOOL.get());
-            output.accept(TELEMETRY_MONITOR_ITEM.get());
+                        output.accept(CORE_UPGRADER_T4.get());
+                        output.accept(CORE_UPGRADER_T5.get());
+                        output.accept(NEXUS_RELIC_KEY.get());
+                        output.accept(RTS_BUILDER_TOOL.get());
+                        output.accept(TELEMETRY_MONITOR_ITEM.get());
                         output.accept(MODULE_OVERDRIVE.get());
                         output.accept(MODULE_CRYO.get());
                         output.accept(MODULE_CLIMATE.get());
@@ -229,13 +420,57 @@ public class BaseNexusMod {
                         output.accept(MODULE_BACKUP_CHARGE.get());
                         output.accept(MODULE_EMERGENCY.get());
                         output.accept(MODULE_AUTO_DESTRUCT.get());
+                        output.accept(MODULE_STEALTH.get());
+                        output.accept(MODULE_THORNS.get());
+                        output.accept(MODULE_NANOREPAIR.get());
+                        output.accept(MODULE_DRONE_BAY.get());
+                        output.accept(MODULE_SHIELD.get());
+                        output.accept(MODULE_ENERGY.get());
+                        output.accept(MODULE_WIRELESS_CHARGE.get());
                         output.accept(ENERGY_COLLECTOR_ITEM.get());
                         output.accept(NEXUS_CAPACITOR_ITEM.get());
                         output.accept(ENERGY_FLOOR_PLATE_ITEM.get());
                         output.accept(SENSOR_RADAR_ITEM.get());
                         output.accept(HOLO_TABLE_ITEM.get());
                         output.accept(ENERGY_CABLE_ITEM.get());
+                        output.accept(UNDERGROUND_CABLE_ITEM.get());
+                        output.accept(POWER_POLE_WOODEN_ITEM.get());
+                        output.accept(POWER_RELAY_POLE_ITEM.get());
+                        output.accept(HV_TRANSMISSION_TOWER_ITEM.get());
                         output.accept(POWER_PYLON_ITEM.get());
+                        output.accept(DRONE_HANGAR_ITEM.get());
+                        output.accept(SUPPLY_DEPOT_ITEM.get());
+                        output.accept(DECON_CHAMBER_ITEM.get());
+                        output.accept(DECOY_BEACON_ITEM.get());
+                        output.accept(INFECTED_CORE_ITEM.get());
+                        output.accept(OUTPOST_NODE_ITEM.get());
+                        output.accept(ORBITAL_SUPPLY_POD_ITEM.get());
+                        output.accept(ARK_BEACON_ITEM.get());
+                        output.accept(SKY_GATE_CONTROLLER_ITEM.get());
+                        output.accept(IFF_TRANSPONDER_ITEM.get());
+                output.accept(SPORE_VIVARIUM_ITEM.get());
+                output.accept(BIO_CONTAINMENT_CAPSULE.get());
+                        output.accept(HACKING_DEVICE.get());
+                        output.accept(LIQUIDATION_CODE.get());
+                        output.accept(KINETIC_TURRET_PEDESTAL_ITEM.get());
+                        output.accept(RELIC_SOLAR_ARRAY_ITEM.get());
+                        output.accept(RELIC_RTG_CORE_ITEM.get());
+                        output.accept(QUANTUM_CORE_TAP_ITEM.get());
+                        output.accept(DRONE_CORE_BUILDER.get());
+                        output.accept(DRONE_CORE_LOGISTICS.get());
+                        output.accept(DRONE_CORE_SCOUT.get());
+                        output.accept(DRONE_CORE_EVACUATOR.get());
+                        output.accept(LORE_DATA_PAD.get());
+                        output.accept(PROTOTYPE_ASSEMBLY_BENCH_ITEM.get());
+                        output.accept(EMP_DISRUPTOR.get());
+                        output.accept(CRYO_CHARGE.get());
+                        output.accept(POCKET_AEGIS_GENERATOR.get());
+                        output.accept(EMERGENCY_SPARK_CAPACITOR.get());
+                        output.accept(BIO_FILTER_MASK.get());
+                        output.accept(CORE_MEMORY_SEED.get());
+                        output.accept(JTAC_DESIGNATOR.get());
+                        output.accept(MYCELIUM_OSCILLOSCOPE.get());
+                        output.accept(THERMAL_CUTTER.get());
 
                     })
                     .build());
@@ -244,12 +479,16 @@ public class BaseNexusMod {
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
         ENTITIES.register(modEventBus);
-        modEventBus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> e.put(NEXUS_DRONE_ENTITY.get(), com.basenexus.entity.NexusDroneEntity.createAttributes().build()));
+        modEventBus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> {
+            e.put(NEXUS_DRONE_ENTITY.get(), com.basenexus.entity.NexusDroneEntity.createAttributes().build());
+            e.put(ARK_TURRET_ENTITY.get(), com.basenexus.entity.ArkTurretEntity.createAttributes().build());
+        });
         BLOCK_ENTITIES.register(modEventBus);
         MENUS.register(modEventBus);
         
         SOUNDS.register(modEventBus);
         CREATIVE_TABS.register(modEventBus);
+        MOB_EFFECTS.register(modEventBus);
 
         if (ModIntegrations.hasCreate()) {
             CreateCompat.init(modEventBus);
@@ -259,109 +498,51 @@ public class BaseNexusMod {
         modEventBus.addListener((RegisterCapabilitiesEvent e) -> {
             e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, BASE_CORE_BE.get(), (be, side) -> be.getEnergyStorage());
             e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, NEXUS_DUMMY_BE.get(), (be, side) -> {
-                if (be.getLevel() != null && be.getMasterPos() != null
-                        && be.getLevel().getBlockEntity(be.getMasterPos()) instanceof BaseCoreBlockEntity core) {
-                    return core.getEnergyStorage();
+                if (be.getLevel() != null && be.getMasterPos() != null) {
+                    var master = be.getLevel().getBlockEntity(be.getMasterPos());
+                    if (master instanceof BaseCoreBlockEntity core) return core.getEnergyStorage();
+                    if (master instanceof PowerRelayPoleBlockEntity pole) return pole.getEnergyStorage();
+                    if (master instanceof RelicGeneratorBlockEntity relic) return relic.getEnergyStorage();
+                    if (master instanceof DroneHangarBlockEntity hangar) return hangar.getEnergyStorage();
+                    if (master instanceof SensorRadarBlockEntity radar) return radar.getEnergyStorage();
+                    if (master instanceof DecontaminationChamberBlockEntity decon) return decon.getEnergyStorage();
+                    if (master instanceof SporeVivariumBlockEntity viv) return viv.getEnergyStorage();
                 }
                 return null;
             });
             e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, NEXUS_CAPACITOR_BE.get(), (be, side) -> be.getEnergyStorage());
             e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ENERGY_CABLE_BE.get(), (be, side) -> be.getEnergyStorage());
             e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, POWER_PYLON_BE.get(), (be, side) -> be.getEnergyStorage());
+            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, POWER_RELAY_POLE_BE.get(), (be, side) -> be.getEnergyStorage());
+            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ENERGY_COLLECTOR_BE.get(), (be, side) -> be.getEnergyStorage());
+            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ENERGY_FLOOR_PLATE_BE.get(), (be, side) -> be.getEnergyStorage());
+            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, DRONE_HANGAR_BE.get(), (be, side) -> be.getEnergyStorage());
+            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, SENSOR_RADAR_BE.get(), (be, side) -> be.getEnergyStorage());
+            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, SUPPLY_DEPOT_BE.get(), (be, side) -> be.getEnergyStorage());
+            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, TELEMETRY_MONITOR_BE.get(), (be, side) -> be.getEnergyStorage());
+            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, RELIC_GENERATOR_BE.get(), (be, side) -> be.getEnergyStorage());
+            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, PROTOTYPE_ASSEMBLY_BENCH_BE.get(), (be, side) -> be.getEnergyStorage());
+            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, DECON_CHAMBER_BE.get(), (be, side) -> be.getEnergyStorage());
+            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, DECOY_BEACON_BE.get(), (be, side) -> be.getEnergyStorage());
+            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, SPORE_VIVARIUM_BE.get(), (be, side) -> be.getEnergyStorage());
+            e.registerBlockEntity(Capabilities.FluidHandler.BLOCK, CORE_COOLING_UNIT_BE.get(), (be, side) -> be.getFluidHandler());
+            e.registerBlockEntity(Capabilities.FluidHandler.BLOCK, DECON_CHAMBER_BE.get(), (be, side) -> be.getFluidHandler());
+            e.registerBlockEntity(Capabilities.FluidHandler.BLOCK, NEXUS_DUMMY_BE.get(), (be, side) -> {
+                if (be.getLevel() != null && be.getMasterPos() != null) {
+                    var master = be.getLevel().getBlockEntity(be.getMasterPos());
+                    if (master instanceof CoreCoolingUnitBlockEntity unit) return unit.getFluidHandler();
+                    if (master instanceof DecontaminationChamberBlockEntity decon) return decon.getFluidHandler();
+                }
+                return null;
+            });
         });
 
         NeoForge.EVENT_BUS.register(new BaseProtectionEvents());
+        NeoForge.EVENT_BUS.register(new TacticalArtifactsAndPhoenixHandler());
         BaseProtectionEvents.registerModCompat();
 
         modContainer.registerConfig(ModConfig.Type.COMMON, BaseNexusConfig.SPEC);
-        if (FMLEnvironment.dist == Dist.CLIENT) {
-            modContainer.registerExtensionPoint(IConfigScreenFactory.class, (mc, parent) -> new BaseNexusConfigScreen(parent));
-            modEventBus.addListener((EntityRenderersEvent.RegisterRenderers e) -> {
-                e.registerBlockEntityRenderer(BASE_CORE_BE.get(), BaseCoreRenderer::new);
-                e.registerBlockEntityRenderer(CONTROL_TERMINAL_BE.get(), ControlTerminalRenderer::new);
-                e.registerBlockEntityRenderer(SHIELD_GATE_BE.get(), ShieldGateRenderer::new);
-                e.registerBlockEntityRenderer(SENSOR_RADAR_BE.get(), SensorRadarRenderer::new);
-                e.registerBlockEntityRenderer(HOLO_TABLE_BE.get(), HoloTableRenderer::new);
-                e.registerBlockEntityRenderer(POWER_PYLON_BE.get(), PowerPylonRenderer::new);
-            });
-            modEventBus.addListener((RegisterMenuScreensEvent e) -> {
-                e.register(CONTROL_TERMINAL_MENU.get(), ControlTerminalScreen::new);
-                e.register(SHIELD_GATE_MENU.get(), ShieldGateScreen::new);
-                e.register(RADAR_MENU.get(), RadarScreen::new);
-                e.register(TACTICAL_TABLE_MENU.get(), TacticalTableScreen::new);
-            });
-            modEventBus.addListener((RegisterClientExtensionsEvent e) -> {
-                registerGeoItemClient(e, BASE_CORE_ITEM.get(), "geo/block/base_core_t1.geo.json", "textures/block/base_core_t1_pedestal.png", "animations/block/base_core_t1.animation.json",
-                        List.of("root", "pedestal"),
-                        List.of(
-                                MultiPartGeoLayer.PartSpec.of(ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/block/base_core_t1_pylon.png"), "pylons"),
-                                MultiPartGeoLayer.PartSpec.of(ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/block/base_core_t1_stabilizer.png"), "stabilizers"),
-                                MultiPartGeoLayer.PartSpec.fullBright(ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/block/base_core_t1_ring.png"), "ring_inner", "ring_outer", "ring_apex"),
-                                MultiPartGeoLayer.PartSpec.fullBright(ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/block/base_core_t1_crystal.png"), "crystal", "crystal_shards")
-                        ));
-                registerGeoItemClient(e, CONTROL_TERMINAL_ITEM.get(), "geo/block/control_terminal.geo.json", "textures/block/control_terminal.png", "animations/block/control_terminal.animation.json",
-                        List.of("base", "pedestal"),
-                        List.of(
-                                MultiPartGeoLayer.PartSpec.fullBright(ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/block/control_terminal_glowmask.png"), "holo_screen", "emitters")
-                        ));
-                registerGeoItemClient(e, SHIELD_GATE_ITEM.get(), "geo/block/shield_gate.geo.json", "textures/block/shield_gate_plinth.png", "animations/block/shield_gate.animation.json",
-                        List.of("gate_plinth"),
-                        List.of(
-                                MultiPartGeoLayer.PartSpec.of(ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/block/shield_gate_post.png"), "gate_posts"),
-                                MultiPartGeoLayer.PartSpec.of(ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/block/shield_gate_arch.png"), "gate_arch"),
-                                MultiPartGeoLayer.PartSpec.fullBright(ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/block/shield_gate_glowmask.png"), "gate_emitters")
-                        ));
-                registerGeoItemClient(e, CORE_REPAIR_KIT.get(), "geo/item/core_repair_kit.geo.json", "textures/item/core_repair_kit_3d.png", "animations/item/core_repair_kit.animation.json",
-                        List.of("wrench_body", "wrench_head"),
-                        List.of(
-                                MultiPartGeoLayer.PartSpec.fullBright(ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/item/core_repair_kit_3d_glowmask.png"), "wrench_core")
-                        ));
-                registerGeoItemClient(e, ALLY_LINKER.get(), "geo/item/ally_linker.geo.json", "textures/item/ally_linker_3d.png", "animations/item/ally_linker.animation.json",
-                        List.of("linker_body"),
-                        List.of(
-                                MultiPartGeoLayer.PartSpec.fullBright(ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/item/ally_linker_3d_glowmask.png"), "linker_screen", "emitter_tip")
-                        ));
-                registerGeoItemClient(e, NEXUS_PDA.get(), "geo/item/nexus_pda.geo.json", "textures/item/nexus_pda_3d.png", "animations/item/nexus_pda.animation.json",
-                        List.of("pda_chassis", "pda_frame"),
-                        List.of(
-                                MultiPartGeoLayer.PartSpec.fullBright(ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/item/nexus_pda_3d_glowmask.png"), "pda_screen", "pda_antenna")
-                        ));
-                registerGeoItemClient(e, SENSOR_RADAR_ITEM.get(), "geo/block/sensor_radar.geo.json", "textures/block/radar_base.png", "animations/block/sensor_radar.animation.json",
-                        List.of("base_tripod"),
-                        List.of(
-                                MultiPartGeoLayer.PartSpec.fullBright(ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/block/table_top.png"), "terminal_console"),
-                                MultiPartGeoLayer.PartSpec.withParent("radar_head", ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/block/radar_dish.png"), false, "radar_dish"),
-                                MultiPartGeoLayer.PartSpec.withParent("radar_head", ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/block/radar_tip.png"), true, "antenna_tip")
-                        ));
-                registerGeoItemClient(e, HOLO_TABLE_ITEM.get(), "geo/block/holo_tactical_table.geo.json", "textures/block/table_legs.png", "animations/block/holo_tactical_table.animation.json",
-                        List.of("table_base"),
-                        List.of(
-                                MultiPartGeoLayer.PartSpec.fullBright(ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/block/table_top.png"), "table_top")
-                        ));
-                registerGeoItemClient(e, POWER_PYLON_ITEM.get(), "geo/block/power_pylon.geo.json", "textures/block/pylon_mast.png", "animations/block/power_pylon.animation.json",
-                        List.of("tower"),
-                        List.of(
-                                MultiPartGeoLayer.PartSpec.fullBright(ResourceLocation.fromNamespaceAndPath(MOD_ID, "textures/block/pylon_insulator.png"), "insulators")
-                        ));
-            });
-            NeoForge.EVENT_BUS.addListener(BaseCoreRenderer::onRenderLevelStage);
-        }
 
         ModIntegrations.logDetected();
-    }
-
-    private static <T extends Item & GeoAnimatable> void registerGeoItemClient(
-            RegisterClientExtensionsEvent e, T item, String model, String tex, String anim,
-            List<String> baseBones, List<MultiPartGeoLayer.PartSpec<T>> parts) {
-        e.registerItem(new IClientItemExtensions() {
-            private BlockEntityWithoutLevelRenderer renderer;
-            @Override
-            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                if (this.renderer == null) {
-                    this.renderer = new NexusGeoItemRenderer<>(model, tex, anim, baseBones, parts);
-                }
-                return this.renderer;
-            }
-        }, item);
     }
 }

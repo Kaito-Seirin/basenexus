@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "basenexus:block/prototype_assembly_bench"
+    },
+    "facing=south": {
+      "model": "basenexus:block/prototype_assembly_bench",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "basenexus:block/prototype_assembly_bench",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "basenexus:block/prototype_assembly_bench",
+      "y": 90
+    }
+  }
+}

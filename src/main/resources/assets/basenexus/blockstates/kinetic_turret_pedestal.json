@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "axis=y": { "model": "basenexus:block/kinetic_turret_pedestal" },
+    "axis=x": { "model": "basenexus:block/kinetic_turret_pedestal", "x": 90, "y": 90 },
+    "axis=z": { "model": "basenexus:block/kinetic_turret_pedestal", "x": 90 }
+  }
+}

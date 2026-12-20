@@ -1,0 +1,6 @@
+﻿{
+    "parent":  "minecraft:block/cube_all",
+    "textures":  {
+                     "all":  "basenexus:block/underground_energy_cable"
+                 }
+}

@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "basenexus:subterranean_relic_stash",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 36,
+    "separation": 16,
+    "salt": 68271666
+  }
+}

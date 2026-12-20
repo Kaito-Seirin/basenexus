@@ -12,11 +12,11 @@ public class ShieldGateModel extends GeoModel<ShieldGateBlockEntity> {
             ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "geo/block/shield_gate_4x4.geo.json"),
             ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "geo/block/shield_gate_6x5.geo.json")
     };
-    private static final ResourceLocation[] PLINTH_PRESETS = {
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/shield_gate_1x2_plinth.png"),
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/shield_gate_2x3_plinth.png"),
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/shield_gate_4x4_plinth.png"),
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/shield_gate_6x5_plinth.png")
+    private static final ResourceLocation[] TEX_PRESETS = {
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/shield_gate_1x2.png"),
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/shield_gate_2x3.png"),
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/shield_gate_4x4.png"),
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/shield_gate_6x5.png")
     };
     private static final ResourceLocation ANIM = ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "animations/block/shield_gate.animation.json");
 
@@ -29,7 +29,7 @@ public class ShieldGateModel extends GeoModel<ShieldGateBlockEntity> {
     @Override
     public ResourceLocation getTextureResource(ShieldGateBlockEntity animatable) {
         int idx = animatable != null ? animatable.getPresetIndex() : 1;
-        return PLINTH_PRESETS[Math.max(0, Math.min(PLINTH_PRESETS.length - 1, idx))];
+        return TEX_PRESETS[Math.max(0, Math.min(TEX_PRESETS.length - 1, idx))];
     }
 
     @Override

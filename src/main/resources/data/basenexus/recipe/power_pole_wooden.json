@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CWC",
+    " S ",
+    " S "
+  ],
+  "key": {
+    "C": { "item": "minecraft:copper_ingot" },
+    "W": { "tag": "minecraft:planks" },
+    "S": { "item": "minecraft:stick" }
+  },
+  "result": { "id": "basenexus:power_pole_wooden", "count": 4 }
+}

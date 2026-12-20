@@ -2,10 +2,17 @@ package com.basenexus.block;
 
 import com.basenexus.BaseNexusMod;
 import com.basenexus.compat.ModIntegrations;
+import com.basenexus.compat.TaczTurretsCompat;
+import com.basenexus.entity.NexusDroneEntity;
 import com.basenexus.menu.RadarMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -33,6 +40,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.energy.EnergyStorage;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import software.bernie.geckolib.animatable.GeoBlockEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
@@ -51,6 +60,10 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
     private final List<BlockPos> dummyPositions = new ArrayList<>();
     private boolean disassembling = false;
 
+    private static final TagKey<Structure> RADAR_POI_TAG =
+            TagKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "radar_poi_structures"));
+
+    private int radarTier = 1; // 1 = 88m, 2 = 128m + tacz_turrets targeting, 3 = 160m + real Lore Structure POI
     private int hostileCount = 0;
     private int intruderPlayers = 0;
     private int allyCount = 0;
@@ -70,6 +83,15 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
     private long lastAlarmTick = -200L;
     private long lastAlertBroadcastTick = -400L;
     private long lastDroneDeployTick = -900L;
+
+    private final EnergyStorage storage = new EnergyStorage(50_000, 4_000, 0) {
+        @Override
+        public int receiveEnergy(int maxReceive, boolean simulate) {
+            int res = super.receiveEnergy(maxReceive, simulate);
+            if (!simulate && res > 0) setChanged();
+            return res;
+        }
+    };
 
     public final ContainerData dataAccess = new ContainerData() {
         @Override
@@ -104,6 +126,53 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
         super(BaseNexusMod.SENSOR_RADAR_BE.get(), pos, state);
     }
 
+    public IEnergyStorage getEnergyStorage() {
+        return storage;
+    }
+
+    private boolean consumeEnergy(int amount, @Nullable BaseCoreBlockEntity core) {
+        if (storage.getEnergyStored() >= amount) {
+            int cur = storage.getEnergyStored();
+            storage.deserializeNBT(null, net.minecraft.nbt.IntTag.valueOf(cur - amount));
+            setChanged();
+            return true;
+        }
+        if (core != null && core.getEnergyStored() >= amount) {
+            return core.drawEnergy(amount) >= amount;
+        }
+        return false;
+    }
+
+    public int getRadarTier() {
+        return radarTier;
+    }
+
+    public boolean tryUpgradeRadar(Player player, ItemStack stack, int targetTier) {
+        if (!(level instanceof ServerLevel sl)) return false;
+        BaseCoreBlockEntity core = findLinkedCore();
+        if (core != null && !core.isOwnerOrAlly(player.getUUID()) && !player.isCreative()) {
+            player.displayClientMessage(Component.literal("§cНет прав доступа к Радару!"), true);
+            return true;
+        }
+        if (radarTier >= 3) {
+            player.displayClientMessage(Component.literal("§e[Радар] Максимальный Тир T3 уже достигнут!"), true);
+            return true;
+        }
+        int needed = radarTier + 1;
+        if (targetTier != needed) {
+            player.displayClientMessage(Component.literal("§e[Радар] Нужен Апгрейдер Ядра T" + needed + " для улучшения Радара."), true);
+            return true;
+        }
+        radarTier = needed;
+        if (!player.isCreative()) stack.shrink(1);
+        sl.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.35F);
+        sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, worldPosition.getX() + 0.5, worldPosition.getY() + 2.5, worldPosition.getZ() + 0.5, 22, 0.8, 1.0, 0.8, 0.1);
+        String perk = radarTier == 2 ? "наведение турелей tacz_turrets" : "глубинный поиск лор-структур и схронов";
+        player.displayClientMessage(Component.literal("§b[Сенсорный радар] §aУлучшен до Тира T" + radarTier + " (" + perk + ")!"), true);
+        setChanged();
+        return true;
+    }
+
     public void assembleMultiblock() {
         if (!(level instanceof ServerLevel sl)) return;
         MultiblockHelper.assembleBox(sl, worldPosition, dummyPositions, 1, 0, 0, 1);
@@ -134,6 +203,11 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
     @Override
     public InteractionResult onDummyUseWithoutItem(Player player, BlockHitResult hit) {
         if (!level.isClientSide && player instanceof ServerPlayer sp) {
+            BaseCoreBlockEntity core = findLinkedCore();
+            if (core != null && !core.isOwnerOrAlly(sp.getUUID()) && !sp.isCreative()) {
+                sp.displayClientMessage(Component.literal("§cДоступ запрещён: вы не союзник этого Ядра!"), true);
+                return InteractionResult.FAIL;
+            }
             sp.openMenu(this, worldPosition);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
@@ -183,18 +257,17 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
                 BaseCoreBlockEntity core = findLinkedCore();
                 int cost = 500;
                 if (!player.isCreative()) {
-                    if (core == null || core.getEnergyStored() < cost) {
-                        player.displayClientMessage(Component.literal("§c[Радар] Недостаточно энергии в Ядре (нужно 500 FE)!"), true);
+                    if (!consumeEnergy(cost, core)) {
+                        player.displayClientMessage(Component.literal("§c[Радар] Недостаточно энергии (нужно 500 FE)!"), true);
                         return;
                     }
-                    core.drawEnergy(cost);
                 }
                 AABB area = new AABB(worldPosition).inflate(Math.max(32, scanRadius));
                 int marked = 0;
                 for (LivingEntity le : sl.getEntitiesOfClass(LivingEntity.class, area)) {
                     if (!le.isAlive()) continue;
                     boolean isThreatPlayer = (le instanceof Player p) && (core == null || !core.isOwnerOrAlly(p.getUUID()));
-                    boolean isEnemy = le instanceof Enemy;
+                    boolean isEnemy = ModIntegrations.isHostileThreat(le);
                     if (filterMode == 1 && !isThreatPlayer) continue;
                     if (filterMode == 2 && !isEnemy) continue;
                     if (filterMode == 0 && !isThreatPlayer && !isEnemy) continue;
@@ -208,11 +281,10 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
                 BaseCoreBlockEntity core = findLinkedCore();
                 int cost = 300;
                 if (!player.isCreative()) {
-                    if (core == null || core.getEnergyStored() < cost) {
+                    if (!consumeEnergy(cost, core)) {
                         player.displayClientMessage(Component.literal("§c[Радар] Нужно 300 FE для поиска сигнала!"), true);
                         return;
                     }
-                    core.drawEnergy(cost);
                 }
                 generatePoiSignal(sl, player);
             }
@@ -220,17 +292,34 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
     }
 
     private void generatePoiSignal(ServerLevel sl, @Nullable ServerPlayer requester) {
+        // Radar T3 performs REAL worldgen structure discovery for BaseNexus Lore Structures & Relic Stashes!
+        if (radarTier >= 3) {
+            BlockPos found = sl.findNearestMapStructure(RADAR_POI_TAG, worldPosition, 64, false);
+            if (found != null) {
+                poiX = found.getX();
+                poiZ = found.getZ();
+                poiType = 2;
+                setChanged();
+                sl.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, 1.0F, 1.45F);
+                if (requester != null) {
+                    requester.displayClientMessage(Component.literal(
+                            "§b[Радар T3] §aНайдена реальная структура/схрон Нексуса: §e[" + poiX + ", " + poiZ + "]"
+                    ), true);
+                }
+                return;
+            }
+        }
         double angle = sl.random.nextDouble() * Math.PI * 2.0D;
-        int dist = 500 + sl.random.nextInt(1001);
+        int dist = 400 + sl.random.nextInt(801);
         poiX = worldPosition.getX() + (int) Math.round(Math.cos(angle) * dist);
         poiZ = worldPosition.getZ() + (int) Math.round(Math.sin(angle) * dist);
         poiType = sl.random.nextBoolean() ? 1 : 2;
         setChanged();
 
-        String label = poiType == 1 ? "Схрон с чертежами" : "Редкие детали";
+        String label = poiType == 1 ? "Сигнал сектора (нужен T3 для точных структур)" : "Аномалия реликвий";
         sl.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, 1.0F, 1.3F);
         if (requester != null) {
-            requester.displayClientMessage(Component.literal("§b[Радар] §aОбнаружен сигнал: §e" + label + " §f[" + poiX + ", " + poiZ + "]"), true);
+            requester.displayClientMessage(Component.literal("§b[Радар T" + radarTier + "] §aСигнал: §e" + label + " §f[" + poiX + ", " + poiZ + "]"), true);
         }
     }
 
@@ -249,7 +338,8 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
 
         BaseCoreBlockEntity core = be.findLinkedCore();
         be.coreLinked = core != null;
-        int r = (core != null ? core.getShieldRadius() : 16) + 72;
+        int tierBonus = (be.radarTier - 1) * 36; // T1: +0, T2: +36, T3: +72
+        int r = (core != null ? core.getShieldRadius() : 16) + 72 + tierBonus;
         be.scanRadius = r;
 
         AABB area = new AABB(pos).inflate(r);
@@ -262,6 +352,8 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
         Player nearestIntruder = null;
         double nearestDistSq = Double.MAX_VALUE;
         double nearestHostileSq = Double.MAX_VALUE;
+        LivingEntity priorityTarget = null;
+        double priorityScore = Double.NEGATIVE_INFINITY;
 
         for (LivingEntity le : sl.getEntitiesOfClass(LivingEntity.class, area)) {
             if (!le.isAlive()) continue;
@@ -280,14 +372,26 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
                         nearestIntruder = p;
                     }
                 }
-            } else if (le instanceof Enemy || ModIntegrations.isSporeEntity(le)) {
+            } else if (ModIntegrations.isHostileThreat(le)) {
                 hostiles++;
-                if (ModIntegrations.isSporeEntity(le)) spores++;
+                boolean isSpore = ModIntegrations.isSporeEntity(le);
+                if (isSpore) spores++;
                 sumDx += le.getX() - (pos.getX() + 0.5D);
                 sumDz += le.getZ() - (pos.getZ() + 0.5D);
                 double hSq = le.blockPosition().distSqr(pos);
                 if (hSq < nearestHostileSq) nearestHostileSq = hSq;
+                // Priority score for Radar T2+ turret targeting (Spore > close > high HP)
+                double score = (isSpore ? 500.0D : 0.0D) + le.getMaxHealth() - Math.sqrt(hSq) * 4.0D;
+                if (score > priorityScore) {
+                    priorityScore = score;
+                    priorityTarget = le;
+                }
             }
+        }
+
+        // Radar T2+ actively feeds priority targets directly into friendly tacz_turrets!
+        if (be.radarTier >= 2 && priorityTarget != null) {
+            TaczTurretsCompat.alertFriendlyTurrets(sl, pos, r, core, priorityTarget);
         }
 
         be.hostileCount = hostiles;
@@ -346,14 +450,17 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
         p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 200, 1));
         p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 160, 0));
 
-        // Spawn 2 Nexus Support/Combat Drones
-        for (int i = 0; i < 2; i++) {
-            Allay drone = EntityType.ALLAY.create(sl);
+        // Spawn 2 real Nexus Support/Combat Drones (1 EVACUATOR + 1 SCOUT)
+        NexusDroneEntity.Role[] roles = {NexusDroneEntity.Role.EVACUATOR, NexusDroneEntity.Role.SCOUT};
+        for (int i = 0; i < roles.length; i++) {
+            NexusDroneEntity drone = BaseNexusMod.NEXUS_DRONE_ENTITY.get().create(sl);
             if (drone != null) {
                 drone.moveTo(p.getX() + (i == 0 ? -1.2 : 1.2), p.getY() + 1.8, p.getZ(), 0, 0);
-                drone.setCustomName(Component.literal("§bДрон Нексуса"));
+                drone.setRole(roles[i]);
+                drone.setHomeCorePos(core != null ? core.getBlockPos() : worldPosition);
+                drone.setCustomName(Component.literal(roles[i] == NexusDroneEntity.Role.EVACUATOR
+                        ? "§bДрон-Эвакуатор" : "§bДрон-Разведчик"));
                 drone.setCustomNameVisible(true);
-                drone.addEffect(new MobEffectInstance(MobEffects.GLOWING, 300, 0, false, false));
                 sl.addFreshEntity(drone);
             }
         }
@@ -377,22 +484,28 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         MultiblockHelper.saveDummies(tag, dummyPositions);
+        tag.putInt("RadarTier", radarTier);
         tag.putInt("FilterMode", filterMode);
         tag.putBoolean("SirenEnabled", sirenEnabled);
         tag.putInt("PoiType", poiType);
         tag.putInt("PoiX", poiX);
         tag.putInt("PoiZ", poiZ);
+        tag.putInt("Energy", storage.getEnergyStored());
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         MultiblockHelper.loadDummies(tag, dummyPositions);
+        radarTier = Math.max(1, Math.min(3, tag.contains("RadarTier") ? tag.getInt("RadarTier") : 1));
         filterMode = tag.getInt("FilterMode");
         if (tag.contains("SirenEnabled")) sirenEnabled = tag.getBoolean("SirenEnabled");
         poiType = tag.getInt("PoiType");
         poiX = tag.getInt("PoiX");
         poiZ = tag.getInt("PoiZ");
+        if (tag.contains("Energy")) {
+            storage.deserializeNBT(registries, net.minecraft.nbt.IntTag.valueOf(Math.max(0, Math.min(storage.getMaxEnergyStored(), tag.getInt("Energy")))));
+        }
     }
 
     @Override

@@ -1,7 +1,0 @@
-{
-  "parent": "basenexus:item/module_3d_base",
-  "textures": {
-    "core": "basenexus:item/module_paint",
-    "particle": "basenexus:item/module_paint"
-  }
-}

@@ -51,6 +51,14 @@ public class BaseCoreBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
+        if (!player.isCreative() && level.getBlockEntity(pos) instanceof BaseCoreBlockEntity core && core.getSelfDestruct().isActive()) {
+            return 0.0F;
+        }
+        return super.getDestroyProgress(state, player, level, pos);
+    }
+
+    @Override
     public RenderShape getRenderShape(BlockState state) {
         return RenderShape.ENTITYBLOCK_ANIMATED;
     }
@@ -75,7 +83,7 @@ public class BaseCoreBlock extends BaseEntityBlock {
 
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        if (!(level.getBlockEntity(pos) instanceof BaseCoreBlockEntity core) || core.isBroken()) return;
+        if (!(level.getBlockEntity(pos) instanceof BaseCoreBlockEntity core) || core.isInoperable()) return;
         int tier = core.getTier();
         double cx = pos.getX() + 0.5D;
         double cy = pos.getY() + (tier == 0 ? 1.05D : 1.05D);

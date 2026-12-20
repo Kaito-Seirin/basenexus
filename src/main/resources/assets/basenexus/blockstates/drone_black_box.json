@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "basenexus:block/drone_black_box" },
+    "facing=south": { "model": "basenexus:block/drone_black_box", "y": 180 },
+    "facing=west":  { "model": "basenexus:block/drone_black_box", "y": 270 },
+    "facing=east":  { "model": "basenexus:block/drone_black_box", "y": 90 }
+  }
+}

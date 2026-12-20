@@ -1,0 +1,15 @@
+{
+  "parent": "basenexus:root",
+  "display": {
+    "icon": { "id": "basenexus:lore_data_pad" },
+    "title": { "translate": "advancement.basenexus.relic_finder.title" },
+    "description": { "translate": "advancement.basenexus.relic_finder.desc" },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "has_pad": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "basenexus:lore_data_pad" }] }
+    }
+  }
+}

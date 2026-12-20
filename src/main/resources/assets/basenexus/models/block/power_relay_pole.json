@@ -1,0 +1,44 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "tex": "basenexus:block/power_relay_pole",
+    "particle": "basenexus:block/power_relay_pole"
+  },
+  "elements": [
+    { "from": [4, 0, 4], "to": [12, 3, 12],
+      "faces": {
+        "north": {"uv":[0,0,16,4],"texture":"#tex"}, "south": {"uv":[0,0,16,4],"texture":"#tex"},
+        "east": {"uv":[0,0,16,4],"texture":"#tex"}, "west": {"uv":[0,0,16,4],"texture":"#tex"},
+        "up": {"uv":[0,0,16,16],"texture":"#tex"}, "down": {"uv":[0,0,16,16],"texture":"#tex"}
+      }
+    },
+    { "from": [6, 3, 6], "to": [10, 28, 10],
+      "faces": {
+        "north": {"uv":[0,0,6,16],"texture":"#tex"}, "south": {"uv":[0,0,6,16],"texture":"#tex"},
+        "east": {"uv":[0,0,6,16],"texture":"#tex"}, "west": {"uv":[0,0,6,16],"texture":"#tex"},
+        "up": {"uv":[0,0,6,6],"texture":"#tex"}, "down": {"uv":[0,0,6,6],"texture":"#tex"}
+      }
+    },
+    { "from": [2, 24, 6.5], "to": [14, 26.5, 9.5],
+      "faces": {
+        "north": {"uv":[0,3,16,6],"texture":"#tex"}, "south": {"uv":[0,3,16,6],"texture":"#tex"},
+        "east": {"uv":[0,3,6,6],"texture":"#tex"}, "west": {"uv":[0,3,6,6],"texture":"#tex"},
+        "up": {"uv":[0,3,16,6],"texture":"#tex"}, "down": {"uv":[0,3,16,6],"texture":"#tex"}
+      }
+    },
+    { "from": [2.5, 26.5, 6.5], "to": [5.5, 30, 9.5],
+      "faces": {
+        "north": {"uv":[4,6,12,10],"texture":"#tex"}, "south": {"uv":[4,6,12,10],"texture":"#tex"},
+        "east": {"uv":[4,6,12,10],"texture":"#tex"}, "west": {"uv":[4,6,12,10],"texture":"#tex"},
+        "up": {"uv":[4,6,12,10],"texture":"#tex"}, "down": {"uv":[4,6,12,10],"texture":"#tex"}
+      }
+    },
+    { "from": [10.5, 26.5, 6.5], "to": [13.5, 30, 9.5],
+      "faces": {
+        "north": {"uv":[4,6,12,10],"texture":"#tex"}, "south": {"uv":[4,6,12,10],"texture":"#tex"},
+        "east": {"uv":[4,6,12,10],"texture":"#tex"}, "west": {"uv":[4,6,12,10],"texture":"#tex"},
+        "up": {"uv":[4,6,12,10],"texture":"#tex"}, "down": {"uv":[4,6,12,10],"texture":"#tex"}
+      }
+    }
+  ]
+}

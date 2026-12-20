@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -29,12 +30,16 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import software.bernie.geckolib.animatable.GeoBlockEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
@@ -46,7 +51,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity, MenuProvider {
+public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity, MenuProvider, IMultiblockMaster {
     public static final int STYLE_ARCH = 0;
     public static final int STYLE_SQUARE = 1;
 
@@ -109,35 +114,47 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
         super(BaseNexusMod.SHIELD_GATE_BE.get(), pos, state);
     }
 
+    private static final VoxelShape HEADER_NS = Block.box(0, 0, 3, 16, 8, 13);
+    private static final VoxelShape HEADER_EW = Block.box(3, 0, 0, 13, 8, 16);
+    private static final VoxelShape POST_1X2_NEG_NS = Block.box(10, 0, 3, 16, 16, 13);
+    private static final VoxelShape POST_1X2_POS_NS = Block.box(0, 0, 3, 6, 16, 13);
+    private static final VoxelShape POST_1X2_NEG_EW = Block.box(3, 0, 10, 13, 16, 16);
+    private static final VoxelShape POST_1X2_POS_EW = Block.box(3, 0, 0, 13, 16, 6);
+    private static final VoxelShape POST_WIDE_NEG_NS = Block.box(2, 0, 3, 8, 16, 13);
+    private static final VoxelShape POST_WIDE_POS_NS = Block.box(8, 0, 3, 14, 16, 13);
+    private static final VoxelShape POST_WIDE_NEG_EW = Block.box(3, 0, 2, 13, 16, 8);
+    private static final VoxelShape POST_WIDE_POS_EW = Block.box(3, 0, 8, 13, 16, 14);
+
     private final List<BlockPos> gateDummies = new ArrayList<>();
+    private boolean disassembling = false;
 
     public void rebuildGateFrame() {
         if (!(level instanceof ServerLevel sl)) return;
-        MultiblockHelper.disassembleBox(sl, gateDummies);
-        int halfW = Math.max(1, (int) Math.ceil(gateWidth * 0.5F));
+        disassembleGateFrame();
+        int halfW = (gateWidth + 1) / 2; // 1->1, 2->1, 4->2, 6->3 (exact match to geo/block/shield_gate_*.geo.json)
         int h = Math.max(2, gateHeight);
-        double yaw = getYawToCore();
-        // Horizontal tangent along gate width
-        int tx = (int) Math.round(Math.cos(yaw));
-        int tz = (int) Math.round(Math.sin(yaw));
-        if (tx == 0 && tz == 0) tx = 1;
+        Direction facing = getBlockState().getValue(ShieldGateBlock.FACING);
+        Direction tangent = facing.getClockWise();
+        int tx = tangent.getStepX();
+        int tz = tangent.getStepZ();
 
-        // Left & right physical frame posts + top header (center stays completely open for players & trains!)
-        for (int dy = 0; dy <= h; dy++) {
-            for (int side : new int[]{-halfW, halfW}) {
-                placeGateDummy(sl, worldPosition.offset(tx * side, dy, tz * side));
-            }
+        // Left & right physical frame posts (dy = 0..h-1); center doorway stays 100% open
+        for (int dy = 0; dy < h; dy++) {
+            placeGateDummy(sl, worldPosition.offset(tx * -halfW, dy, tz * -halfW));
+            placeGateDummy(sl, worldPosition.offset(tx * halfW, dy, tz * halfW));
         }
-        for (int w = -halfW + 1; w <= halfW - 1; w++) {
+        // Top header spanning -halfW..+halfW at dy = h
+        for (int w = -halfW; w <= halfW; w++) {
             placeGateDummy(sl, worldPosition.offset(tx * w, h, tz * w));
         }
+        setChanged();
     }
 
     private void placeGateDummy(ServerLevel sl, BlockPos dp) {
         if (dp.equals(worldPosition)) return;
         var bs = sl.getBlockState(dp);
         if (bs.isAir() || bs.canBeReplaced() || bs.getBlock() instanceof NexusDummyBlock) {
-            sl.setBlock(dp, com.basenexus.BaseNexusMod.NEXUS_DUMMY_BLOCK.get().defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_ALL);
+            sl.setBlock(dp, BaseNexusMod.NEXUS_DUMMY_BLOCK.get().defaultBlockState(), Block.UPDATE_ALL);
             if (sl.getBlockEntity(dp) instanceof NexusDummyBlockEntity dummy) {
                 dummy.setMasterPos(worldPosition);
             }
@@ -150,15 +167,67 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
         super.onLoad();
         if (level != null) {
             BaseCoreRegistry.registerGate(level, worldPosition);
-            if (level instanceof ServerLevel) rebuildGateFrame();
+            if (level instanceof ServerLevel sl) {
+                if (corePos == null) {
+                    BaseCoreBlockEntity nearest = findNearestCore(sl, worldPosition, 64.0D);
+                    if (nearest != null) {
+                        this.corePos = nearest.getBlockPos().immutable();
+                        this.placedRadius = nearest.getShieldRadius();
+                        setChanged();
+                    }
+                }
+                rebuildGateFrame();
+            }
+        }
+    }
+
+    public void disassembleGateFrame() {
+        if (disassembling || !(level instanceof ServerLevel sl) || gateDummies.isEmpty()) return;
+        disassembling = true;
+        try {
+            MultiblockHelper.disassembleBox(sl, gateDummies);
+        } finally {
+            disassembling = false;
         }
     }
 
     @Override
-    public void setRemoved() {
-        if (level instanceof ServerLevel sl && !gateDummies.isEmpty()) {
-            MultiblockHelper.disassembleBox(sl, gateDummies);
+    public InteractionResult onDummyUseWithoutItem(Player player, BlockHitResult hit) {
+        if (level == null) return InteractionResult.PASS;
+        if (!level.isClientSide) {
+            onInteract(player, player.isShiftKeyDown());
         }
+        return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    @Override
+    public void onDummyBroken(BlockPos dummyPos) {
+        if (disassembling || !(level instanceof ServerLevel sl)) return;
+        if (gateDummies.contains(dummyPos)) {
+            disassembleGateFrame();
+            sl.destroyBlock(worldPosition, true);
+        }
+    }
+
+    @Override
+    public VoxelShape getDummyShape(BlockPos dummyPos, BlockState state, BlockGetter level, CollisionContext ctx) {
+        int dy = dummyPos.getY() - worldPosition.getY();
+        Direction facing = getBlockState().getValue(ShieldGateBlock.FACING);
+        boolean ew = (facing == Direction.EAST || facing == Direction.WEST);
+        if (dy >= gateHeight) {
+            return ew ? HEADER_EW : HEADER_NS;
+        }
+        int delta = ew ? (dummyPos.getZ() - worldPosition.getZ()) : (dummyPos.getX() - worldPosition.getX());
+        if (gateWidth <= 1) {
+            if (ew) return delta < 0 ? POST_1X2_NEG_EW : POST_1X2_POS_EW;
+            return delta < 0 ? POST_1X2_NEG_NS : POST_1X2_POS_NS;
+        }
+        if (ew) return delta < 0 ? POST_WIDE_NEG_EW : POST_WIDE_POS_EW;
+        return delta < 0 ? POST_WIDE_NEG_NS : POST_WIDE_POS_NS;
+    }
+
+    @Override
+    public void setRemoved() {
         if (level != null) {
             BaseCoreRegistry.unregisterGate(level, worldPosition);
         }
@@ -259,23 +328,25 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
         double dy = wy - gy;
         if (dy < -0.05D || dy > gateHeight + 0.05D) return false;
 
-        double yaw = getYawToCore();
-        double nx = Math.cos(yaw);
-        double nz = Math.sin(yaw);
-        double tx = -nz;
-        double tz = nx;
+        Direction facing = getBlockState().getValue(ShieldGateBlock.FACING);
+        Direction tangent = facing.getClockWise();
+        double nx = facing.getStepX();
+        double nz = facing.getStepZ();
+        double tx = tangent.getStepX();
+        double tz = tangent.getStepZ();
 
         double rx = wx - gx;
         double rz = wz - gz;
         double radialDist = Math.abs(rx * nx + rz * nz);
-        if (radialDist > 2.5D) return false;
+        double maxRadial = Math.max(2.5D, (gateWidth * gateWidth) / (4.0D * Math.max(4.0D, placedRadius)) + 1.75D);
+        if (radialDist > maxRadial) return false;
 
         double lateral = Math.abs(rx * tx + rz * tz);
-        double halfW = gateWidth * 0.5D + 0.05D;
+        double halfW = gateWidth * 0.5D;
         if (lateral > halfW) return false;
 
         if (gateStyle == STYLE_ARCH) {
-            double archStart = gateHeight * 0.55D;
+            double archStart = gateHeight * 0.65D;
             if (dy > archStart) {
                 double normY = (dy - archStart) / Math.max(0.25D, gateHeight - archStart);
                 double maxLateral = halfW * Math.sqrt(Math.max(0.0D, 1.0D - normY * normY));
@@ -297,8 +368,12 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
     public void decontaminatePlayer(ServerPlayer sp) {
         if (!(level instanceof ServerLevel sl)) return;
         BaseCoreBlockEntity core = getLinkedCore();
-        if (core == null || core.isBroken()) {
-            sp.displayClientMessage(Component.literal("§c[Био-карантин] Ядро не подключено или сломано!"), true);
+        if (core == null || core.isInoperable()) {
+            sp.displayClientMessage(Component.literal("§c[Био-карантин] Ядро не подключено или неисправно!"), true);
+            return;
+        }
+        if (core != null && core.isSarcophagusActive()) {
+            sp.displayClientMessage(Component.literal("§c[ПРОТОКОЛ «САРКОФАГ»] Шлюз заблокирован! Отключите Саркофаг в Терминале."), true);
             return;
         }
         if (!hasBioInfection(sp)) {
@@ -346,6 +421,11 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
             return;
         }
 
+        if (core != null && core.isSarcophagusActive()) {
+            player.displayClientMessage(Component.literal("§c[ПРОТОКОЛ «САРКОФАГ»] Шлюз заблокирован! Отключите Саркофаг в Терминале."), true);
+            return;
+        }
+
         if (hasBioInfection(player)) {
             if (player instanceof ServerPlayer sp) {
                 triggerQuarantineAlarm(sl, worldPosition, sp);
@@ -373,6 +453,10 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
     }
 
     public void setOpenRemote(boolean openState) {
+        BaseCoreBlockEntity core = getLinkedCore();
+        if (openState && core != null && core.isSarcophagusActive()) {
+            openState = false;
+        }
         this.open = openState;
         this.manualOverrideTicks = openState ? FORCED_OPEN_TICKS : 0;
         markDirtyAndSync();
@@ -389,10 +473,18 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
                 } else {
                     setSizePreset((getPresetIndex() + (value < 0 ? -1 : 1) + PRESET_WIDTHS.length) % PRESET_WIDTHS.length);
                 }
+                rebuildGateFrame();
             }
-            case 1 -> setSizePreset((getPresetIndex() + (value < 0 ? -1 : 1) + PRESET_WIDTHS.length) % PRESET_WIDTHS.length);
+            case 1 -> {
+                setSizePreset((getPresetIndex() + (value < 0 ? -1 : 1) + PRESET_WIDTHS.length) % PRESET_WIDTHS.length);
+                rebuildGateFrame();
+            }
             case 2 -> autoMode = !autoMode;
             case 3 -> {
+                if (!open && core != null && core.isSarcophagusActive()) {
+                    player.displayClientMessage(Component.literal("§c[ПРОТОКОЛ «САРКОФАГ»] Шлюз заблокирован!"), true);
+                    return;
+                }
                 if (!open && hasBioInfection(player)) {
                     player.displayClientMessage(Component.literal("§c[Био-карантин] Сначала пройдите дезинфекцию!"), true);
                     return;
@@ -457,7 +549,22 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
             return;
         }
 
-        boolean powered = !core.isBroken() && (core.isShieldActive() || core.isBackupChargeActive());
+        if (core.isSarcophagusActive()) {
+            boolean changed = false;
+            if (gate.open) {
+                gate.open = false;
+                changed = true;
+            }
+            if (gate.autoMode) {
+                gate.autoMode = false;
+                changed = true;
+            }
+            gate.manualOverrideTicks = 0;
+            if (changed) gate.markDirtyAndSync();
+            return;
+        }
+
+        boolean powered = !core.isInoperable() && (core.isShieldActive() || core.isBackupChargeActive());
         if (!powered) {
             if (gate.open) {
                 gate.open = false;
@@ -575,11 +682,13 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
         tag.putBoolean("Open", open);
         tag.putBoolean("Auto", autoMode);
         tag.putInt("ManualTicks", manualOverrideTicks);
+        MultiblockHelper.saveDummies(tag, gateDummies);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        MultiblockHelper.loadDummies(tag, gateDummies);
         if (tag.contains("CoreX")) {
             corePos = new BlockPos(tag.getInt("CoreX"), tag.getInt("CoreY"), tag.getInt("CoreZ"));
         } else {

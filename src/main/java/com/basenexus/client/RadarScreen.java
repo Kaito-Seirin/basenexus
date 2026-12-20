@@ -1,5 +1,6 @@
 package com.basenexus.client;
 
+import com.basenexus.compat.ModIntegrations;
 import com.basenexus.menu.RadarMenu;
 import com.basenexus.network.NexusPackets;
 import net.minecraft.client.Minecraft;
@@ -8,8 +9,8 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -24,6 +25,12 @@ public class RadarScreen extends AbstractContainerScreen<RadarMenu> {
     private static final String[] COMPASS = {"С", "С-В", "В", "Ю-В", "Ю", "Ю-З", "З", "С-З"};
     private Button filterBtn;
     private Button sirenBtn;
+
+    private int[] cachedTerrainColors = null;
+    private BlockPos cachedRadarPos = null;
+    private int cachedScanRadius = -1;
+    private ResourceLocation cachedDim = null;
+    private long lastTerrainScanTime = 0L;
 
     public RadarScreen(RadarMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
@@ -41,10 +48,10 @@ public class RadarScreen extends AbstractContainerScreen<RadarMenu> {
         sirenBtn = addRenderableWidget(Button.builder(Component.literal("Сирена: ВКЛ"),
                 b -> PacketDistributor.sendToServer(new NexusPackets.RadarActionPayload(menu.getRadarPos(), 2)))
                 .bounds(rx + 98, topPos + 136, 94, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("§bПодсветка (500 FE)"),
+        addRenderableWidget(Button.builder(Component.literal("§bПодсвет (500)"),
                 b -> PacketDistributor.sendToServer(new NexusPackets.RadarActionPayload(menu.getRadarPos(), 3)))
                 .bounds(rx, topPos + 158, 94, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("§eСигнал (300 FE)"),
+        addRenderableWidget(Button.builder(Component.literal("§eСигнал (300)"),
                 b -> PacketDistributor.sendToServer(new NexusPackets.RadarActionPayload(menu.getRadarPos(), 4)))
                 .bounds(rx + 98, topPos + 158, 94, 18).build());
     }
@@ -82,30 +89,60 @@ public class RadarScreen extends AbstractContainerScreen<RadarMenu> {
         BlockPos rp = menu.getRadarPos();
         int scanR = menu.getScanRadius();
 
-        // Sample terrain height & water for live topographic radar map (4x4 px cells)
+        // Sample terrain height & water for live topographic radar map (4x4 px cells, cached)
         if (mc.level != null) {
             int cell = 4;
-            int baseY = rp.getY();
-            for (int dy = -scopeR; dy < scopeR; dy += cell) {
-                for (int dx = -scopeR; dx < scopeR; dx += cell) {
-                    if (dx * dx + dy * dy > scopeR * scopeR) continue;
-                    int wx = rp.getX() + Math.round((float) dx / scopeR * scanR);
-                    int wz = rp.getZ() + Math.round((float) dy / scopeR * scanR);
-                    int col = 0x330B2230;
-                    if (mc.level.isLoaded(new BlockPos(wx, baseY, wz))) {
-                        int surfY = mc.level.getHeight(Heightmap.Types.WORLD_SURFACE, wx, wz);
-                        int diff = surfY - baseY;
-                        if (surfY <= mc.level.getSeaLevel()) {
-                            col = 0x550C3866; // Water
-                        } else if (diff > 6) {
-                            col = 0x552E5B4E; // High ridge
-                        } else if (diff < -4) {
-                            col = 0x55122A28; // Valley
-                        } else {
-                            col = 0x441B4238; // Plains
+            int gridSize = (scopeR * 2) / cell;
+            ResourceLocation dim = mc.level.dimension().location();
+            long now = System.currentTimeMillis();
+            if (cachedTerrainColors == null
+                    || !rp.equals(cachedRadarPos)
+                    || scanR != cachedScanRadius
+                    || !dim.equals(cachedDim)
+                    || now - lastTerrainScanTime > 5000L) {
+                cachedTerrainColors = new int[gridSize * gridSize];
+                cachedRadarPos = rp.immutable();
+                cachedScanRadius = scanR;
+                cachedDim = dim;
+                lastTerrainScanTime = now;
+
+                int baseY = rp.getY();
+                int idx = 0;
+                for (int dy = -scopeR; dy < scopeR; dy += cell) {
+                    for (int dx = -scopeR; dx < scopeR; dx += cell) {
+                        int col = 0;
+                        if (dx * dx + dy * dy <= scopeR * scopeR) {
+                            int wx = rp.getX() + Math.round((float) dx / scopeR * scanR);
+                            int wz = rp.getZ() + Math.round((float) dy / scopeR * scanR);
+                            col = 0x330B2230;
+                            if (mc.level.isLoaded(new BlockPos(wx, baseY, wz))) {
+                                int surfY = mc.level.getHeight(Heightmap.Types.WORLD_SURFACE, wx, wz);
+                                int diff = surfY - baseY;
+                                if (surfY <= mc.level.getSeaLevel()) {
+                                    col = 0x550C3866; // Water
+                                } else if (diff > 6) {
+                                    col = 0x552E5B4E; // High ridge
+                                } else if (diff < -4) {
+                                    col = 0x55122A28; // Valley
+                                } else {
+                                    col = 0x441B4238; // Plains
+                                }
+                            }
+                        }
+                        if (idx < cachedTerrainColors.length) {
+                            cachedTerrainColors[idx++] = col;
                         }
                     }
-                    g.fill(cx + dx, cy + dy, cx + dx + cell, cy + dy + cell, col);
+                }
+            }
+
+            int idx = 0;
+            for (int dy = -scopeR; dy < scopeR; dy += cell) {
+                for (int dx = -scopeR; dx < scopeR; dx += cell) {
+                    int col = (idx < cachedTerrainColors.length) ? cachedTerrainColors[idx++] : 0;
+                    if (col != 0) {
+                        g.fill(cx + dx, cy + dy, cx + dx + cell, cy + dy + cell, col);
+                    }
                 }
             }
         }
@@ -132,7 +169,7 @@ public class RadarScreen extends AbstractContainerScreen<RadarMenu> {
             AABB box = new AABB(rp).inflate(scanR);
             for (Entity e : mc.level.getEntities(null, box)) {
                 boolean isPlayer = e instanceof Player;
-                boolean isEnemy = e instanceof Enemy;
+                boolean isEnemy = ModIntegrations.isHostileThreat(e);
                 if (!isPlayer && !isEnemy) continue;
                 if (filter == 1 && !isPlayer) continue;
                 if (filter == 2 && !isEnemy) continue;
@@ -193,7 +230,7 @@ public class RadarScreen extends AbstractContainerScreen<RadarMenu> {
             List<Entity> targets = new ArrayList<>();
             for (Entity e : mc.level.getEntities(null, box)) {
                 boolean isPlayer = e instanceof Player;
-                boolean isEnemy = e instanceof Enemy;
+                boolean isEnemy = ModIntegrations.isHostileThreat(e);
                 if (!isPlayer && !isEnemy) continue;
                 if (filter == 1 && !isPlayer) continue;
                 if (filter == 2 && !isEnemy) continue;

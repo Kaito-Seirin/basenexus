@@ -1,7 +1,11 @@
 package com.basenexus.block;
 
 import com.basenexus.BaseNexusMod;
+import com.basenexus.entity.NexusDroneEntity;
 import com.basenexus.menu.TacticalTableMenu;
+import com.basenexus.network.NexusPackets;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -35,6 +39,15 @@ public class HoloTacticalTableBlockEntity extends BlockEntity implements GeoBloc
     private final List<BlockPos> dummyPositions = new ArrayList<>();
     private boolean disassembling = false;
 
+    // JTAC artillery telemetry
+    private boolean jtacActive = false;
+    private BlockPos jtacTargetPos = BlockPos.ZERO;
+    private float jtacAzimuth = 0.0F;
+    private float jtacPitch = 0.0F;
+    private int jtacDistance = 0;
+    private int jtacDeltaY = 0;
+    private String jtacLabel = "";
+
     public final ContainerData dataAccess = new ContainerData() {
         @Override
         public int get(int idx) {
@@ -42,15 +55,18 @@ public class HoloTacticalTableBlockEntity extends BlockEntity implements GeoBloc
             return switch (idx) {
                 case 0 -> core != null ? 1 : 0;
                 case 1 -> core != null ? core.getTier() : 0;
-                case 2 -> core != null ? Math.round(core.getShieldHp()) : 0;
-                case 3 -> core != null ? Math.round(core.getMaxShieldHp()) : 1;
-                case 4 -> core != null ? core.getEnergyStored() : 0;
+                case 2 -> core != null ? Math.round(core.getShieldHp()) & 0xFFFF : 0;
+                case 3 -> core != null ? Math.round(core.getMaxShieldHp()) & 0xFFFF : 1;
+                case 4 -> core != null ? core.getEnergyStored() & 0xFFFF : 0;
                 case 5 -> core != null ? core.getShieldRadius() : 0;
                 case 6 -> core != null ? core.getShieldShapeMode() : 0;
                 case 7 -> core != null && core.isStealthActive() ? 1 : 0;
                 case 8 -> core != null && core.isShieldActive() ? 1 : 0;
                 case 9 -> core != null && core.isMiniDomeActive() ? 1 : 0;
                 case 10 -> countLinkedGates(core);
+                case 11 -> core != null ? Math.round(core.getShieldHp()) >>> 16 : 0;
+                case 12 -> core != null ? Math.round(core.getMaxShieldHp()) >>> 16 : 0;
+                case 13 -> core != null ? core.getEnergyStored() >>> 16 : 0;
                 default -> 0;
             };
         }
@@ -59,7 +75,7 @@ public class HoloTacticalTableBlockEntity extends BlockEntity implements GeoBloc
         public void set(int idx, int val) {}
 
         @Override
-        public int getCount() { return 11; }
+        public int getCount() { return 14; }
     };
 
     public HoloTacticalTableBlockEntity(BlockPos pos, BlockState state) {
@@ -85,6 +101,11 @@ public class HoloTacticalTableBlockEntity extends BlockEntity implements GeoBloc
     @Override
     public InteractionResult onDummyUseWithoutItem(Player player, BlockHitResult hit) {
         if (!level.isClientSide && player instanceof ServerPlayer sp) {
+            BaseCoreBlockEntity core = findLinkedCore();
+            if (core != null && !core.isOwnerOrAlly(sp.getUUID()) && !sp.isCreative()) {
+                sp.displayClientMessage(Component.literal("§cДоступ запрещён: вы не союзник этого Ядра!"), true);
+                return InteractionResult.FAIL;
+            }
             sp.openMenu(this, worldPosition);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
@@ -129,14 +150,36 @@ public class HoloTacticalTableBlockEntity extends BlockEntity implements GeoBloc
             case 1 -> { core.setShieldShapeMode(0); sp.displayClientMessage(Component.literal("§b[Стол] Режим щита: §fСфера"), true); }
             case 2 -> { core.setShieldShapeMode(1); sp.displayClientMessage(Component.literal("§b[Стол] Режим щита: §fКуб"), true); }
             case 3 -> { core.setShieldShapeMode(2); sp.displayClientMessage(Component.literal("§b[Стол] Режим щита: §fКонтур"), true); }
-            case 4 -> core.handleAction(sp, 5); // Stealth toggle
+            case 4 -> core.handleAction(sp, 4); // Stealth toggle
             case 5 -> setAllGates(core, true, true, sp, "§aВсе шлюзы открыты");
             case 6 -> setAllGates(core, false, true, sp, "§eВсе шлюзы закрыты");
             case 7 -> setAllGates(core, false, false, sp, "§cВсе шлюзы заблокированы (ручной режим)");
-            case 8 -> core.handleAction(sp, 2); // Overdrive
-            case 9 -> core.handleAction(sp, 1); // Emergency Mini-Dome
+            case 8 -> core.handleAction(sp, 5); // Overdrive
+            case 9 -> core.handleAction(sp, 7); // Emergency Mini-Dome
             case 10 -> core.handleAction(sp, 0); // Toggle main shield
+            case 11 -> enterOverwatchMode(sp, core);
         }
+    }
+
+    private void enterOverwatchMode(ServerPlayer sp, BaseCoreBlockEntity core) {
+        if (!(level instanceof ServerLevel sl)) return;
+        double scanR = Math.max(128.0D, core.getShieldRadius() + 96.0D);
+        AABB box = new AABB(core.getBlockPos()).inflate(scanR);
+        List<NexusDroneEntity> drones = sl.getEntitiesOfClass(NexusDroneEntity.class, box,
+                d -> d.isAlive() && !d.isArkEvacActive()
+                        && (!d.isOverwatchControlled() || sp.getUUID().equals(d.getOverwatchOperator())));
+        if (drones.isEmpty()) {
+            sp.displayClientMessage(Component.translatable("message.basenexus.overwatch.no_drone"), true);
+            return;
+        }
+        NexusDroneEntity chosen = drones.stream()
+                .min((a, b) -> Double.compare(a.distanceToSqr(worldPosition.getCenter()), b.distanceToSqr(worldPosition.getCenter())))
+                .orElse(drones.get(0));
+        chosen.setOverwatchOperator(sp.getUUID(), worldPosition);
+        PacketDistributor.sendToPlayer(sp, new NexusPackets.OverwatchSyncPayload(
+                true, chosen.getId(), core.getBlockPos(), worldPosition,
+                chosen.getSpotlightCooldown(), chosen.getDropCooldown(), chosen.getPulseCooldown()
+        ));
     }
 
     private void setAllGates(BaseCoreBlockEntity core, boolean open, boolean auto, ServerPlayer sp, String msg) {
@@ -152,16 +195,53 @@ public class HoloTacticalTableBlockEntity extends BlockEntity implements GeoBloc
         sp.displayClientMessage(Component.literal("§b[Стол] " + msg + " §7(" + count + ")"), true);
     }
 
+    public boolean isJtacActive() { return jtacActive; }
+    public BlockPos getJtacTargetPos() { return jtacTargetPos; }
+    public float getJtacAzimuth() { return jtacAzimuth; }
+    public float getJtacPitch() { return jtacPitch; }
+    public int getJtacDistance() { return jtacDistance; }
+    public int getJtacDeltaY() { return jtacDeltaY; }
+    public String getJtacLabel() { return jtacLabel; }
+
+    public void setJtacSolution(BlockPos targetPos, float azimuth, float pitch, int distance, int deltaY, String label) {
+        this.jtacActive = true;
+        this.jtacTargetPos = targetPos.immutable();
+        this.jtacAzimuth = azimuth;
+        this.jtacPitch = pitch;
+        this.jtacDistance = distance;
+        this.jtacDeltaY = deltaY;
+        this.jtacLabel = label != null ? label : "";
+        setChanged();
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         MultiblockHelper.saveDummies(tag, dummyPositions);
+        tag.putBoolean("JtacActive", jtacActive);
+        if (jtacActive) {
+            tag.putLong("JtacPos", jtacTargetPos.asLong());
+            tag.putFloat("JtacAz", jtacAzimuth);
+            tag.putFloat("JtacPit", jtacPitch);
+            tag.putInt("JtacDist", jtacDistance);
+            tag.putInt("JtacDy", jtacDeltaY);
+            tag.putString("JtacLbl", jtacLabel);
+        }
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         MultiblockHelper.loadDummies(tag, dummyPositions);
+        jtacActive = tag.getBoolean("JtacActive");
+        if (jtacActive) {
+            jtacTargetPos = BlockPos.of(tag.getLong("JtacPos"));
+            jtacAzimuth = tag.getFloat("JtacAz");
+            jtacPitch = tag.getFloat("JtacPit");
+            jtacDistance = tag.getInt("JtacDist");
+            jtacDeltaY = tag.getInt("JtacDy");
+            jtacLabel = tag.getString("JtacLbl");
+        }
     }
 
     @Override

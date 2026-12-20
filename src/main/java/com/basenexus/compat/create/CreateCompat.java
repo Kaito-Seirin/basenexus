@@ -1,31 +1,23 @@
 package com.basenexus.compat.create;
 
 import com.basenexus.BaseNexusMod;
-import com.basenexus.client.MultiPartGeoLayer;
-import com.basenexus.client.NexusGeoItemRenderer;
-import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import com.simibubi.create.api.behaviour.display.DisplaySource;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
-import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-
-import java.util.List;
 
 public final class CreateCompat {
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(BaseNexusMod.MOD_ID);
@@ -46,7 +38,19 @@ public final class CreateCompat {
                             (pos, state) -> new CreateKineticInputBlockEntity(CreateCompat.KINETIC_INPUT_BE.get(), pos, state),
                             KINETIC_INPUT_BLOCK.get()).build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CreateKineticTurretPedestalBlockEntity>> KINETIC_PEDESTAL_BE =
+            BLOCK_ENTITIES.register("kinetic_turret_pedestal",
+                    () -> BlockEntityType.Builder.of(
+                            (pos, state) -> new CreateKineticTurretPedestalBlockEntity(CreateCompat.KINETIC_PEDESTAL_BE.get(), pos, state),
+                            BaseNexusMod.KINETIC_TURRET_PEDESTAL_BLOCK.get()).build(null));
+
+    public static final NexusDisplaySource DISPLAY_SOURCE = new NexusDisplaySource();
+
     private CreateCompat() {}
+
+    public static Block createPedestalBlock(BlockBehaviour.Properties props) {
+        return new CreateKineticTurretPedestalBlock(props);
+    }
 
     public static void init(IEventBus modEventBus) {
         BLOCKS.register(modEventBus);
@@ -55,42 +59,19 @@ public final class CreateCompat {
 
         modEventBus.addListener((RegisterCapabilitiesEvent e) -> {
             e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, KINETIC_INPUT_BE.get(), (be, side) -> be.getEnergyStorage());
+            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, KINETIC_PEDESTAL_BE.get(), (be, side) -> be.getEnergyStorage());
+            e.registerBlockEntity(Capabilities.ItemHandler.BLOCK, KINETIC_PEDESTAL_BE.get(), (be, side) -> be.getItemHandler());
         });
 
-        if (FMLEnvironment.dist == Dist.CLIENT) {
-            modEventBus.addListener((EntityRenderersEvent.RegisterRenderers e) -> {
-                e.registerBlockEntityRenderer(KINETIC_INPUT_BE.get(), CreateKineticInputRenderer::new);
-            });
-            modEventBus.addListener((RegisterClientExtensionsEvent e) -> {
-                registerGeoItemClient(e, KINETIC_INPUT_ITEM.get(),
-                        "geo/block/kinetic_input.geo.json", "textures/block/kinetic_chassis.png",
-                        "animations/block/kinetic_input.animation.json",
-                        List.of("chassis"),
-                        List.of(
-                                MultiPartGeoLayer.PartSpec.fullBright(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/kinetic_input.png"), "top_port"),
-                                MultiPartGeoLayer.PartSpec.of(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/kinetic_coils.png"), "coils"),
-                                MultiPartGeoLayer.PartSpec.of(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/kinetic_shaft.png"), "rotor_shaft")
-                        ));
-            });
-        }
+        modEventBus.addListener((FMLCommonSetupEvent e) -> e.enqueueWork(() -> {
+            java.util.List<DisplaySource> list = java.util.List.of(DISPLAY_SOURCE);
+            DisplaySource.BY_BLOCK.register(BaseNexusMod.TELEMETRY_MONITOR.get(), list);
+            DisplaySource.BY_BLOCK.register(BaseNexusMod.BASE_CORE_BLOCK.get(), list);
+            DisplaySource.BY_BLOCK.register(BaseNexusMod.SENSOR_RADAR_BLOCK.get(), list);
+        }));
     }
 
     public static void addToCreativeTab(CreativeModeTab.Output output) {
         output.accept(KINETIC_INPUT_ITEM.get());
-    }
-
-    private static <T extends Item & GeoAnimatable> void registerGeoItemClient(
-            RegisterClientExtensionsEvent e, T item, String model, String tex, String anim,
-            List<String> baseBones, List<MultiPartGeoLayer.PartSpec<T>> parts) {
-        e.registerItem(new IClientItemExtensions() {
-            private BlockEntityWithoutLevelRenderer renderer;
-            @Override
-            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                if (this.renderer == null) {
-                    this.renderer = new NexusGeoItemRenderer<>(model, tex, anim, baseBones, parts);
-                }
-                return this.renderer;
-            }
-        }, item);
     }
 }

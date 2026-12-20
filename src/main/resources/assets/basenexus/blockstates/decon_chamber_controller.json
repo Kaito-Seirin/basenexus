@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "basenexus:block/decon_chamber_controller"
+    }
+  }
+}

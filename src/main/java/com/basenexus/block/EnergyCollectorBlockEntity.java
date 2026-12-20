@@ -1,18 +1,51 @@
 package com.basenexus.block;
 
 import com.basenexus.BaseNexusMod;
+import com.basenexus.config.BaseNexusConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.EnergyStorage;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import java.util.*;
 
 public class EnergyCollectorBlockEntity extends BlockEntity {
     public static final int MAX_CLUSTER_SIZE = 32;
+    public static final int CAPACITY = 10_000;
+    public static final int MAX_EXTRACT = 2_000;
 
+    private final class CollectorEnergyStorage extends EnergyStorage {
+        CollectorEnergyStorage() {
+            super(CAPACITY, 0, MAX_EXTRACT);
+        }
+
+        @Override
+        public int extractEnergy(int maxExtract, boolean simulate) {
+            int ext = super.extractEnergy(maxExtract, simulate);
+            if (!simulate && ext > 0) setChanged();
+            return ext;
+        }
+
+        void addGenerated(int amount) {
+            if (amount <= 0) return;
+            int prev = this.energy;
+            this.energy = Math.min(this.capacity, this.energy + amount);
+            if (this.energy != prev) setChanged();
+        }
+
+        void setStoredEnergy(int amount) {
+            this.energy = Math.max(0, Math.min(this.capacity, amount));
+        }
+    }
+
+    private final CollectorEnergyStorage storage = new CollectorEnergyStorage();
     private int lastFe = 0;
     private int lastClusterSize = 1;
     private String lastTarget = "Ожидание";
@@ -21,14 +54,8 @@ public class EnergyCollectorBlockEntity extends BlockEntity {
         super(BaseNexusMod.ENERGY_COLLECTOR_BE.get(), pos, state);
     }
 
-    @Override
-    public void onLoad() {
-        super.onLoad();
-    }
-
-    @Override
-    public void setRemoved() {
-        super.setRemoved();
+    public IEnergyStorage getEnergyStorage() {
+        return storage;
     }
 
     public int getLastFe() { return lastFe; }
@@ -71,43 +98,44 @@ public class EnergyCollectorBlockEntity extends BlockEntity {
         double mult = be.getSynergyMultiplier(clusterSize);
 
         boolean sky = sl.canSeeSky(pos.above());
-        int baseFe = sky ? (sl.isDay() ? 55 : 18) : 10;
-        if (sl.isThundering()) baseFe += 35;
-        int fe = (int) Math.round(baseFe * mult);
+        int altBonus = Math.max(0, Math.min(80, (pos.getY() - 64) / 2));
+        int baseFe = sky ? (sl.isDay() ? 130 + altBonus : 90 + altBonus / 2) : 25;
+        if (sl.isRaining()) baseFe += 45;
+        if (sl.isThundering()) baseFe += 85;
+        int fe = (int) Math.max(1L, Math.round(baseFe * mult * BaseNexusConfig.ENERGY_MULT.get() * BaseNexusConfig.RELIC_GEN_MULTIPLIER.get()));
         be.lastFe = fe;
+        be.storage.addGenerated(fe);
 
-        int remaining = fe;
-        StringBuilder target = new StringBuilder();
-
-        // 1. Charge nearby Nexus Capacitor cluster first if within 16 blocks
-        NexusCapacitorBlockEntity cap = NexusCapacitorBlockEntity.findNearestCapacitor(sl, pos, 16.0D);
-        if (cap != null) {
-            int sent = cap.receiveClusterEnergy(remaining);
-            remaining -= sent;
-            if (sent > 0) target.append("Накопитель");
-        }
-
-        // 2. Send remaining (or all) FE to reachable Base Core (direct cable range OR relayed via Power Pylons)
-        BaseCoreBlockEntity core = PowerPylonBlockEntity.findReachableCore(sl, pos);
-        boolean inCableRange = core != null;
-        if (remaining > 0 && inCableRange) {
-            int sent = core.receiveEnergy(remaining);
-            remaining -= sent;
-            if (sent > 0) {
-                if (!target.isEmpty()) target.append(" + ");
-                target.append("Ядро");
+        int pushedTotal = 0;
+        for (Direction dir : Direction.values()) {
+            if (be.storage.getEnergyStored() <= 0) break;
+            BlockPos adj = pos.relative(dir);
+            if (!sl.isLoaded(adj)) continue;
+            if (sl.getBlockEntity(adj) instanceof EnergyCollectorBlockEntity) continue;
+            IEnergyStorage es = sl.getCapability(Capabilities.EnergyStorage.BLOCK, adj, dir.getOpposite());
+            if (es != null && es.canReceive()) {
+                int toSend = Math.min(MAX_EXTRACT, be.storage.getEnergyStored());
+                int acc = es.receiveEnergy(toSend, false);
+                if (acc > 0) {
+                    be.storage.extractEnergy(acc, false);
+                    pushedTotal += acc;
+                }
             }
         }
+        be.lastTarget = pushedTotal > 0 ? "Физический кабель/ЛЭП (+" + pushedTotal + " FE/t)" : "Подключите энергокабель или столб ЛЭП";
+    }
 
-        if (!target.isEmpty()) {
-            be.lastTarget = target.toString();
-        } else if (cap != null || inCableRange) {
-            be.lastTarget = "Заполнено";
-        } else {
-            BaseCoreBlockEntity nearest = ShieldGateBlockEntity.findNearestCore(sl, pos, 96.0D);
-            be.lastTarget = nearest != null
-                    ? "Вне радиуса (" + nearest.getCableRange() + "м) — поставьте ЛЭП"
-                    : "Нет цели";
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.putInt("Energy", storage.getEnergyStored());
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        if (tag.contains("Energy")) {
+            storage.setStoredEnergy(tag.getInt("Energy"));
         }
     }
 }

@@ -1,0 +1,19 @@
+﻿{
+  "variants": {
+    "facing=north": {
+      "model": "basenexus:block/core_cooling_unit"
+    },
+    "facing=south": {
+      "model": "basenexus:block/core_cooling_unit",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "basenexus:block/core_cooling_unit",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "basenexus:block/core_cooling_unit",
+      "y": 90
+    }
+  }
+}

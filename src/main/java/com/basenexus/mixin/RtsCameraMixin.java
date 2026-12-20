@@ -1,7 +1,10 @@
 package com.basenexus.mixin;
 
+import com.basenexus.client.OverwatchClientHandler;
 import com.basenexus.client.RtsBuilderCameraHandler;
 import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
 import org.spongepowered.asm.mixin.Mixin;
@@ -27,19 +30,35 @@ public abstract class RtsCameraMixin {
 
     @Inject(method = "setup", at = @At("TAIL"))
     private void basenexus$rtsCameraSetup(BlockGetter level, Entity entity, boolean detached, boolean thirdPersonReverse, float partialTick, CallbackInfo ci) {
+        if (OverwatchClientHandler.isActive() && entity != null) {
+            Entity drone = OverwatchClientHandler.getActiveDrone(Minecraft.getInstance());
+            if (drone != null) {
+                double dx = Mth.lerp(partialTick, drone.xo, drone.getX());
+                double dy = Mth.lerp(partialTick, drone.yo, drone.getY()) + 0.25D;
+                double dz = Mth.lerp(partialTick, drone.zo, drone.getZ());
+                this.detached = true;
+                this.setPosition(dx, dy, dz);
+                this.setRotation(entity.getYRot(), entity.getXRot());
+                return;
+            }
+        }
         if (!RtsBuilderCameraHandler.isRtsActive() || entity == null) {
             return;
         }
-        float zoom = RtsBuilderCameraHandler.getZoom();
-        float yaw = RtsBuilderCameraHandler.getYaw();
+        float zoom = RtsBuilderCameraHandler.getInterpolatedZoom(partialTick);
+        float yaw = RtsBuilderCameraHandler.getInterpolatedYaw(partialTick);
         float pitch = RtsBuilderCameraHandler.RTS_PITCH;
 
         double radYaw = Math.toRadians(yaw);
         double radPitch = Math.toRadians(pitch);
 
-        double baseX = entity.getX() + RtsBuilderCameraHandler.getPanX();
-        double baseY = entity.getY() + 1.0D;
-        double baseZ = entity.getZ() + RtsBuilderCameraHandler.getPanZ();
+        double ex = Mth.lerp(partialTick, entity.xo, entity.getX());
+        double ey = Mth.lerp(partialTick, entity.yo, entity.getY());
+        double ez = Mth.lerp(partialTick, entity.zo, entity.getZ());
+
+        double baseX = ex + RtsBuilderCameraHandler.getInterpolatedPanX(partialTick);
+        double baseY = ey + 1.0D;
+        double baseZ = ez + RtsBuilderCameraHandler.getInterpolatedPanZ(partialTick);
 
         double horiz = Math.cos(radPitch) * zoom;
         double vert = Math.sin(radPitch) * zoom;

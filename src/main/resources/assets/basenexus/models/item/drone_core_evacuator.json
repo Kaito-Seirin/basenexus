@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "basenexus:item/drone_core_evacuator"
+  }
+}

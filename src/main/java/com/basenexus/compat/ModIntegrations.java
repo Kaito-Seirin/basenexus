@@ -13,6 +13,7 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.fml.ModList;
@@ -37,7 +38,7 @@ public final class ModIntegrations {
     public static boolean hasSpore() { return ModList.get().isLoaded("spore") || ModList.get().isLoaded("sporewithin"); }
     public static boolean hasHordes() { return ModList.get().isLoaded("hordes") || ModList.get().isLoaded("thehordes"); }
     public static boolean hasEnhancedAI() { return ModList.get().isLoaded("enhancedai"); }
-    public static boolean hasDefenseTurrets() { return ModList.get().isLoaded("defenseturrets") || ModList.get().isLoaded("turrets"); }
+    public static boolean hasDefenseTurrets() { return ModList.get().isLoaded("defenseturrets") || ModList.get().isLoaded("turrets") || ModList.get().isLoaded("tacz_turrets"); }
     public static boolean hasColdSweat() { return ModList.get().isLoaded("cold_sweat"); }
     public static boolean hasFTBTeams() { return ModList.get().isLoaded("ftbteams"); }
     public static boolean hasJade() { return ModList.get().isLoaded("jade"); }
@@ -59,13 +60,17 @@ public final class ModIntegrations {
         return ns.equals("hordes") || ns.equals("thehordes");
     }
 
+    public static boolean isHostileThreat(@Nullable Entity e) {
+        return e instanceof Enemy || isSporeEntity(e) || isHordeEntity(e);
+    }
+
     public static boolean isTurretEntity(@Nullable Entity e) {
         if (e == null) return false;
         ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType());
         if (id == null) return false;
         String ns = id.getNamespace();
         String path = id.getPath().toLowerCase();
-        return ns.equals("defenseturrets") || ns.equals("turrets") || path.contains("turret");
+        return ns.equals("defenseturrets") || ns.equals("turrets") || ns.equals("tacz_turrets") || path.contains("turret");
     }
 
     public static boolean isFriendlyTurret(@Nullable Entity owner, BaseCoreBlockEntity core) {

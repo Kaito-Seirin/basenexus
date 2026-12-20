@@ -5,7 +5,9 @@ import com.basenexus.block.BaseCoreBlockEntity;
 import com.basenexus.block.BaseCoreRegistry;
 import com.basenexus.block.NexusDummyBlockEntity;
 import com.basenexus.block.ShieldGateBlockEntity;
+import com.basenexus.block.ShieldShapeHelper;
 import com.basenexus.compat.ModIntegrations;
+import com.basenexus.entity.NexusDroneEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -36,13 +38,16 @@ import net.neoforged.bus.api.ICancellableEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityMobGriefingEvent;
+import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDestroyBlockEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
@@ -72,28 +77,27 @@ public class BaseProtectionEvents {
 
             for (BaseCoreBlockEntity core : cores) {
                 if (!core.isShieldActive()) continue;
-                double activeR = core.getShieldRadius();
 
-                Vec3 center = Vec3.atCenterOf(core.getBlockPos());
-                double prevDist = prev.distanceTo(center);
-                double currDist = curr.distanceTo(center);
-                double nextDist = lookAhead.distanceTo(center);
-
-                boolean fromOutside = prevDist > activeR - 0.5D || currDist > activeR - 0.5D;
-                // Allies & friendly Defense Turrets fire freely from inside outward
+                boolean fromOutside = !ShieldShapeHelper.isInside(core, prev, -0.5D)
+                        || !ShieldShapeHelper.isInside(core, curr, -0.5D);
+                // #1 One-Way Polarized Dome: Allies, tacz_turrets, and Create Big Cannons / Create Defensive
+                // launched from INSIDE the dome pass freely OUTWARD!
+                boolean launchedInside = ShieldShapeHelper.isInside(core, prev, -0.25D);
+                if (launchedInside && (owner == null || core.isEntityAlly(owner) || com.basenexus.compat.TaczTurretsCompat.isTurret(owner))) {
+                    continue;
+                }
                 if (!fromOutside && owner != null && core.isEntityAlly(owner)) {
                     continue;
                 }
 
-                boolean crossed = (fromOutside && (currDist <= activeR + 0.75D || nextDist <= activeR + 0.75D))
-                        || segmentIntersectsSphere(prev, lookAhead, center, activeR);
+                boolean crossed = (fromOutside && (ShieldShapeHelper.isInside(core, curr, 0.75D)
+                        || ShieldShapeHelper.isInside(core, lookAhead, 0.75D)))
+                        || ShieldShapeHelper.segmentIntersects(core, prev, lookAhead);
                 if (crossed && fromOutside) {
                     if (entity.level() instanceof ServerLevel sl) {
                         float dmg = estimateEntityDamage(entity);
                         core.damageCoreOrShield(dmg, owner, false);
-                        Vec3 dir = curr.subtract(center);
-                        Vec3 fx = dir.lengthSqr() > 1e-4 ? center.add(dir.normalize().scale(activeR)) : curr;
-                        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, fx.x, fx.y, fx.z, 10, 0.25, 0.25, 0.25, 0.05);
+                        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, curr.x, curr.y, curr.z, 10, 0.25, 0.25, 0.25, 0.05);
                     }
                     entity.discard();
                     return;
@@ -151,11 +155,15 @@ public class BaseProtectionEvents {
         Vec3 blockPos = Vec3.atCenterOf(event.getPos());
         for (BaseCoreBlockEntity core : BaseCoreRegistry.getCores(sl)) {
             if (!core.isShieldActive()) continue;
-            if (blockPos.distanceTo(Vec3.atCenterOf(core.getBlockPos())) <= core.getShieldRadius() + 1.0D) {
+            if (ShieldShapeHelper.isInside(core, blockPos, 1.0D)) {
                 core.damageCoreOrShield(4.0F, event.getEntity(), false);
                 event.setCanceled(true);
                 return;
             }
+        }
+        // RTS ConstructedStructure real HP & destructibility!
+        if (com.basenexus.block.BaseStructureManager.get(sl).damageStructureAt(sl, event.getPos(), 18.0F)) {
+            event.setCanceled(true);
         }
     }
 
@@ -166,7 +174,7 @@ public class BaseProtectionEvents {
         Vec3 pos = e.position();
         for (BaseCoreBlockEntity core : BaseCoreRegistry.getCores(sl)) {
             if (!core.isShieldActive()) continue;
-            if (pos.distanceTo(Vec3.atCenterOf(core.getBlockPos())) <= core.getShieldRadius() + 5.0D) {
+            if (ShieldShapeHelper.isInside(core, pos, 5.0D)) {
                 event.setCanGrief(false);
                 return;
             }
@@ -177,7 +185,7 @@ public class BaseProtectionEvents {
     private static BaseCoreBlockEntity findProtectingCoreForPos(ServerLevel sl, Vec3 pos) {
         for (BaseCoreBlockEntity core : BaseCoreRegistry.getCores(sl)) {
             if (!core.isShieldActive()) continue;
-            if (Vec3.atCenterOf(core.getBlockPos()).distanceTo(pos) <= core.getShieldRadius() + 1.0D) {
+            if (ShieldShapeHelper.isInside(core, pos, 1.0D)) {
                 return core;
             }
         }
@@ -199,10 +207,15 @@ public class BaseProtectionEvents {
         Vec3 targetPos = newTarget.position();
         for (BaseCoreBlockEntity core : BaseCoreRegistry.getCores(sl)) {
             if (!core.isShieldActive()) continue;
-            double activeR = core.getShieldRadius();
-            Vec3 center = Vec3.atCenterOf(core.getBlockPos());
 
-            if (mobPos.distanceTo(center) >= activeR - 0.5D && targetPos.distanceTo(center) <= activeR) {
+            if (!ShieldShapeHelper.isInside(core, mobPos, -0.5D) && ShieldShapeHelper.isInside(core, targetPos)) {
+                if (com.basenexus.config.BaseNexusConfig.ENABLE_STEALTH_SIGNATURE.get() && core.isStealthActive()) {
+                    double maxDetect = core.getShieldRadius() + 8.0D;
+                    if (mobPos.distanceToSqr(Vec3.atCenterOf(core.getBlockPos())) > maxDetect * maxDetect) {
+                        event.setCanceled(true);
+                        return;
+                    }
+                }
                 if (BaseCoreRegistry.findOpenGateAt(sl, mobPos, core) == null) {
                     event.setCanceled(true);
                     return;
@@ -215,24 +228,21 @@ public class BaseProtectionEvents {
         Vec3 mobPos = mob.position();
         for (BaseCoreBlockEntity core : cores) {
             if (!core.isShieldActive()) continue;
-            double activeR = core.getShieldRadius();
-            Vec3 center = Vec3.atCenterOf(core.getBlockPos());
-            double mobDist = mobPos.distanceTo(center);
-            if (mobDist < activeR - 0.5D) continue;
+            if (ShieldShapeHelper.isInside(core, mobPos, -0.5D)) continue;
             if (BaseCoreRegistry.findOpenGateAt(mob.level(), mobPos, core) != null) continue;
 
             LivingEntity target = mob.getTarget();
-            if (target != null && target.position().distanceTo(center) <= activeR) {
+            if (target != null && ShieldShapeHelper.isInside(core, target.position())) {
                 mob.setTarget(null);
             }
 
             Path path = mob.getNavigation().getPath();
             if (path != null && !path.isDone()) {
-                boolean crossesBarrier = Vec3.atCenterOf(path.getTarget()).distanceTo(center) <= activeR + 1.2D;
+                boolean crossesBarrier = ShieldShapeHelper.isInside(core, Vec3.atCenterOf(path.getTarget()), 1.2D);
                 if (!crossesBarrier) {
                     for (int i = Math.max(0, path.getNextNodeIndex()); i < path.getNodeCount(); i++) {
                         Node node = path.getNode(i);
-                        if (node.asVec3().distanceTo(center) <= activeR + 1.1D) {
+                        if (ShieldShapeHelper.isInside(core, node.asVec3(), 1.1D)) {
                             crossesBarrier = true;
                             break;
                         }
@@ -248,6 +258,8 @@ public class BaseProtectionEvents {
     private static void enforcePhysicalWall(Entity entity, List<BaseCoreBlockEntity> cores) {
         if (entity instanceof ItemEntity || entity instanceof ExperienceOrb) return;
         if (entity instanceof Player p && p.isSpectator()) return;
+        if (entity instanceof NexusDroneEntity drone && drone.isArkEvacActive()) return;
+        if (entity.getVehicle() instanceof NexusDroneEntity drone && drone.isArkEvacActive()) return;
 
         Entity controller = entity.getControllingPassenger();
         Vec3 curr = entity.position();
@@ -263,23 +275,20 @@ public class BaseProtectionEvents {
                 continue;
             }
             if (!bioInfected && (BaseCoreRegistry.findOpenGateAt(entity.level(), curr, core) != null
-                    || BaseCoreRegistry.findOpenGateAt(entity.level(), prev, core) != null)) {
+                    || BaseCoreRegistry.findOpenGateAt(entity.level(), prev, core) != null
+                    || core.isPointInSkyGateOpening(curr.x, curr.y, curr.z)
+                    || core.isPointInSkyGateOpening(prev.x, prev.y, prev.z))) {
                 continue;
             }
 
-            Vec3 center = Vec3.atCenterOf(core.getBlockPos());
-            Vec3 delta = curr.subtract(center);
-            double dist = delta.length();
-            if (dist < 1e-4) continue;
-            Vec3 dir = delta.scale(1.0D / dist);
-            double prevDist = prev.distanceTo(center);
-
             double halfW = Math.max(0.30D, entity.getBbWidth() * 0.5D);
-            double outerR = activeR + halfW + 0.08D;
-            double innerR = Math.max(0.5D, activeR - halfW - 0.08D);
+            boolean prevInside = ShieldShapeHelper.isInside(core, prev);
+            boolean currInsideOuter = ShieldShapeHelper.isInside(core, curr, halfW + 0.08D);
+            boolean currOutsideInner = !ShieldShapeHelper.isInside(core, curr, -(halfW + 0.08D));
+            Vec3 dir = ShieldShapeHelper.boundaryNormal(core, curr);
 
-            if (prevDist > activeR && dist < outerR) {
-                Vec3 clamped = center.add(dir.scale(outerR));
+            if (!prevInside && currInsideOuter) {
+                Vec3 clamped = ShieldShapeHelper.clampOutside(core, curr, halfW);
                 entity.setPos(clamped.x, clamped.y, clamped.z);
 
                 Vec3 vel = entity.getDeltaMovement();
@@ -287,21 +296,20 @@ public class BaseProtectionEvents {
                 if (radial < 0.0D) {
                     entity.setDeltaMovement(vel.subtract(dir.scale(radial)));
                 }
-                if (entity instanceof ServerPlayer sp && dist < outerR - 0.03D) {
+                if (entity instanceof ServerPlayer sp && curr.distanceToSqr(clamped) > 0.0009D) {
                     sp.connection.teleport(clamped.x, clamped.y, clamped.z, sp.getYRot(), sp.getXRot());
                 }
                 if (entity.level() instanceof ServerLevel sl && (entity.tickCount % 10 == 0)) {
-                    Vec3 fx = center.add(dir.scale(activeR));
-                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, fx.x, fx.y + 0.8D, fx.z, 4, 0.15, 0.25, 0.15, 0.02);
+                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, clamped.x, clamped.y + 0.8D, clamped.z, 4, 0.15, 0.25, 0.15, 0.02);
                     if (entity.tickCount % 30 == 0) {
-                        sl.playSound(null, BlockPos.containing(fx), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.22F, 1.8F);
+                        sl.playSound(null, BlockPos.containing(clamped), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.22F, 1.8F);
                     }
                 }
                 return;
             }
 
-            if (prevDist <= activeR && dist > innerR) {
-                Vec3 clamped = center.add(dir.scale(innerR));
+            if (prevInside && currOutsideInner) {
+                Vec3 clamped = ShieldShapeHelper.clampInside(core, curr, halfW);
                 entity.setPos(clamped.x, clamped.y, clamped.z);
 
                 Vec3 vel = entity.getDeltaMovement();
@@ -309,14 +317,13 @@ public class BaseProtectionEvents {
                 if (radial > 0.0D) {
                     entity.setDeltaMovement(vel.subtract(dir.scale(radial)));
                 }
-                if (entity instanceof ServerPlayer sp && dist > innerR + 0.03D) {
+                if (entity instanceof ServerPlayer sp && curr.distanceToSqr(clamped) > 0.0009D) {
                     sp.connection.teleport(clamped.x, clamped.y, clamped.z, sp.getYRot(), sp.getXRot());
                 }
                 if (entity.level() instanceof ServerLevel sl && (entity.tickCount % 10 == 0)) {
-                    Vec3 fx = center.add(dir.scale(activeR));
-                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, fx.x, fx.y + 0.8D, fx.z, 4, 0.15, 0.25, 0.15, 0.02);
+                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, clamped.x, clamped.y + 0.8D, clamped.z, 4, 0.15, 0.25, 0.15, 0.02);
                     if (entity.tickCount % 30 == 0) {
-                        sl.playSound(null, BlockPos.containing(fx), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.22F, 1.8F);
+                        sl.playSound(null, BlockPos.containing(clamped), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.22F, 1.8F);
                     }
                 }
                 return;
@@ -345,18 +352,16 @@ public class BaseProtectionEvents {
         Entity owner = proj.getOwner();
         for (BaseCoreBlockEntity core : BaseCoreRegistry.getCores(sl)) {
             if (!core.isShieldActive()) continue;
-            Vec3 center = Vec3.atCenterOf(core.getBlockPos());
-            double activeR = core.getShieldRadius();
 
             boolean explosiveOrHeavy = isHeavyOrExplosiveProjectile(proj);
-            boolean ownerInside = owner != null && core.isEntityAlly(owner) && owner.position().distanceTo(center) <= activeR;
+            boolean ownerInside = owner != null && core.isEntityAlly(owner) && ShieldShapeHelper.isInside(core, owner.position());
 
             // Friendly non-explosive shots pass out; explosive/rocket shots hitting inside dome protect blocks & hit shield
-            if (ownerInside && (!explosiveOrHeavy || impact.distanceTo(center) > activeR)) {
+            if (ownerInside && (!explosiveOrHeavy || !ShieldShapeHelper.isInside(core, impact))) {
                 continue;
             }
 
-            if (impact.distanceTo(center) <= activeR + 0.75D) {
+            if (ShieldShapeHelper.isInside(core, impact, 0.75D)) {
                 float dmg = estimateEntityDamage(proj);
                 core.damageCoreOrShield(dmg, owner, explosiveOrHeavy);
                 sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, impact.x, impact.y, impact.z, 8, 0.2, 0.2, 0.2, 0.04);
@@ -383,11 +388,9 @@ public class BaseProtectionEvents {
 
         for (BaseCoreBlockEntity core : BaseCoreRegistry.getCores(sl)) {
             if (!core.isShieldActive()) continue;
-            Vec3 center = Vec3.atCenterOf(core.getBlockPos());
-            double activeR = core.getShieldRadius();
 
-            if (targetPos.distanceTo(center) <= activeR) {
-                boolean attackerInside = attacker != null && attacker.position().distanceTo(center) <= activeR - 0.5D;
+            if (ShieldShapeHelper.isInside(core, targetPos)) {
+                boolean attackerInside = attacker != null && ShieldShapeHelper.isInside(core, attacker.position(), -0.5D);
                 if (!attackerInside) {
                     core.damageCoreOrShield(Math.max(12.0F, event.getAmount()), attacker, event.getSource().is(DamageTypeTags.IS_EXPLOSION));
                     event.setCanceled(true);
@@ -405,23 +408,35 @@ public class BaseProtectionEvents {
         if (cores.isEmpty()) return;
 
         for (BaseCoreBlockEntity core : cores) {
+            if (core.getSelfDestruct().isActive()) {
+                event.getAffectedBlocks().remove(core.getBlockPos());
+                event.getAffectedBlocks().removeAll(core.getDummyPositions());
+            }
             if (!core.isShieldActive()) continue;
-            Vec3 center = Vec3.atCenterOf(core.getBlockPos());
-            double protectedR = core.getShieldRadius();
 
             boolean hitAnyProtectedBlock = false;
             Iterator<BlockPos> it = event.getAffectedBlocks().iterator();
             while (it.hasNext()) {
                 BlockPos bp = it.next();
-                if (Vec3.atCenterOf(bp).distanceTo(center) <= protectedR + 0.5D) {
+                if (ShieldShapeHelper.isInside(core, Vec3.atCenterOf(bp), 0.5D)) {
                     it.remove();
                     hitAnyProtectedBlock = true;
                 }
             }
 
-            if (hitAnyProtectedBlock || expPos.distanceTo(center) <= protectedR + 4.0D) {
+            if (hitAnyProtectedBlock || ShieldShapeHelper.isInside(core, expPos, 4.0D)) {
                 core.damageCoreOrShield(35.0F, event.getExplosion().getIndirectSourceEntity(), true);
             }
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onBlockBreak(BlockEvent.BreakEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel sl)) return;
+        if (event.getPlayer() != null && event.getPlayer().isCreative()) return;
+        BaseCoreBlockEntity core = resolveCoreAt(sl, event.getPos());
+        if (core != null && core.getSelfDestruct().isActive()) {
+            event.setCanceled(true);
         }
     }
 
@@ -432,7 +447,7 @@ public class BaseProtectionEvents {
         Vec3 pos = event.getEntity().position();
         for (BaseCoreBlockEntity core : BaseCoreRegistry.getCores(sl)) {
             if (!core.isShieldActive() || !core.isEntityAlly(event.getEntity())) continue;
-            if (pos.distanceTo(Vec3.atCenterOf(core.getBlockPos())) <= core.getShieldRadius()) {
+            if (ShieldShapeHelper.isInside(core, pos)) {
                 event.setNewDamage(0.0F);
                 return;
             }
@@ -458,10 +473,8 @@ public class BaseProtectionEvents {
                         Vec3 hurtPos = hurt.position();
                         for (BaseCoreBlockEntity core : BaseCoreRegistry.getCores(sl)) {
                             if (!core.isShieldActive()) continue;
-                            Vec3 center = Vec3.atCenterOf(core.getBlockPos());
-                            double r = core.getShieldRadius();
-                            if (hurtPos.distanceTo(center) <= r) {
-                                boolean attackerInside = attacker != null && attacker.position().distanceTo(center) <= r - 0.5;
+                            if (ShieldShapeHelper.isInside(core, hurtPos)) {
+                                boolean attackerInside = attacker != null && ShieldShapeHelper.isInside(core, attacker.position(), -0.5D);
                                 if (!attackerInside) {
                                     core.damageCoreOrShield(Math.max(25.0F, dmg * 2.0F), attacker, false);
                                     if (ev instanceof ICancellableEvent ce) ce.setCanceled(true);
@@ -499,9 +512,7 @@ public class BaseProtectionEvents {
                             Vec3 hitPos = bhr.getLocation();
                             for (BaseCoreBlockEntity core : BaseCoreRegistry.getCores(sl)) {
                                 if (!core.isShieldActive()) continue;
-                                Vec3 center = Vec3.atCenterOf(core.getBlockPos());
-                                double r = core.getShieldRadius();
-                                if (hitPos.distanceTo(center) <= r) {
+                                if (ShieldShapeHelper.isInside(core, hitPos)) {
                                     // Protect blocks inside dome even from friendly rockets/ammo
                                     core.damageCoreOrShield(28.0F, owner, isHeavyOrExplosiveProjectile(ammo));
                                     if (ev instanceof ICancellableEvent ce) ce.setCanceled(true);
@@ -538,6 +549,13 @@ public class BaseProtectionEvents {
                             if (!(posObj instanceof BlockPos bp)) return;
                             ServerLevel sl = (fGetLevel != null && fGetLevel.invoke(ev) instanceof ServerLevel s) ? s : null;
                             if (sl == null) return;
+                            if (com.basenexus.config.BaseNexusConfig.ENABLE_STEALTH_SIGNATURE.get() && fSetPos != null) {
+                                BlockPos decoy = com.basenexus.block.DecoyBeaconBlockEntity.findNearestActiveDecoy(sl, bp, 96.0D);
+                                if (decoy != null) {
+                                    fSetPos.invoke(ev, decoy.offset(2, 0, 2));
+                                    return;
+                                }
+                            }
                             BaseCoreBlockEntity core = findProtectingCoreForPos(sl, Vec3.atCenterOf(bp));
                             if (core != null) {
                                 if (fSetPos != null) {
@@ -613,5 +631,24 @@ public class BaseProtectionEvents {
         double t = Math.max(0.0, Math.min(1.0, center.subtract(p1).dot(d) / lenSq));
         Vec3 closest = p1.add(d.scale(t));
         return closest.distanceToSqr(center) <= (r + 0.6) * (r + 0.6);
+    }
+
+    @SubscribeEvent
+    public void onEntityMount(EntityMountEvent event) {
+        if (event.isDismounting()
+                && !event.getLevel().isClientSide()
+                && event.getEntityBeingMounted() instanceof NexusDroneEntity drone
+                && drone.isAirborneEvacLocked()) {
+            if (!drone.allowExplicitDismount(event.getEntityMounting())) {
+                event.setCanceled(true);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            NexusDroneEntity.onPlayerLoggedIn(sp);
+        }
     }
 }

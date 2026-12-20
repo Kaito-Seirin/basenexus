@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "NON",
+    "DUD",
+    "NON"
+  ],
+  "key": {
+    "N": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "O": {
+      "item": "minecraft:crying_obsidian"
+    },
+    "D": {
+      "item": "minecraft:diamond_block"
+    },
+    "U": {
+      "item": "basenexus:core_upgrader_t3"
+    }
+  },
+  "result": {
+    "id": "basenexus:core_upgrader_t4",
+    "count": 1
+  }
+}

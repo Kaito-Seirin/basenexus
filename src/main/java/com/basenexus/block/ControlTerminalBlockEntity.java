@@ -69,8 +69,44 @@ public class ControlTerminalBlockEntity extends BlockEntity implements GeoBlockE
                 }
             }
             case 12 -> core.sendTerminalSync(sp); // Refresh tactical radar
+            case 15 -> core.handleAction(sp, 15); // Emergency Repair
+            case 16 -> {
+                core.setSiegeMode(!core.isSiegeMode());
+                sp.displayClientMessage(Component.literal(core.isSiegeMode()
+                        ? "§6[Осадный режим] §aВКЛ (+50% щит, -35% урон, +65% расход FE)"
+                        : "§6[Осадный режим] §7ВЫКЛ"), true);
+            }
+            case 17 -> {
+                if (sp.level() instanceof ServerLevel sl) {
+                    core.triggerBioPurge(sl, sp);
+                }
+            }
+            case 18 -> {
+                // #6 SOS Evacuator extraction via PDA/Terminal
+                if (sp.level() instanceof ServerLevel sl) {
+                    boolean rescued = com.basenexus.block.DroneHangarBlockEntity.dispatchSosEvacuator(sl, core, sp);
+                    if (!rescued) {
+                        sp.displayClientMessage(Component.literal("§e[SOS] Нет активного Ангара T3 с дроном-Эвакуатором!"), true);
+                    }
+                }
+            }
+            case 19 -> {
+                core.setSarcophagusActive(!core.isSarcophagusActive());
+            }
             case 40 -> core.triggerSelfDestruct(sp);
             case 41 -> core.abortSelfDestruct(sp);
+            case 50 -> core.toggleCircuit(PowerCircuit.SHIELD, sp);
+            case 51 -> core.toggleCircuit(PowerCircuit.DEFENSE, sp);
+            case 52 -> core.toggleCircuit(PowerCircuit.CLIMATE, sp);
+            case 53 -> core.toggleCircuit(PowerCircuit.INDUSTRY, sp);
+            case 54 -> core.flipBreaker(1, sp);
+            case 55 -> core.flipBreaker(2, sp);
+            case 56 -> {
+                core.setSilentRunningActive(!core.isSilentRunningActive());
+                sp.displayClientMessage(Component.literal(core.isSilentRunningActive()
+                        ? "§b[Тихий ход] §aВКЛ (снижена сигнатура щита, -20% реген щита)"
+                        : "§b[Тихий ход] §7ВЫКЛ"), true);
+            }
             default -> {
                 BaseModuleItem.ModuleType[] types = BaseModuleItem.ModuleType.values();
                 if (actionId >= 20 && actionId < 20 + types.length) {

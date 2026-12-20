@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CGC",
+    " I ",
+    "IBI"
+  ],
+  "key": {
+    "C": { "item": "minecraft:copper_ingot" },
+    "G": { "item": "minecraft:glowstone_dust" },
+    "I": { "item": "minecraft:iron_ingot" },
+    "B": { "item": "basenexus:energy_cable" }
+  },
+  "result": { "id": "basenexus:power_relay_pole", "count": 4 }
+}

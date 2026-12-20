@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IPI",
+    "RGR",
+    "ITI"
+  ],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "P": { "item": "minecraft:phantom_membrane" },
+    "R": { "item": "minecraft:redstone" },
+    "G": { "item": "minecraft:gold_ingot" },
+    "T": { "item": "minecraft:hopper" }
+  },
+  "result": { "id": "basenexus:drone_core_logistics", "count": 1 }
+}

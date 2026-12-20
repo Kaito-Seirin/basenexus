@@ -2,6 +2,7 @@ package com.basenexus.block;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -58,6 +59,11 @@ public class HoloTacticalTableBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide && player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof HoloTacticalTableBlockEntity be) {
+            BaseCoreBlockEntity core = be.findLinkedCore();
+            if (core != null && !core.isOwnerOrAlly(sp.getUUID()) && !sp.isCreative()) {
+                sp.displayClientMessage(Component.literal("§cДоступ запрещён: вы не союзник этого Ядра!"), true);
+                return InteractionResult.FAIL;
+            }
             sp.openMenu(be, pos);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

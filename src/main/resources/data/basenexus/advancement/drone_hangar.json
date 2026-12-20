@@ -1,0 +1,15 @@
+{
+  "parent": "basenexus:root",
+  "display": {
+    "icon": { "id": "basenexus:drone_hangar" },
+    "title": { "translate": "advancement.basenexus.drone_hangar.title" },
+    "description": { "translate": "advancement.basenexus.drone_hangar.desc" },
+    "frame": "goal"
+  },
+  "criteria": {
+    "has_hangar": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "basenexus:drone_hangar" }] }
+    }
+  }
+}

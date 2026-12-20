@@ -1,7 +1,8 @@
 {
   "variants": {
-    "": {
-      "model": "basenexus:block/telemetry_monitor"
-    }
+    "facing=north": { "model": "basenexus:block/telemetry_monitor", "y": 0 },
+    "facing=east":  { "model": "basenexus:block/telemetry_monitor", "y": 90 },
+    "facing=south": { "model": "basenexus:block/telemetry_monitor", "y": 180 },
+    "facing=west":  { "model": "basenexus:block/telemetry_monitor", "y": 270 }
   }
 }

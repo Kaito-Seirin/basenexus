@@ -16,7 +16,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
-import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
 import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
@@ -24,34 +23,15 @@ public class HoloTableRenderer extends GeoBlockRenderer<HoloTacticalTableBlockEn
     private static final ResourceLocation HOLO_TEX =
             ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/ind_cyan.png");
 
-    private static final ResourceLocation TABLE_TOP_TEX =
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/table_top.png");
-
     public HoloTableRenderer(BlockEntityRendererProvider.Context ctx) {
         super(new HoloTableModel());
-        addRenderLayer(new MultiPartGeoLayer<>(
-                this,
-                java.util.List.of("table_base"),
-                java.util.List.of(
-                        MultiPartGeoLayer.PartSpec.fullBright(TABLE_TOP_TEX, "table_top")
-                )
-        ));
+        addRenderLayer(new AutoGlowingGeoLayer<>(this));
     }
 
     @Override
     public RenderType getRenderType(HoloTacticalTableBlockEntity animatable, ResourceLocation texture,
                                     MultiBufferSource bufferSource, float partialTick) {
         return RenderType.entityCutoutNoCull(texture);
-    }
-
-    @Override
-    public void preRender(PoseStack poseStack, HoloTacticalTableBlockEntity animatable, BakedGeoModel model,
-                          MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender,
-                          float partialTick, int packedLight, int packedOverlay, int colour) {
-        if (!isReRender) {
-            model.getBone("table_top").ifPresent(b -> b.setHidden(true));
-        }
-        super.preRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
     }
 
     @Override

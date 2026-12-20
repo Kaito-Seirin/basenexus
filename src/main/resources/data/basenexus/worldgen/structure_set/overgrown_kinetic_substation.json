@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "basenexus:overgrown_kinetic_substation",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 24,
+    "separation": 11,
+    "salt": 29481022
+  }
+}

@@ -51,8 +51,13 @@ public class BaseNexusConfigScreen extends Screen {
         addVolumeButton(cx, y + 138, "Громкость ворот", BaseNexusConfig.GATE_SOUND_VOLUME);
         addVolumeButton(cx, y + 160, "Громкость эффектов", BaseNexusConfig.NEXUS_SFX_VOLUME);
 
+        addRenderableWidget(Button.builder(label("Голос оповещений (RU/EN)", BaseNexusConfig.VOICE_ANNOUNCEMENTS.get()), b -> {
+            BaseNexusConfig.VOICE_ANNOUNCEMENTS.set(!BaseNexusConfig.VOICE_ANNOUNCEMENTS.get());
+            b.setMessage(label("Голос оповещений (RU/EN)", BaseNexusConfig.VOICE_ANNOUNCEMENTS.get()));
+        }).bounds(cx, y + 182, 220, 20).build());
+
         addRenderableWidget(Button.builder(Component.literal("Сохранить и назад"), b -> onClose())
-                .bounds(cx, y + 188, 220, 20).build());
+                .bounds(cx, y + 206, 220, 20).build());
     }
 
     private void addVolumeButton(int x, int y, String title, ModConfigSpec.DoubleValue opt) {

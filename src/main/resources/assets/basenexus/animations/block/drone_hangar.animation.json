@@ -1,0 +1,30 @@
+﻿{
+    "format_version":  "1.8.0",
+    "animations":  {
+                       "animation.drone_hangar.idle":  {
+                                                           "loop":  true,
+                                                           "animation_length":  4,
+                                                           "bones":  {
+                                                                         "beacon_ring":  {
+                                                                                             "position":  {
+                                                                                                              "0.0":  [
+                                                                                                                          0,
+                                                                                                                          0,
+                                                                                                                          0
+                                                                                                                      ],
+                                                                                                              "2.0":  [
+                                                                                                                          0,
+                                                                                                                          2,
+                                                                                                                          0
+                                                                                                                      ],
+                                                                                                              "4.0":  [
+                                                                                                                          0,
+                                                                                                                          0,
+                                                                                                                          0
+                                                                                                                      ]
+                                                                                                          }
+                                                                                         }
+                                                                     }
+                                                       }
+                   }
+}

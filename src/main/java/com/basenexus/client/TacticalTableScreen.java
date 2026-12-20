@@ -13,7 +13,7 @@ public class TacticalTableScreen extends AbstractContainerScreen<TacticalTableMe
     public TacticalTableScreen(TacticalTableMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
         this.imageWidth = 310;
-        this.imageHeight = 205;
+        this.imageHeight = 225;
     }
 
     @Override
@@ -45,6 +45,10 @@ public class TacticalTableScreen extends AbstractContainerScreen<TacticalTableMe
                 b -> sendAction(9)).bounds(lx + 96, topPos + 148, 92, 20).build());
         addRenderableWidget(Button.builder(Component.literal("§fЩит Вкл/Выкл"),
                 b -> sendAction(10)).bounds(lx + 192, topPos + 148, 90, 20).build());
+
+        // Row 4: Overwatch Drone Operator
+        addRenderableWidget(Button.builder(Component.translatable("gui.basenexus.tactical.overwatch"),
+                b -> sendAction(11)).bounds(lx, topPos + 194, 282, 20).build());
     }
 
     private void sendAction(int id) {

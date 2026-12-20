@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CGC",
+    "IBI",
+    "RPR"
+  ],
+  "key": {
+    "C": { "item": "minecraft:copper_block" },
+    "G": { "item": "minecraft:gold_ingot" },
+    "I": { "item": "minecraft:iron_block" },
+    "B": { "item": "basenexus:power_relay_pole" },
+    "R": { "item": "minecraft:redstone_block" },
+    "P": { "item": "basenexus:energy_cable" }
+  },
+  "result": { "id": "basenexus:hv_transmission_tower", "count": 2 }
+}

@@ -3,6 +3,7 @@ package com.basenexus.block;
 import com.basenexus.BaseNexusMod;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -59,8 +60,26 @@ public class SensorRadarBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected net.minecraft.world.ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                                                  Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+        if (stack.getItem() instanceof com.basenexus.item.CoreUpgraderItem upg
+                && level.getBlockEntity(pos) instanceof SensorRadarBlockEntity be) {
+            if (!level.isClientSide && be.tryUpgradeRadar(player, stack, upg.getTargetTier())) {
+                return net.minecraft.world.ItemInteractionResult.CONSUME;
+            }
+            return net.minecraft.world.ItemInteractionResult.SUCCESS;
+        }
+        return super.useItemOn(stack, state, level, pos, player, hand, hit);
+    }
+
+    @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide && player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof SensorRadarBlockEntity be) {
+            BaseCoreBlockEntity core = be.findLinkedCore();
+            if (core != null && !core.isOwnerOrAlly(sp.getUUID()) && !sp.isCreative()) {
+                sp.displayClientMessage(Component.literal("§cДоступ запрещён: вы не союзник этого Ядра!"), true);
+                return InteractionResult.FAIL;
+            }
             sp.openMenu(be, pos);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

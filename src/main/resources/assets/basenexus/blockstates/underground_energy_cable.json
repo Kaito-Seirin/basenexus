@@ -1,0 +1,10 @@
+﻿{
+  "variants": {
+    "riser=false": {
+      "model": "basenexus:block/underground_energy_cable"
+    },
+    "riser=true": {
+      "model": "basenexus:block/underground_energy_cable_riser"
+    }
+  }
+}

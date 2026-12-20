@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "basenexus:block/quantum_core_tap_top",
+    "bottom": "basenexus:block/quantum_core_tap",
+    "side": "basenexus:block/quantum_core_tap"
+  }
+}

@@ -7,7 +7,7 @@ import software.bernie.geckolib.model.GeoModel;
 
 public class HoloTableModel extends GeoModel<HoloTacticalTableBlockEntity> {
     private static final ResourceLocation GEO = ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "geo/block/holo_tactical_table.geo.json");
-    private static final ResourceLocation TEX = ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/table_legs.png");
+    private static final ResourceLocation TEX = ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/holo_tactical_table.png");
     private static final ResourceLocation ANIM = ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "animations/block/holo_tactical_table.animation.json");
 
     @Override

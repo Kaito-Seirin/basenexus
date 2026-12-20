@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " R ",
+    "IDI",
+    " C "
+  ],
+  "key": {
+    "R": { "item": "minecraft:redstone_torch" },
+    "I": { "item": "minecraft:iron_ingot" },
+    "D": { "item": "minecraft:diamond" },
+    "C": { "item": "minecraft:copper_ingot" }
+  },
+  "result": {
+    "id": "basenexus:hacking_device",
+    "count": 1
+  }
+}

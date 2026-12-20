@@ -1,0 +1,21 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.diesel_ats_controller.idle": {
+      "loop": true,
+      "bones": {
+        "breaker_arm": {
+          "rotation": [0, 0, 0]
+        }
+      }
+    },
+    "animation.diesel_ats_controller.active": {
+      "loop": true,
+      "bones": {
+        "breaker_arm": {
+          "rotation": [-25, 0, 0]
+        }
+      }
+    }
+  }
+}

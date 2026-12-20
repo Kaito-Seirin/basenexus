@@ -113,4 +113,40 @@ public final class ColdSweatCompat {
             }
         }
     }
+
+    /**
+     * Radiates an extreme thermal heatwave into a player during Base Core self-destruct meltdown.
+     * Works with Cold Sweat (spikes WORLD & CORE temperatures sharply) and gracefully falls back in vanilla.
+     */
+    public static void applyOverheatWave(Player player, float intensity) {
+        if (player == null || player.level().isClientSide || intensity <= 0.01F) return;
+        float clamped = Math.max(0.0F, Math.min(1.0F, intensity));
+        if (player.getTicksFrozen() > 0) {
+            player.setTicksFrozen(0);
+        }
+
+        ensureInit();
+        if (!available) return;
+
+        try {
+            double worldVal = ((Number) getMethod.invoke(null, player, traitWorld)).doubleValue();
+            double targetWorld = comfortableWorldTempMc + 1.25D + 2.15D * clamped;
+            if (worldVal < targetWorld) {
+                double nextWorld = worldVal + (targetWorld - worldVal) * (0.28D + 0.35D * clamped);
+                setMethod.invoke(null, player, traitWorld, nextWorld);
+            }
+
+            double coreVal = ((Number) getMethod.invoke(null, player, traitCore)).doubleValue();
+            double targetCore = 55.0D + 85.0D * clamped;
+            if (coreVal < targetCore) {
+                double nextCore = Math.min(145.0D, coreVal + 4.5D + 11.0D * clamped);
+                setMethod.invoke(null, player, traitCore, nextCore);
+            }
+        } catch (Throwable t) {
+            if (!warnedOnce) {
+                warnedOnce = true;
+                BaseNexusMod.LOGGER.warn("BaseNexus: Error applying Cold Sweat meltdown heatwave: {}", t.toString());
+            }
+        }
+    }
 }

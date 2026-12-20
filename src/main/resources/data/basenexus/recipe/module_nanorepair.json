@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RGR",
+    "AKA",
+    "RGR"
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "A": {
+      "item": "minecraft:golden_apple"
+    },
+    "K": {
+      "item": "basenexus:core_repair_kit"
+    }
+  },
+  "result": {
+    "id": "basenexus:module_nanorepair",
+    "count": 1
+  }
+}

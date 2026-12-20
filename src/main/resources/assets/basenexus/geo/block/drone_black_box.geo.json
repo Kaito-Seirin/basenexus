@@ -1,0 +1,202 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.drone_black_box",
+        "texture_width": 128,
+        "texture_height": 128,
+        "visible_bounds_width": 2.0,
+        "visible_bounds_height": 2.0,
+        "visible_bounds_offset": [
+          0,
+          0.75,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -7,
+                1,
+                -7
+              ],
+              "size": [
+                14,
+                10,
+                14
+              ],
+              "uv": [
+                0,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -7.5,
+                0,
+                -7.5
+              ],
+              "size": [
+                15,
+                1,
+                15
+              ],
+              "uv": [
+                0,
+                26
+              ]
+            },
+            {
+              "origin": [
+                -6,
+                11,
+                -6
+              ],
+              "size": [
+                12,
+                2,
+                12
+              ],
+              "uv": [
+                0,
+                44
+              ]
+            },
+            {
+              "origin": [
+                -3,
+                3,
+                -7.5
+              ],
+              "size": [
+                6,
+                5,
+                1
+              ],
+              "uv": [
+                58,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -7.5,
+                0,
+                -7.5
+              ],
+              "size": [
+                2,
+                12,
+                2
+              ],
+              "uv": [
+                58,
+                8
+              ]
+            },
+            {
+              "origin": [
+                5.5,
+                0,
+                -7.5
+              ],
+              "size": [
+                2,
+                12,
+                2
+              ],
+              "uv": [
+                58,
+                8
+              ]
+            },
+            {
+              "origin": [
+                -7.5,
+                0,
+                5.5
+              ],
+              "size": [
+                2,
+                12,
+                2
+              ],
+              "uv": [
+                58,
+                8
+              ]
+            },
+            {
+              "origin": [
+                5.5,
+                0,
+                5.5
+              ],
+              "size": [
+                2,
+                12,
+                2
+              ],
+              "uv": [
+                58,
+                8
+              ]
+            }
+          ]
+        },
+        {
+          "name": "beacon_antenna",
+          "parent": "root",
+          "pivot": [
+            4,
+            13,
+            4
+          ],
+          "cubes": [
+            {
+              "origin": [
+                3,
+                13,
+                3
+              ],
+              "size": [
+                2,
+                5,
+                2
+              ],
+              "uv": [
+                70,
+                8
+              ]
+            },
+            {
+              "origin": [
+                2.5,
+                18,
+                2.5
+              ],
+              "size": [
+                3,
+                3,
+                3
+              ],
+              "uv": [
+                70,
+                16
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

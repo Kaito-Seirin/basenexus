@@ -1,0 +1,293 @@
+package com.basenexus.block;
+
+import com.basenexus.BaseNexusMod;
+import com.basenexus.entity.ArkTurretEntity;
+import com.basenexus.entity.NexusDroneEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import software.bernie.geckolib.animatable.GeoBlockEntity;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.util.GeckoLibUtil;
+
+import javax.annotation.Nullable;
+import java.util.UUID;
+
+public class ArkBeaconBlockEntity extends BlockEntity implements GeoBlockEntity {
+    private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("animation.ark_beacon.idle");
+    private static final RawAnimation ANIM_ACTIVE = RawAnimation.begin().thenLoop("animation.ark_beacon.active");
+
+    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+
+    @Nullable
+    private BlockPos linkedCorePos;
+    @Nullable
+    private UUID activeDroneUuid;
+    @Nullable
+    private UUID turret1Uuid;
+    @Nullable
+    private UUID turret2Uuid;
+    private boolean active = false;
+    private int activeTicks = 0;
+    private int cooldownTicks = 0;
+
+    public ArkBeaconBlockEntity(BlockPos pos, BlockState state) {
+        super(BaseNexusMod.ARK_BEACON_BE.get(), pos, state);
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void autoLinkNearestCore(Player player) {
+        if (!(level instanceof ServerLevel sl)) return;
+        BaseCoreBlockEntity best = null;
+        double bestDistSq = 4096.0D * 4096.0D;
+        for (BaseCoreBlockEntity core : BaseCoreRegistry.getCores(sl)) {
+            if (!core.isOwnerOrAlly(player.getUUID())) continue;
+            double d = worldPosition.distSqr(core.getBlockPos());
+            if (d <= bestDistSq) {
+                bestDistSq = d;
+                best = core;
+            }
+        }
+        if (best != null) {
+            this.linkedCorePos = best.getBlockPos().immutable();
+            markDirtyAndSync();
+        }
+    }
+
+    public void setLinkedCorePos(@Nullable BlockPos pos) {
+        this.linkedCorePos = pos != null ? pos.immutable() : null;
+        markDirtyAndSync();
+    }
+
+    public void activateEvacuation(Player player) {
+        if (!(level instanceof ServerLevel sl)) return;
+        if (cooldownTicks > 0) {
+            player.displayClientMessage(Component.literal("§e[Маяк «Ковчег»]: Перезарядка (" + ((cooldownTicks + 19) / 20) + " с)."), true);
+            return;
+        }
+        if (active) {
+            player.displayClientMessage(Component.literal("§b[Маяк «Ковчег»]: §eЭвакуационный дрон уже в пути!"), true);
+            return;
+        }
+
+        if (linkedCorePos == null) {
+            autoLinkNearestCore(player);
+        }
+        if (linkedCorePos == null) {
+            player.displayClientMessage(Component.literal("§c[Маяк «Ковчег»]: Нет привязанного Ядра Базы в этом измерении!"), true);
+            return;
+        }
+
+        // Verify ownership & available drones if core is currently loaded
+        if (sl.isLoaded(linkedCorePos) && sl.getBlockEntity(linkedCorePos) instanceof BaseCoreBlockEntity core) {
+            if (!core.isOwnerOrAlly(player.getUUID())) {
+                player.displayClientMessage(Component.literal("§c[Маяк «Ковчег»]: Доступ запрещён! Вы не союзник привязанного Ядра."), true);
+                return;
+            }
+            if (!player.isCreative()) {
+                int dockedBuilders = DroneHangarBlockEntity.countDockedBuilders(sl, linkedCorePos, 128.0D);
+                int activeDrones = sl.getEntitiesOfClass(NexusDroneEntity.class,
+                        new AABB(linkedCorePos).inflate(96.0D),
+                        d -> d.isAlive() && !d.isArkEvacActive()).size();
+                int droneBays = core.countModule(com.basenexus.item.BaseModuleItem.ModuleType.DRONE_BAY);
+                if (dockedBuilders + activeDrones + droneBays <= 0) {
+                    player.displayClientMessage(Component.literal("§c[Маяк «Ковчег»]: На базе нет доступных дронов! Поместите дрона в Ангар или модуль «Ангар дронов» в Ядро."), true);
+                    return;
+                }
+            }
+        }
+
+        // 1. Deploy 2 native BaseNexus LZ defense turrets
+        deployDefenseTurrets(sl, player.getUUID());
+
+        // 2. Summon Evacuation Drone from BaseCore toward the Ark Beacon
+        NexusDroneEntity drone = BaseNexusMod.NEXUS_DRONE_ENTITY.get().create(sl);
+        if (drone != null) {
+            double spawnX = linkedCorePos.getX() + 0.5D;
+            double spawnY = linkedCorePos.getY() + 6.0D;
+            double spawnZ = linkedCorePos.getZ() + 0.5D;
+            // If core is very far (> 256 blocks), spawn drone at edge of loaded approach corridor so it arrives promptly
+            double dist = Math.sqrt(worldPosition.distSqr(linkedCorePos));
+            if (dist > 256.0D) {
+                double dx = (worldPosition.getX() - linkedCorePos.getX()) / dist;
+                double dz = (worldPosition.getZ() - linkedCorePos.getZ()) / dist;
+                spawnX = worldPosition.getX() + 0.5D - dx * 96.0D;
+                spawnZ = worldPosition.getZ() + 0.5D - dz * 96.0D;
+                spawnY = worldPosition.getY() + 26.0D;
+            }
+            drone.moveTo(spawnX, spawnY, spawnZ, 0.0F, 0.0F);
+            drone.setArkTempSpawned(true);
+            drone.startArkEvacuation(player.getUUID(), worldPosition, linkedCorePos);
+            sl.addFreshEntity(drone);
+            this.activeDroneUuid = drone.getUUID();
+        }
+
+        this.active = true;
+        this.activeTicks = 0;
+        this.cooldownTicks = 100;
+        sl.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.2F, 1.1F);
+        sl.sendParticles(ParticleTypes.END_ROD, worldPosition.getX() + 0.5D, worldPosition.getY() + 1.2D, worldPosition.getZ() + 0.5D, 25, 0.4, 0.8, 0.4, 0.06);
+        player.displayClientMessage(Component.literal("§b[Маяк «Ковчег»]: §aТурели развёрнуты! Дрон-эвакуатор вылетел с базы."), true);
+        markDirtyAndSync();
+    }
+
+    private void deployDefenseTurrets(ServerLevel sl, UUID ownerUuid) {
+        Direction facing = getBlockState().hasProperty(ArkBeaconBlock.FACING)
+                ? getBlockState().getValue(ArkBeaconBlock.FACING)
+                : Direction.NORTH;
+        Direction right = facing.getClockWise();
+
+        if (turret1Uuid == null || sl.getEntity(turret1Uuid) == null) {
+            BlockPos p1 = findTurretGroundPos(sl, worldPosition.relative(right, 2).relative(facing, 1));
+            ArkTurretEntity t1 = spawnTurret(sl, p1, ownerUuid);
+            if (t1 != null) turret1Uuid = t1.getUUID();
+        }
+        if (turret2Uuid == null || sl.getEntity(turret2Uuid) == null) {
+            BlockPos p2 = findTurretGroundPos(sl, worldPosition.relative(right.getOpposite(), 2).relative(facing, 1));
+            ArkTurretEntity t2 = spawnTurret(sl, p2, ownerUuid);
+            if (t2 != null) turret2Uuid = t2.getUUID();
+        }
+    }
+
+    private BlockPos findTurretGroundPos(ServerLevel sl, BlockPos approx) {
+        int y = sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, approx.getX(), approx.getZ());
+        if (Math.abs(y - worldPosition.getY()) > 4) {
+            y = worldPosition.getY();
+        }
+        return new BlockPos(approx.getX(), y, approx.getZ());
+    }
+
+    @Nullable
+    private ArkTurretEntity spawnTurret(ServerLevel sl, BlockPos pos, UUID ownerUuid) {
+        ArkTurretEntity turret = BaseNexusMod.ARK_TURRET_ENTITY.get().create(sl);
+        if (turret == null) return null;
+        turret.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
+        turret.configure(ownerUuid, worldPosition, 2400);
+        sl.addFreshEntity(turret);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5D, pos.getY() + 0.6D, pos.getZ() + 0.5D, 12, 0.3, 0.3, 0.3, 0.04);
+        return turret;
+    }
+
+    public static void tickServer(Level level, BlockPos pos, BlockState state, ArkBeaconBlockEntity beacon) {
+        if (!(level instanceof ServerLevel sl)) return;
+        if (beacon.cooldownTicks > 0) {
+            beacon.cooldownTicks--;
+        }
+        if (!beacon.active) return;
+
+        beacon.activeTicks++;
+        if (beacon.activeTicks % 10 == 0) {
+            sl.sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5D, pos.getY() + 1.5D, pos.getZ() + 0.5D, 3, 0.15, 0.5, 0.15, 0.02);
+        }
+
+        if (beacon.activeTicks % 20 == 0) {
+            boolean droneAlive = false;
+            if (beacon.activeDroneUuid != null && sl.getEntity(beacon.activeDroneUuid) instanceof NexusDroneEntity drone) {
+                droneAlive = drone.isAlive() && drone.isArkEvacActive();
+            }
+            if (!droneAlive || beacon.activeTicks > 2600) {
+                beacon.despawnTurrets(sl);
+                beacon.active = false;
+                beacon.activeDroneUuid = null;
+                sl.sendParticles(ParticleTypes.EXPLOSION, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, 4, 0.3, 0.3, 0.3, 0.02);
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5D, pos.getY() + 0.6D, pos.getZ() + 0.5D, 18, 0.4, 0.4, 0.4, 0.08);
+                sl.playSound(null, pos, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 0.8F, 1.3F);
+                sl.removeBlock(pos, false);
+            }
+        }
+    }
+
+    private void despawnTurrets(ServerLevel sl) {
+        if (turret1Uuid != null) {
+            if (sl.getEntity(turret1Uuid) instanceof ArkTurretEntity t1) {
+                sl.sendParticles(ParticleTypes.SMOKE, t1.getX(), t1.getY() + 0.6D, t1.getZ(), 10, 0.25, 0.25, 0.25, 0.02);
+                t1.discard();
+            }
+            turret1Uuid = null;
+        }
+        if (turret2Uuid != null) {
+            if (sl.getEntity(turret2Uuid) instanceof ArkTurretEntity t2) {
+                sl.sendParticles(ParticleTypes.SMOKE, t2.getX(), t2.getY() + 0.6D, t2.getZ(), 10, 0.25, 0.25, 0.25, 0.02);
+                t2.discard();
+            }
+            turret2Uuid = null;
+        }
+    }
+
+    private void markDirtyAndSync() {
+        setChanged();
+        if (level != null) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (linkedCorePos != null) tag.putLong("LinkedCore", linkedCorePos.asLong());
+        if (activeDroneUuid != null) tag.putUUID("ActiveDrone", activeDroneUuid);
+        if (turret1Uuid != null) tag.putUUID("Turret1", turret1Uuid);
+        if (turret2Uuid != null) tag.putUUID("Turret2", turret2Uuid);
+        tag.putBoolean("Active", active);
+        tag.putInt("ActiveTicks", activeTicks);
+        tag.putInt("CooldownTicks", cooldownTicks);
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        linkedCorePos = tag.contains("LinkedCore") ? BlockPos.of(tag.getLong("LinkedCore")) : null;
+        activeDroneUuid = tag.hasUUID("ActiveDrone") ? tag.getUUID("ActiveDrone") : null;
+        turret1Uuid = tag.hasUUID("Turret1") ? tag.getUUID("Turret1") : null;
+        turret2Uuid = tag.hasUUID("Turret2") ? tag.getUUID("Turret2") : null;
+        active = tag.getBoolean("Active");
+        activeTicks = tag.getInt("ActiveTicks");
+        cooldownTicks = tag.getInt("CooldownTicks");
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        saveAdditional(tag, registries);
+        return tag;
+    }
+
+    @Nullable
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "ark_beacon_controller", 2,
+                state -> state.setAndContinue(active ? ANIM_ACTIVE : ANIM_IDLE)));
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return cache;
+    }
+}

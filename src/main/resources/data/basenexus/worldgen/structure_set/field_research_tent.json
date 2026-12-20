@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "basenexus:field_research_tent",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 18,
+    "separation": 8,
+    "salt": 18492011
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.base_core_destroyed.destroyed": {
+      "loop": true,
+      "animation_length": 4.0,
+      "bones": {
+        "debris": {
+          "position": { "0.0": [0, 0, 0], "4.0": [0, 0, 0] }
+        }
+      }
+    }
+  }
+}

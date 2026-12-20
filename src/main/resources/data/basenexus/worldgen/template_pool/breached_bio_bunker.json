@@ -1,0 +1,15 @@
+{
+  "name": "basenexus:breached_bio_bunker",
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "basenexus:breached_bio_bunker",
+        "projection": "rigid",
+        "processors": "minecraft:empty"
+      }
+    }
+  ]
+}

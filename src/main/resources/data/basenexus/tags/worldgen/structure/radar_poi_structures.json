@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "basenexus:field_research_tent",
+    "basenexus:overgrown_kinetic_substation",
+    "basenexus:abandoned_core_lab",
+    "basenexus:crashed_drone_relay",
+    "basenexus:breached_bio_bunker",
+    "basenexus:subterranean_relic_stash"
+  ]
+}

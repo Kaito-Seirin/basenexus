@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "basenexus:block/orbital_supply_pod"
+    }
+  }
+}

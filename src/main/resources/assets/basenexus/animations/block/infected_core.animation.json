@@ -1,0 +1,55 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.infected_core.idle": {
+      "loop": true,
+      "animation_length": 4.0,
+      "bones": {
+        "core_nucleus": {
+          "rotation": {
+            "0.0": [0, 0, 0],
+            "2.0": [0, 180, 0],
+            "4.0": [0, 360, 0]
+          },
+          "scale": {
+            "0.0": [1.0, 1.0, 1.0],
+            "2.0": [1.08, 1.08, 1.08],
+            "4.0": [1.0, 1.0, 1.0]
+          }
+        },
+        "tendril_ring": {
+          "rotation": {
+            "0.0": [0, 360, 0],
+            "2.0": [0, 180, 0],
+            "4.0": [0, 0, 0]
+          }
+        }
+      }
+    },
+    "animation.infected_core.liquidating": {
+      "loop": true,
+      "animation_length": 1.0,
+      "bones": {
+        "core_nucleus": {
+          "rotation": {
+            "0.0": [0, 0, 0],
+            "0.5": [0, 180, 0],
+            "1.0": [0, 360, 0]
+          },
+          "scale": {
+            "0.0": [1.0, 1.0, 1.0],
+            "0.5": [1.25, 1.25, 1.25],
+            "1.0": [1.0, 1.0, 1.0]
+          }
+        },
+        "tendril_ring": {
+          "rotation": {
+            "0.0": [0, 0, 0],
+            "0.5": [25, 180, 0],
+            "1.0": [0, 360, 0]
+          }
+        }
+      }
+    }
+  }
+}

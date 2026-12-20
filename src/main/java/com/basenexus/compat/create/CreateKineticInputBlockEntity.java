@@ -2,7 +2,9 @@ package com.basenexus.compat.create;
 
 import com.basenexus.block.BaseCoreBlockEntity;
 import com.basenexus.block.BaseCoreRegistry;
+import com.basenexus.config.BaseNexusConfig;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.simibubi.create.content.kinetics.fan.EncasedFanBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -31,21 +33,47 @@ public class CreateKineticInputBlockEntity extends KineticBlockEntity implements
     private static final RawAnimation ANIM_RUN = RawAnimation.begin().thenLoop("animation.kinetic_input.run");
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
-    private final EnergyStorage energyStorage = new EnergyStorage(16_000, 2_000, 2_000) {
+    private static final class KineticEnergyStorage extends EnergyStorage {
+        private final Runnable onChanged;
+
+        KineticEnergyStorage(Runnable onChanged) {
+            super(16_000, 2_000, 2_000);
+            this.onChanged = onChanged;
+        }
+
+        @Override
+        public boolean canReceive() {
+            return false;
+        }
+
         @Override
         public int receiveEnergy(int maxReceive, boolean simulate) {
-            int acc = super.receiveEnergy(maxReceive, simulate);
-            if (!simulate && acc > 0) setChanged();
-            return acc;
+            return 0;
         }
 
         @Override
         public int extractEnergy(int maxExtract, boolean simulate) {
             int ext = super.extractEnergy(maxExtract, simulate);
-            if (!simulate && ext > 0) setChanged();
+            if (!simulate && ext > 0) onChanged.run();
             return ext;
         }
-    };
+
+        int addGeneratedEnergy(int amount) {
+            if (amount <= 0) return 0;
+            int accepted = Math.min(this.capacity - this.energy, amount);
+            if (accepted > 0) {
+                this.energy += accepted;
+                onChanged.run();
+            }
+            return accepted;
+        }
+
+        void setStoredEnergy(int amount) {
+            this.energy = Math.max(0, Math.min(this.capacity, amount));
+        }
+    }
+
+    private final KineticEnergyStorage energyStorage = new KineticEnergyStorage(this::setChanged);
 
     @Nullable
     private BlockPos corePos;
@@ -69,11 +97,16 @@ public class CreateKineticInputBlockEntity extends KineticBlockEntity implements
 
     public static int rpmToFePerTick(float absRpm) {
         if (absRpm <= 0.05F) return 0;
-        if (absRpm <= 16.0F) return Math.max(1, Math.round(20.0F * (absRpm / 16.0F)));
-        if (absRpm <= 32.0F) return Math.round(20.0F + (absRpm - 16.0F) / 16.0F * 60.0F);
-        if (absRpm <= 64.0F) return Math.round(80.0F + (absRpm - 32.0F) / 32.0F * 240.0F);
-        if (absRpm <= 128.0F) return Math.round(320.0F + (absRpm - 64.0F) / 64.0F * 880.0F);
-        return Math.round(1200.0F + (absRpm - 128.0F) * 10.0F);
+        int base;
+        if (absRpm <= 16.0F) base = Math.max(1, Math.round(20.0F * (absRpm / 16.0F)));
+        else if (absRpm <= 32.0F) base = Math.round(20.0F + (absRpm - 16.0F) / 16.0F * 60.0F);
+        else if (absRpm <= 64.0F) base = Math.round(80.0F + (absRpm - 32.0F) / 32.0F * 240.0F);
+        else if (absRpm <= 128.0F) base = Math.round(320.0F + (absRpm - 64.0F) / 64.0F * 880.0F);
+        else base = Math.round(1200.0F + (absRpm - 128.0F) * 10.0F);
+
+        // #3 Kinetic Overclock bonus at high RPM (128+ = +25%, 224+ = +45%)
+        float ocMult = absRpm >= 224.0F ? 1.45F : (absRpm >= 128.0F ? 1.25F : 1.0F);
+        return Math.max(1, Math.round(base * ocMult * BaseNexusConfig.KINETIC_FE_MULTIPLIER.get().floatValue()));
     }
 
     public void sendStatusMessage(Player player) {
@@ -120,7 +153,23 @@ public class CreateKineticInputBlockEntity extends KineticBlockEntity implements
         lastFePerTick = fe;
 
         if (fe > 0) {
-            energyStorage.receiveEnergy(fe, false);
+            energyStorage.addGeneratedEnergy(fe);
+        }
+
+        // #3 Create Encased Fan active cooling for linked Core overheat
+        if (sl.getGameTime() % 5L == 0L) {
+            for (Direction dir : Direction.values()) {
+                BlockPos adj = worldPosition.relative(dir);
+                if (sl.isLoaded(adj) && sl.getBlockEntity(adj) instanceof EncasedFanBlockEntity fan
+                        && Math.abs(fan.getSpeed()) >= 16.0F) {
+                    BaseCoreBlockEntity core = getLinkedCore();
+                    if (core != null && core.getOverheatProgress() > 0.0F) {
+                        core.coolOverheat(1.25F);
+                        sl.sendParticles(ParticleTypes.SNOWFLAKE, worldPosition.getX() + 0.5, worldPosition.getY() + 0.8, worldPosition.getZ() + 0.5, 2, 0.25, 0.2, 0.25, 0.02);
+                    }
+                    break;
+                }
+            }
         }
 
         // Push buffered energy to linked Core or adjacent IEnergyStorage (e.g. Create C&A connectors)
@@ -207,8 +256,7 @@ public class CreateKineticInputBlockEntity extends KineticBlockEntity implements
         lastFePerTick = tag.getInt("LastFe");
         if (tag.contains("StoredFe")) {
             int stored = tag.getInt("StoredFe");
-            energyStorage.extractEnergy(energyStorage.getEnergyStored(), false);
-            energyStorage.receiveEnergy(stored, false);
+            energyStorage.setStoredEnergy(stored);
         }
     }
 }

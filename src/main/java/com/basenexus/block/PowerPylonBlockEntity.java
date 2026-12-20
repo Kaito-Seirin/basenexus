@@ -41,21 +41,34 @@ public class PowerPylonBlockEntity extends BlockEntity implements GeoBlockEntity
     private final List<BlockPos> dummyPositions = new ArrayList<>();
     private boolean disassembling = false;
 
-    private final EnergyStorage storage = new EnergyStorage(CAPACITY, TRANSFER_RATE, TRANSFER_RATE) {
+    private static final class PylonEnergyStorage extends EnergyStorage {
+        private final Runnable onChanged;
+
+        PylonEnergyStorage(Runnable onChanged) {
+            super(CAPACITY, TRANSFER_RATE, TRANSFER_RATE);
+            this.onChanged = onChanged;
+        }
+
         @Override
         public int receiveEnergy(int toReceive, boolean simulate) {
             int res = super.receiveEnergy(toReceive, simulate);
-            if (!simulate && res > 0) setChanged();
+            if (!simulate && res > 0) onChanged.run();
             return res;
         }
 
         @Override
         public int extractEnergy(int toExtract, boolean simulate) {
             int res = super.extractEnergy(toExtract, simulate);
-            if (!simulate && res > 0) setChanged();
+            if (!simulate && res > 0) onChanged.run();
             return res;
         }
-    };
+
+        void setStoredEnergy(int amount) {
+            this.energy = Math.max(0, Math.min(this.capacity, amount));
+        }
+    }
+
+    private final PylonEnergyStorage storage = new PylonEnergyStorage(this::setChanged);
 
     public PowerPylonBlockEntity(BlockPos pos, BlockState state) {
         super(BaseNexusMod.POWER_PYLON_BE.get(), pos, state);
@@ -130,7 +143,7 @@ public class PowerPylonBlockEntity extends BlockEntity implements GeoBlockEntity
         BaseCoreBlockEntity bestDirect = null;
         double bestDirectSq = Double.MAX_VALUE;
         for (BaseCoreBlockEntity core : BaseCoreRegistry.getCores(level)) {
-            if (core.isRemoved() || core.isBroken()) continue;
+            if (core.isRemoved() || core.isDestroyed()) continue;
             double r = core.getCableRange();
             double d = from.distSqr(core.getBlockPos());
             if (d <= r * r && d < bestDirectSq) {
@@ -159,7 +172,7 @@ public class PowerPylonBlockEntity extends BlockEntity implements GeoBlockEntity
             PowerPylonBlockEntity cur = queue.poll();
             BlockPos cp = cur.getBlockPos();
             for (BaseCoreBlockEntity core : BaseCoreRegistry.getCores(level)) {
-                if (core.isRemoved() || core.isBroken()) continue;
+                if (core.isRemoved() || core.isDestroyed()) continue;
                 double coreReach = Math.max(PYLON_LINK_RANGE, core.getCableRange());
                 if (cp.distSqr(core.getBlockPos()) <= coreReach * coreReach) {
                     return core;
@@ -218,7 +231,7 @@ public class PowerPylonBlockEntity extends BlockEntity implements GeoBlockEntity
         BaseCoreBlockEntity nearestCore = null;
         double bestCoreDist = Double.MAX_VALUE;
         for (BaseCoreBlockEntity core : BaseCoreRegistry.getCores(sl)) {
-            if (core.isBroken()) continue;
+            if (core.isDestroyed()) continue;
             double d = pos.distSqr(core.getBlockPos());
             if (d <= maxSq && d < bestCoreDist) {
                 bestCoreDist = d;
@@ -299,6 +312,6 @@ public class PowerPylonBlockEntity extends BlockEntity implements GeoBlockEntity
         super.loadAdditional(tag, registries);
         MultiblockHelper.loadDummies(tag, dummyPositions);
         int e = tag.getInt("Energy");
-        if (e > 0) storage.receiveEnergy(e, false);
+        if (e > 0) storage.setStoredEnergy(e);
     }
 }

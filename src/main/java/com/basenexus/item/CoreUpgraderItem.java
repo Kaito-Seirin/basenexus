@@ -18,7 +18,7 @@ public class CoreUpgraderItem extends Item {
 
     public CoreUpgraderItem(int targetTier) {
         super(new Properties().stacksTo(1));
-        this.targetTier = Math.max(1, Math.min(3, targetTier));
+        this.targetTier = Math.max(1, Math.min(BaseCoreBlockEntity.MAX_TIER, targetTier));
     }
 
     public int getTargetTier() {

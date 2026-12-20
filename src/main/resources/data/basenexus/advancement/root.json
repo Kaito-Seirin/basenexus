@@ -1,0 +1,17 @@
+{
+  "display": {
+    "icon": { "id": "basenexus:base_core" },
+    "title": { "translate": "advancement.basenexus.root.title" },
+    "description": { "translate": "advancement.basenexus.root.desc" },
+    "background": "minecraft:textures/block/deepslate_bricks.png",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "has_core": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "basenexus:base_core" }] }
+    }
+  }
+}

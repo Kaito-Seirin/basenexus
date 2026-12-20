@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IHI",
+    "CRC",
+    "III"
+  ],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "H": { "item": "minecraft:hopper" },
+    "C": { "item": "minecraft:chest" },
+    "R": { "item": "minecraft:redstone_block" }
+  },
+  "result": { "id": "basenexus:supply_depot", "count": 1 }
+}

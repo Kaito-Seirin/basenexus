@@ -1,0 +1,45 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.basenexus.orbital_supply_pod",
+        "texture_width": 64,
+        "texture_height": 64,
+        "visible_bounds_width": 1.6,
+        "visible_bounds_height": 2.0,
+        "visible_bounds_offset": [0, 0.9, 0]
+      },
+      "bones": [
+        {
+          "name": "pod_body",
+          "pivot": [0, 0, 0],
+          "cubes": [
+            {
+              "origin": [-6, 0, -6],
+              "size": [12, 14, 12],
+              "uv": [0, 0]
+            },
+            {
+              "origin": [-4, 14, -4],
+              "size": [8, 4, 8],
+              "uv": [0, 26]
+            }
+          ]
+        },
+        {
+          "name": "pod_hatch",
+          "parent": "pod_body",
+          "pivot": [0, 14, -6],
+          "cubes": [
+            {
+              "origin": [-5, 18, -5],
+              "size": [10, 2, 10],
+              "uv": [0, 38]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

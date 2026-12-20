@@ -5,6 +5,7 @@ import com.basenexus.block.BaseCoreBlockEntity;
 import com.basenexus.block.BaseCoreRegistry;
 import com.basenexus.block.ShieldGateBlock;
 import com.basenexus.block.ShieldGateBlockEntity;
+import com.basenexus.block.ShieldShapeHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -24,6 +25,8 @@ import net.minecraft.world.phys.Vec3;
 import javax.annotation.Nullable;
 
 public class ShieldGateItem extends NexusGeoBlockItem {
+    private static final double AUTO_SNAP_MARGIN = 12.0D;
+
     public ShieldGateItem(Block block, Properties props) {
         super(block, props);
     }
@@ -32,7 +35,8 @@ public class ShieldGateItem extends NexusGeoBlockItem {
     public InteractionResult useOn(UseOnContext ctx) {
         Level level = ctx.getLevel();
         Player player = ctx.getPlayer();
-        if (player != null && tryPlaceOnShieldSurface(level, player, ctx.getItemInHand())) {
+        Vec3 clickedHint = Vec3.atCenterOf(ctx.getClickedPos().relative(ctx.getClickedFace()));
+        if (player != null && trySnapPlaceOnShield(level, player, ctx.getItemInHand(), clickedHint)) {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
         InteractionResult res = super.useOn(ctx);
@@ -46,69 +50,121 @@ public class ShieldGateItem extends NexusGeoBlockItem {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (tryPlaceOnShieldSurface(level, player, stack)) {
+        if (trySnapPlaceOnShield(level, player, stack, null)) {
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
         }
         if (!level.isClientSide) {
-            player.displayClientMessage(Component.literal("§eПодойдите к границе активного щита или поставьте ворота на твёрдый блок."), true);
+            player.displayClientMessage(Component.literal("§eПодойдите ближе к границе активного щита (до 12 блоков) — ворота автоматически приклеятся к контуру."), true);
         }
         return InteractionResultHolder.pass(stack);
     }
 
-    private static boolean tryPlaceOnShieldSurface(Level level, Player player, ItemStack stack) {
+    /**
+     * Automatically snaps & glues a Shield Gate directly onto the nearest active shield perimeter
+     * (Sphere, Cube, or Contour), aligning FACING outward and sealing into the shield mesh.
+     */
+    private static boolean trySnapPlaceOnShield(Level level, Player player, ItemStack stack, @Nullable Vec3 clickedHint) {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getLookAngle().normalize();
 
-        BaseCoreBlockEntity hitCore = null;
-        Vec3 hitPoint = null;
-        double bestT = 9.0D;
+        BaseCoreBlockEntity bestCore = null;
+        Vec3 bestSnapPoint = null;
+        double bestScore = Double.MAX_VALUE;
 
         for (BaseCoreBlockEntity core : BaseCoreRegistry.getCores(level)) {
-            if (core.isBroken() || !core.isShieldActive()) continue;
-            Vec3 center = Vec3.atCenterOf(core.getBlockPos());
-            double r = core.getShieldRadius();
+            if (core.isInoperable() || !core.isShieldActive()) continue;
 
-            Double t = intersectRaySphere(eye, look, center, r);
-            if (t != null && t >= 0.5D && t <= bestT) {
-                bestT = t;
-                hitCore = core;
-                hitPoint = eye.add(look.scale(t));
+            // 1. First try direct ray intersection along player's look vector (works for Sphere, Cube, and Contour)
+            Vec3 rayHit = rayMarchShieldBoundary(core, eye, look, 10.0D);
+            if (rayHit != null) {
+                double dist = rayHit.distanceTo(eye);
+                if (dist < bestScore) {
+                    bestScore = dist;
+                    bestCore = core;
+                    bestSnapPoint = ShieldShapeHelper.snapToBoundary(core, rayHit);
+                }
+                continue;
+            }
+
+            // 2. Otherwise check proximity of clicked block (or player's feet) to the shield perimeter
+            Vec3 ref = clickedHint != null ? clickedHint : player.position();
+            double dBound = ShieldShapeHelper.distanceToBoundary(core, ref);
+            if (dBound <= AUTO_SNAP_MARGIN) {
+                if (dBound < bestScore) {
+                    bestScore = dBound;
+                    bestCore = core;
+                    bestSnapPoint = ShieldShapeHelper.snapToBoundary(core, ref);
+                }
             }
         }
 
-        if (hitCore == null || hitPoint == null) return false;
-        if (!hitCore.isOwnerOrAlly(player.getUUID()) && !player.isCreative()) {
+        if (bestCore == null || bestSnapPoint == null) return false;
+        if (!bestCore.isOwnerOrAlly(player.getUUID()) && !player.isCreative()) {
             if (!level.isClientSide) {
                 player.displayClientMessage(Component.literal("§cВы не являетесь союзником этого Ядра!"), true);
             }
             return true;
         }
 
-        BlockPos targetPos = new BlockPos((int) Math.round(hitPoint.x - 0.5D), (int) Math.floor(hitPoint.y), (int) Math.round(hitPoint.z - 0.5D));
-        // Find air/replaceable spot vertically near hitPoint
-        if (!level.getBlockState(targetPos).canBeReplaced()) {
-            if (level.getBlockState(targetPos.above()).canBeReplaced()) targetPos = targetPos.above();
-            else return false;
+        BlockPos baseTarget = new BlockPos(
+                (int) Math.floor(bestSnapPoint.x),
+                (int) Math.floor(bestSnapPoint.y),
+                (int) Math.floor(bestSnapPoint.z)
+        );
+
+        BlockPos targetPos = findReplaceableVertical(level, baseTarget);
+        if (targetPos == null) {
+            return false;
         }
 
         if (!level.isClientSide) {
-            Vec3 outward = hitPoint.subtract(Vec3.atCenterOf(hitCore.getBlockPos()));
-            Direction facing = Direction.getNearest(outward.x, 0.0D, outward.z);
-            if (facing.getAxis().isVertical()) facing = player.getDirection().getOpposite();
-
+            Direction facing = ShieldShapeHelper.outwardHorizontalFacing(bestCore, Vec3.atCenterOf(targetPos));
             BlockState state = BaseNexusMod.SHIELD_GATE_BLOCK.get().defaultBlockState()
                     .setValue(ShieldGateBlock.FACING, facing);
             level.setBlock(targetPos, state, Block.UPDATE_ALL);
             if (level.getBlockEntity(targetPos) instanceof ShieldGateBlockEntity gate) {
-                gate.linkToCore(hitCore);
+                gate.linkToCore(bestCore);
             }
             if (!player.isCreative()) {
                 stack.shrink(1);
             }
-            level.playSound(null, targetPos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.85F, 1.3F);
-            player.displayClientMessage(Component.literal("§b[Ворота щита] §aУстановлены на границе купола (R=" + hitCore.getShieldRadius() + ")."), true);
+            level.playSound(null, targetPos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.9F, 1.3F);
+            String modeName = switch (bestCore.getShieldShapeMode()) {
+                case 1 -> "Куб";
+                case 2 -> "Контур";
+                default -> "Купол";
+            };
+            player.displayClientMessage(Component.literal(
+                    "§b[Ворота щита] §aПриклеены к границе (" + modeName + ", R=" + bestCore.getShieldRadius() + ")."
+            ), true);
         }
         return true;
+    }
+
+    @Nullable
+    private static BlockPos findReplaceableVertical(Level level, BlockPos base) {
+        int[] offsets = {0, 1, -1, 2, -2};
+        for (int dy : offsets) {
+            BlockPos p = base.offset(0, dy, 0);
+            if (level.isInWorldBounds(p) && level.getBlockState(p).canBeReplaced()) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static Vec3 rayMarchShieldBoundary(BaseCoreBlockEntity core, Vec3 orig, Vec3 dir, double maxDist) {
+        boolean prevInside = ShieldShapeHelper.isInside(core, orig);
+        double step = 0.25D;
+        for (double t = 0.5D; t <= maxDist; t += step) {
+            Vec3 p = orig.add(dir.scale(t));
+            boolean curInside = ShieldShapeHelper.isInside(core, p);
+            if (curInside != prevInside) {
+                return orig.add(dir.scale(Math.max(0.5D, t - step * 0.5D)));
+            }
+        }
+        return null;
     }
 
     private static void linkIfGate(Level level, BlockPos pos) {
@@ -118,20 +174,5 @@ public class ShieldGateItem extends NexusGeoBlockItem {
                 gate.linkToCore(nearest);
             }
         }
-    }
-
-    @Nullable
-    private static Double intersectRaySphere(Vec3 orig, Vec3 dir, Vec3 center, double r) {
-        Vec3 oc = orig.subtract(center);
-        double b = oc.dot(dir);
-        double c = oc.dot(oc) - r * r;
-        double disc = b * b - c;
-        if (disc < 0.0D) return null;
-        double sqrtD = Math.sqrt(disc);
-        double t1 = -b - sqrtD;
-        double t2 = -b + sqrtD;
-        if (t1 >= 0.5D && t1 <= 9.0D) return t1;
-        if (t2 >= 0.5D && t2 <= 9.0D) return t2;
-        return null;
     }
 }

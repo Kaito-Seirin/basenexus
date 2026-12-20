@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SSS",
+    "CCC",
+    "SSS"
+  ],
+  "key": {
+    "S": { "item": "minecraft:deepslate" },
+    "C": { "item": "basenexus:energy_cable" }
+  },
+  "result": { "id": "basenexus:underground_energy_cable", "count": 6 }
+}

@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "basenexus:breached_bio_bunker",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 32,
+    "separation": 14,
+    "salt": 59182755
+  }
+}

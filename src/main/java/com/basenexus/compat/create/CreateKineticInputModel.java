@@ -12,7 +12,7 @@ public class CreateKineticInputModel extends GeoModel<CreateKineticInputBlockEnt
 
     @Override
     public ResourceLocation getTextureResource(CreateKineticInputBlockEntity animatable) {
-        return ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/kinetic_chassis.png");
+        return ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/kinetic_input.png");
     }
 
     @Override

@@ -1,0 +1,93 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "idle": {
+      "loop": true,
+      "animation_length": 2.0,
+      "bones": {
+        "antenna_left": {
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              -4
+            ],
+            "1.0": [
+              0,
+              0,
+              4
+            ],
+            "2.0": [
+              0,
+              0,
+              -4
+            ]
+          }
+        },
+        "antenna_right": {
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              4
+            ],
+            "1.0": [
+              0,
+              0,
+              -4
+            ],
+            "2.0": [
+              0,
+              0,
+              4
+            ]
+          }
+        }
+      }
+    },
+    "animation.hacking_device.idle": {
+      "loop": true,
+      "animation_length": 2.0,
+      "bones": {
+        "antenna_left": {
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              -4
+            ],
+            "1.0": [
+              0,
+              0,
+              4
+            ],
+            "2.0": [
+              0,
+              0,
+              -4
+            ]
+          }
+        },
+        "antenna_right": {
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              4
+            ],
+            "1.0": [
+              0,
+              0,
+              -4
+            ],
+            "2.0": [
+              0,
+              0,
+              4
+            ]
+          }
+        }
+      }
+    }
+  }
+}

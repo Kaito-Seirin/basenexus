@@ -5,658 +5,194 @@
   },
   "display": {
     "thirdperson_righthand": {
-      "rotation": [
-        15,
-        -35,
-        0
-      ],
-      "translation": [
-        0,
-        2.2,
-        1.0
-      ],
-      "scale": [
-        0.55,
-        0.55,
-        0.55
-      ]
+      "rotation": [15, -35, 0],
+      "translation": [0, 2.0, 1.0],
+      "scale": [0.55, 0.55, 0.55]
     },
     "thirdperson_lefthand": {
-      "rotation": [
-        15,
-        -35,
-        0
-      ],
-      "translation": [
-        0,
-        2.2,
-        1.0
-      ],
-      "scale": [
-        0.55,
-        0.55,
-        0.55
-      ]
+      "rotation": [15, -35, 0],
+      "translation": [0, 2.0, 1.0],
+      "scale": [0.55, 0.55, 0.55]
     },
     "firstperson_righthand": {
-      "rotation": [
-        0,
-        -45,
-        10
-      ],
-      "translation": [
-        1.5,
-        2.5,
-        0
-      ],
-      "scale": [
-        0.6,
-        0.6,
-        0.6
-      ]
+      "rotation": [0, -45, 5],
+      "translation": [1.5, 2.2, 0],
+      "scale": [0.58, 0.58, 0.58]
     },
     "firstperson_lefthand": {
-      "rotation": [
-        0,
-        -45,
-        10
-      ],
-      "translation": [
-        1.5,
-        2.5,
-        0
-      ],
-      "scale": [
-        0.6,
-        0.6,
-        0.6
-      ]
+      "rotation": [0, -45, 5],
+      "translation": [1.5, 2.2, 0],
+      "scale": [0.58, 0.58, 0.58]
     },
     "ground": {
-      "translation": [
-        0,
-        3,
-        0
-      ],
-      "scale": [
-        0.5,
-        0.5,
-        0.5
-      ]
+      "translation": [0, 2.5, 0],
+      "scale": [0.5, 0.5, 0.5]
     },
     "gui": {
-      "rotation": [
-        25,
-        35,
-        0
-      ],
-      "translation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        0.85,
-        0.85,
-        0.85
-      ]
+      "rotation": [30, 45, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.9, 0.9, 0.9]
     },
     "fixed": {
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        0.8,
-        0.8,
-        0.8
-      ]
+      "rotation": [0, 0, 0],
+      "scale": [0.85, 0.85, 0.85]
     }
   },
   "elements": [
     {
-      "from": [
-        6.5,
-        1,
-        6.5
-      ],
-      "to": [
-        9.5,
-        6,
-        9.5
-      ],
+      "name": "bottom_connector_dock",
+      "from": [5.2, 2.0, 5.2],
+      "to": [10.8, 3.5, 10.8],
       "faces": {
-        "north": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "south": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "west": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "up": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "down": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#frame"
-        }
+        "north": {"uv": [4, 12, 12, 16], "texture": "#chassis"},
+        "south": {"uv": [4, 12, 12, 16], "texture": "#chassis"},
+        "east":  {"uv": [4, 12, 12, 16], "texture": "#chassis"},
+        "west":  {"uv": [4, 12, 12, 16], "texture": "#chassis"},
+        "up":    {"uv": [4, 4, 12, 12],  "texture": "#chassis"},
+        "down":  {"uv": [2, 2, 14, 14],  "texture": "#core"}
       }
     },
     {
-      "from": [
-        5,
-        6,
-        5
-      ],
-      "to": [
-        11,
-        8.5,
-        11
-      ],
+      "name": "lower_armor_plate",
+      "from": [3.5, 3.5, 3.5],
+      "to": [12.5, 5.2, 12.5],
       "faces": {
-        "north": {
-          "uv": [
-            0,
-            0,
-            8,
-            8
-          ],
-          "texture": "#chassis"
-        },
-        "south": {
-          "uv": [
-            0,
-            0,
-            8,
-            8
-          ],
-          "texture": "#chassis"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            8,
-            8
-          ],
-          "texture": "#chassis"
-        },
-        "west": {
-          "uv": [
-            0,
-            0,
-            8,
-            8
-          ],
-          "texture": "#chassis"
-        },
-        "up": {
-          "uv": [
-            0,
-            0,
-            8,
-            8
-          ],
-          "texture": "#chassis"
-        },
-        "down": {
-          "uv": [
-            0,
-            0,
-            8,
-            8
-          ],
-          "texture": "#chassis"
-        }
+        "north": {"uv": [0, 10, 16, 14], "texture": "#frame"},
+        "south": {"uv": [0, 10, 16, 14], "texture": "#frame"},
+        "east":  {"uv": [0, 10, 16, 14], "texture": "#frame"},
+        "west":  {"uv": [0, 10, 16, 14], "texture": "#frame"},
+        "up":    {"uv": [0, 0, 16, 16],  "texture": "#frame"},
+        "down":  {"uv": [0, 0, 16, 16],  "texture": "#frame"}
       }
     },
     {
-      "from": [
-        4.5,
-        8.5,
-        4.5
-      ],
-      "to": [
-        6.0,
-        14.5,
-        6.0
-      ],
+      "name": "upper_armor_plate",
+      "from": [3.5, 10.8, 3.5],
+      "to": [12.5, 12.5, 12.5],
       "faces": {
-        "north": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "south": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "west": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "up": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "down": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        }
+        "north": {"uv": [0, 2, 16, 6],  "texture": "#frame"},
+        "south": {"uv": [0, 2, 16, 6],  "texture": "#frame"},
+        "east":  {"uv": [0, 2, 16, 6],  "texture": "#frame"},
+        "west":  {"uv": [0, 2, 16, 6],  "texture": "#frame"},
+        "up":    {"uv": [0, 0, 16, 16], "texture": "#frame"},
+        "down":  {"uv": [0, 0, 16, 16], "texture": "#frame"}
       }
     },
     {
-      "from": [
-        10.0,
-        8.5,
-        4.5
-      ],
-      "to": [
-        11.5,
-        14.5,
-        6.0
-      ],
+      "name": "strut_nw",
+      "from": [3.1, 4.4, 3.1],
+      "to": [5.1, 11.6, 5.1],
       "faces": {
-        "north": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "south": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "west": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "up": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "down": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        }
+        "north": {"uv": [0, 0, 4, 16], "texture": "#frame"},
+        "south": {"uv": [0, 0, 4, 16], "texture": "#frame"},
+        "east":  {"uv": [0, 0, 4, 16], "texture": "#frame"},
+        "west":  {"uv": [0, 0, 4, 16], "texture": "#frame"},
+        "up":    {"uv": [0, 0, 4, 4],  "texture": "#frame"},
+        "down":  {"uv": [0, 0, 4, 4],  "texture": "#frame"}
       }
     },
     {
-      "from": [
-        4.5,
-        8.5,
-        10.0
-      ],
-      "to": [
-        6.0,
-        14.5,
-        11.5
-      ],
+      "name": "strut_ne",
+      "from": [10.9, 4.4, 3.1],
+      "to": [12.9, 11.6, 5.1],
       "faces": {
-        "north": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "south": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "west": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "up": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "down": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        }
+        "north": {"uv": [12, 0, 16, 16], "texture": "#frame"},
+        "south": {"uv": [12, 0, 16, 16], "texture": "#frame"},
+        "east":  {"uv": [12, 0, 16, 16], "texture": "#frame"},
+        "west":  {"uv": [12, 0, 16, 16], "texture": "#frame"},
+        "up":    {"uv": [12, 0, 16, 4],  "texture": "#frame"},
+        "down":  {"uv": [12, 0, 16, 4],  "texture": "#frame"}
       }
     },
     {
-      "from": [
-        10.0,
-        8.5,
-        10.0
-      ],
-      "to": [
-        11.5,
-        14.5,
-        11.5
-      ],
+      "name": "strut_sw",
+      "from": [3.1, 4.4, 10.9],
+      "to": [5.1, 11.6, 12.9],
       "faces": {
-        "north": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "south": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "west": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "up": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        },
-        "down": {
-          "uv": [
-            0,
-            0,
-            8,
-            16
-          ],
-          "texture": "#frame"
-        }
+        "north": {"uv": [0, 0, 4, 16], "texture": "#frame"},
+        "south": {"uv": [0, 0, 4, 16], "texture": "#frame"},
+        "east":  {"uv": [0, 0, 4, 16], "texture": "#frame"},
+        "west":  {"uv": [0, 0, 4, 16], "texture": "#frame"},
+        "up":    {"uv": [0, 12, 4, 16],"texture": "#frame"},
+        "down":  {"uv": [0, 12, 4, 16],"texture": "#frame"}
       }
     },
     {
-      "from": [
-        5.5,
-        14.2,
-        5.5
-      ],
-      "to": [
-        10.5,
-        15.5,
-        10.5
-      ],
+      "name": "strut_se",
+      "from": [10.9, 4.4, 10.9],
+      "to": [12.9, 11.6, 12.9],
       "faces": {
-        "north": {
-          "uv": [
-            0,
-            0,
-            16,
-            4
-          ],
-          "texture": "#frame"
-        },
-        "south": {
-          "uv": [
-            0,
-            0,
-            16,
-            4
-          ],
-          "texture": "#frame"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            16,
-            4
-          ],
-          "texture": "#frame"
-        },
-        "west": {
-          "uv": [
-            0,
-            0,
-            16,
-            4
-          ],
-          "texture": "#frame"
-        },
-        "up": {
-          "uv": [
-            0,
-            0,
-            16,
-            4
-          ],
-          "texture": "#frame"
-        },
-        "down": {
-          "uv": [
-            0,
-            0,
-            16,
-            4
-          ],
-          "texture": "#frame"
-        }
+        "north": {"uv": [12, 0, 16, 16], "texture": "#frame"},
+        "south": {"uv": [12, 0, 16, 16], "texture": "#frame"},
+        "east":  {"uv": [12, 0, 16, 16], "texture": "#frame"},
+        "west":  {"uv": [12, 0, 16, 16], "texture": "#frame"},
+        "up":    {"uv": [12, 12, 16, 16],"texture": "#frame"},
+        "down":  {"uv": [12, 12, 16, 16],"texture": "#frame"}
       }
     },
     {
-      "from": [
-        6.0,
-        9.0,
-        6.0
-      ],
-      "to": [
-        10.0,
-        13.8,
-        10.0
-      ],
+      "name": "center_belt_ring",
+      "from": [4.0, 7.6, 4.0],
+      "to": [12.0, 8.4, 12.0],
       "faces": {
-        "north": {
-          "uv": [
-            2,
-            2,
-            14,
-            14
-          ],
-          "texture": "#core"
-        },
-        "south": {
-          "uv": [
-            2,
-            2,
-            14,
-            14
-          ],
-          "texture": "#core"
-        },
-        "east": {
-          "uv": [
-            2,
-            2,
-            14,
-            14
-          ],
-          "texture": "#core"
-        },
-        "west": {
-          "uv": [
-            2,
-            2,
-            14,
-            14
-          ],
-          "texture": "#core"
-        },
-        "up": {
-          "uv": [
-            2,
-            2,
-            14,
-            14
-          ],
-          "texture": "#core"
-        },
-        "down": {
-          "uv": [
-            2,
-            2,
-            14,
-            14
-          ],
-          "texture": "#core"
-        }
+        "north": {"uv": [2, 7, 14, 9], "texture": "#chassis"},
+        "south": {"uv": [2, 7, 14, 9], "texture": "#chassis"},
+        "east":  {"uv": [2, 7, 14, 9], "texture": "#chassis"},
+        "west":  {"uv": [2, 7, 14, 9], "texture": "#chassis"},
+        "up":    {"uv": [2, 2, 14, 14],"texture": "#chassis"},
+        "down":  {"uv": [2, 2, 14, 14],"texture": "#chassis"}
+      }
+    },
+    {
+      "name": "quantum_core_matrix",
+      "from": [4.6, 5.2, 4.6],
+      "to": [11.4, 10.8, 11.4],
+      "faces": {
+        "north": {"uv": [1, 1, 15, 15], "texture": "#core"},
+        "south": {"uv": [1, 1, 15, 15], "texture": "#core"},
+        "east":  {"uv": [1, 1, 15, 15], "texture": "#core"},
+        "west":  {"uv": [1, 1, 15, 15], "texture": "#core"},
+        "up":    {"uv": [1, 1, 15, 15], "texture": "#core"},
+        "down":  {"uv": [1, 1, 15, 15], "texture": "#core"}
+      }
+    },
+    {
+      "name": "top_emitter_lens",
+      "from": [5.4, 12.4, 5.4],
+      "to": [10.6, 13.2, 10.6],
+      "faces": {
+        "north": {"uv": [2, 2, 14, 5],  "texture": "#core"},
+        "south": {"uv": [2, 2, 14, 5],  "texture": "#core"},
+        "east":  {"uv": [2, 2, 14, 5],  "texture": "#core"},
+        "west":  {"uv": [2, 2, 14, 5],  "texture": "#core"},
+        "up":    {"uv": [2, 2, 14, 14], "texture": "#core"},
+        "down":  {"uv": [2, 2, 14, 14], "texture": "#core"}
+      }
+    },
+    {
+      "name": "top_clamp_north",
+      "from": [5.0, 12.5, 4.0],
+      "to": [11.0, 13.3, 5.2],
+      "faces": {
+        "north": {"uv": [3, 0, 13, 3], "texture": "#chassis"},
+        "south": {"uv": [3, 0, 13, 3], "texture": "#chassis"},
+        "east":  {"uv": [3, 0, 6, 3],  "texture": "#chassis"},
+        "west":  {"uv": [3, 0, 6, 3],  "texture": "#chassis"},
+        "up":    {"uv": [3, 0, 13, 3], "texture": "#chassis"},
+        "down":  {"uv": [3, 0, 13, 3], "texture": "#chassis"}
+      }
+    },
+    {
+      "name": "top_clamp_south",
+      "from": [5.0, 12.5, 10.8],
+      "to": [11.0, 13.3, 12.0],
+      "faces": {
+        "north": {"uv": [3, 0, 13, 3], "texture": "#chassis"},
+        "south": {"uv": [3, 0, 13, 3], "texture": "#chassis"},
+        "east":  {"uv": [3, 0, 6, 3],  "texture": "#chassis"},
+        "west":  {"uv": [3, 0, 6, 3],  "texture": "#chassis"},
+        "up":    {"uv": [3, 0, 13, 3], "texture": "#chassis"},
+        "down":  {"uv": [3, 0, 13, 3], "texture": "#chassis"}
       }
     }
   ]

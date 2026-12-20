@@ -18,21 +18,35 @@ public class NexusCapacitorBlockEntity extends BlockEntity {
     public static final int CAPACITY_PER_BLOCK = 500_000;
     public static final int MAX_CLUSTER_SIZE = 64;
 
-    private final EnergyStorage storage = new EnergyStorage(CAPACITY_PER_BLOCK, 15_000, 15_000) {
+    private static final class CapacitorEnergyStorage extends EnergyStorage {
+        private final Runnable onChanged;
+
+        CapacitorEnergyStorage(Runnable onChanged) {
+            super(CAPACITY_PER_BLOCK, 15_000, 15_000);
+            this.onChanged = onChanged;
+        }
+
         @Override
         public int receiveEnergy(int toReceive, boolean simulate) {
             int res = super.receiveEnergy(toReceive, simulate);
-            if (!simulate && res > 0) setChanged();
+            if (!simulate && res > 0) onChanged.run();
             return res;
         }
 
         @Override
         public int extractEnergy(int toExtract, boolean simulate) {
             int res = super.extractEnergy(toExtract, simulate);
-            if (!simulate && res > 0) setChanged();
+            if (!simulate && res > 0) onChanged.run();
             return res;
         }
-    };
+
+        void setStoredEnergy(int amount) {
+            this.energy = Math.max(0, Math.min(this.capacity, amount));
+        }
+    }
+
+    private final CapacitorEnergyStorage storage = new CapacitorEnergyStorage(this::setChanged);
+    private int lastClusterSize = 1;
 
     public NexusCapacitorBlockEntity(BlockPos pos, BlockState state) {
         super(BaseNexusMod.NEXUS_CAPACITOR_BE.get(), pos, state);
@@ -104,9 +118,9 @@ public class NexusCapacitorBlockEntity extends BlockEntity {
         int r = (int) Math.ceil(maxDist);
         NexusCapacitorBlockEntity best = null;
         double bestSq = maxDist * maxDist;
-        for (int dx = -r; dx <= r; dx += 2) {
+        for (int dx = -r; dx <= r; dx += 1) {
             for (int dy = -6; dy <= 6; dy++) {
-                for (int dz = -r; dz <= r; dz += 2) {
+                for (int dz = -r; dz <= r; dz += 1) {
                     BlockPos check = origin.offset(dx, dy, dz);
                     if (!level.isLoaded(check)) continue;
                     if (level.getBlockEntity(check) instanceof NexusCapacitorBlockEntity cap && !cap.isRemoved()) {
@@ -131,26 +145,32 @@ public class NexusCapacitorBlockEntity extends BlockEntity {
     public static void tickServer(Level level, BlockPos pos, BlockState state, NexusCapacitorBlockEntity be) {
         if (!(level instanceof ServerLevel sl)) return;
 
-        List<NexusCapacitorBlockEntity> cluster = be.getCluster();
-        // Balance energy across connected multiblock cluster every 10 ticks
-        if (sl.getGameTime() % 10L == 0L && cluster.size() > 1 && cluster.get(0) == be) {
-            long total = 0;
-            for (NexusCapacitorBlockEntity c : cluster) total += c.storage.getEnergyStored();
-            int avg = (int) (total / cluster.size());
-            int rem = (int) (total % cluster.size());
-            for (int i = 0; i < cluster.size(); i++) {
-                NexusCapacitorBlockEntity c = cluster.get(i);
-                int target = avg + (i < rem ? 1 : 0);
-                int cur = c.storage.getEnergyStored();
-                if (cur < target) c.storage.receiveEnergy(target - cur, false);
-                else if (cur > target) c.storage.extractEnergy(cur - target, false);
+        // Balance energy across connected multiblock cluster every 10 ticks (only leader runs)
+        if (sl.getGameTime() % 10L == 0L) {
+            List<NexusCapacitorBlockEntity> cluster = be.getCluster();
+            be.lastClusterSize = Math.max(1, cluster.size());
+            NexusCapacitorBlockEntity leader = cluster.stream()
+                    .min(Comparator.comparing(BlockEntity::getBlockPos))
+                    .orElse(null);
+            if (cluster.size() > 1 && leader == be) {
+                long total = 0;
+                for (NexusCapacitorBlockEntity c : cluster) total += c.storage.getEnergyStored();
+                int avg = (int) (total / cluster.size());
+                int rem = (int) (total % cluster.size());
+                for (int i = 0; i < cluster.size(); i++) {
+                    NexusCapacitorBlockEntity c = cluster.get(i);
+                    int target = avg + (i < rem ? 1 : 0);
+                    int cur = c.storage.getEnergyStored();
+                    if (cur < target) c.storage.receiveEnergy(target - cur, false);
+                    else if (cur > target) c.storage.extractEnergy(cur - target, false);
+                }
             }
         }
 
         if (be.storage.getEnergyStored() <= 0) return;
         BaseCoreBlockEntity core = PowerPylonBlockEntity.findReachableCore(sl, pos);
         if (core != null) {
-            double synergyMult = 1.0D + 0.10D * Math.max(0, cluster.size() - 1);
+            double synergyMult = 1.0D + 0.10D * Math.max(0, be.lastClusterSize - 1);
             int maxPush = (int) Math.round(2500 * synergyMult);
             int push = Math.min(maxPush, be.storage.getEnergyStored());
             int accepted = core.receiveEnergy(push);
@@ -171,7 +191,7 @@ public class NexusCapacitorBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         if (tag.contains("Energy")) {
             int e = Math.max(0, Math.min(CAPACITY_PER_BLOCK, tag.getInt("Energy")));
-            storage.receiveEnergy(e, false);
+            storage.setStoredEnergy(e);
         }
     }
 }

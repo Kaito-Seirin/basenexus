@@ -16,7 +16,7 @@ public class TacticalTableMenu extends AbstractContainerMenu {
     private final ContainerData data;
 
     public TacticalTableMenu(int id, Inventory inv, FriendlyByteBuf buf) {
-        this(id, inv, buf.readBlockPos(), new SimpleContainerData(11));
+        this(id, inv, buf.readBlockPos(), new SimpleContainerData(14));
     }
 
     public TacticalTableMenu(int id, Inventory inv, HoloTacticalTableBlockEntity be) {
@@ -30,12 +30,16 @@ public class TacticalTableMenu extends AbstractContainerMenu {
         addDataSlots(data);
     }
 
+    private int getInt32(int loIdx, int hiIdx) {
+        return (data.get(hiIdx) << 16) | (data.get(loIdx) & 0xFFFF);
+    }
+
     public BlockPos getTablePos() { return tablePos; }
     public boolean isCoreLinked() { return data.get(0) != 0; }
     public int getTier() { return data.get(1); }
-    public int getShieldHp() { return data.get(2); }
-    public int getMaxShieldHp() { return Math.max(1, data.get(3)); }
-    public int getEnergy() { return data.get(4); }
+    public int getShieldHp() { return getInt32(2, 11); }
+    public int getMaxShieldHp() { return Math.max(1, getInt32(3, 12)); }
+    public int getEnergy() { return getInt32(4, 13); }
     public int getRadius() { return data.get(5); }
     public int getShapeMode() { return data.get(6); }
     public boolean isStealth() { return data.get(7) != 0; }

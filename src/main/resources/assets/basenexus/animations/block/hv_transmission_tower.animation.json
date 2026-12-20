@@ -1,0 +1,49 @@
+﻿{
+    "format_version":  "1.8.0",
+    "animations":  {
+                       "animation.hv_transmission_tower.idle":  {
+                                                                    "loop":  true,
+                                                                    "animation_length":  4,
+                                                                    "bones":  {
+                                                                                  "wire_anchor_l":  {
+                                                                                                        "position":  {
+                                                                                                                         "0.0":  [
+                                                                                                                                     0,
+                                                                                                                                     0,
+                                                                                                                                     0
+                                                                                                                                 ],
+                                                                                                                         "2.0":  [
+                                                                                                                                     0,
+                                                                                                                                     -0.15,
+                                                                                                                                     0
+                                                                                                                                 ],
+                                                                                                                         "4.0":  [
+                                                                                                                                     0,
+                                                                                                                                     0,
+                                                                                                                                     0
+                                                                                                                                 ]
+                                                                                                                     }
+                                                                                                    },
+                                                                                  "wire_anchor_r":  {
+                                                                                                        "position":  {
+                                                                                                                         "0.0":  [
+                                                                                                                                     0,
+                                                                                                                                     0,
+                                                                                                                                     0
+                                                                                                                                 ],
+                                                                                                                         "2.0":  [
+                                                                                                                                     0,
+                                                                                                                                     -0.15,
+                                                                                                                                     0
+                                                                                                                                 ],
+                                                                                                                         "4.0":  [
+                                                                                                                                     0,
+                                                                                                                                     0,
+                                                                                                                                     0
+                                                                                                                                 ]
+                                                                                                                     }
+                                                                                                    }
+                                                                              }
+                                                                }
+                   }
+}

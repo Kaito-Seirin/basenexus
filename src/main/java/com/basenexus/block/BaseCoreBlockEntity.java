@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -29,6 +30,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
@@ -54,38 +57,85 @@ import java.lang.reflect.Method;
 import java.util.*;
 
 public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
-    public static final int MAX_TIER = 3;
-    public static final int[] TIER_RADII = {8, 14, 22, 32};
-    public static final float[] TIER_MAX_SHIELD = {450F, 1200F, 3200F, 7500F};
-    public static final float[] TIER_REGEN_PER_SEC = {2.0F, 6.0F, 14.0F, 30.0F};
-    public static final int[] TIER_FE_UPKEEP = {20, 80, 320, 1200};
-    public static final float[] TIER_CORE_HP = {500F, 1200F, 2500F, 5000F};
-    public static final int[] TIER_SLOTS = {1, 2, 4, 6};
-    public static final int[] TIER_MAX_ENERGY = {50_000, 200_000, 800_000, 3_000_000};
-    public static final float[] TIER_EXPEL_MAX_HP = {25F, 40F, 65F, 100F};
+    public enum CoreState {
+        OPERATIONAL,
+        BROKEN,
+        DESTROYED
+    }
+
+    public static final int MAX_TIER = 5;
+    public static final int[] TIER_RADII = {8, 14, 22, 32, 44, 58};
+    public static final float[] TIER_MAX_SHIELD = {450F, 1200F, 3200F, 7500F, 15000F, 30000F};
+    public static final float[] TIER_REGEN_PER_SEC = {2.0F, 6.0F, 14.0F, 30.0F, 55.0F, 95.0F};
+    public static final int[] TIER_FE_UPKEEP = {20, 80, 320, 1200, 3500, 8000};
+    public static final float[] TIER_CORE_HP = {500F, 1200F, 2500F, 5000F, 9000F, 16000F};
+    public static final int[] TIER_SLOTS = {1, 2, 4, 6, 8, 9};
+    public static final int[] TIER_MAX_ENERGY = {50_000, 200_000, 800_000, 3_000_000, 10_000_000, 25_000_000};
+    public static final float[] TIER_EXPEL_MAX_HP = {25F, 40F, 65F, 100F, 160F, 250F};
     public static final int OVERHEAT_COOLDOWN_TICKS = 300; // 15 seconds
     public static final int BACKUP_CHARGE_DURATION = 600; // 30 seconds
     public static final int EMERGENCY_INVULN_TICKS = 100; // 5 seconds
     public static final int MANUAL_TOGGLE_COOLDOWN_TICKS = 100; // 5 seconds
+    public static final int EMERGENCY_REPAIR_DURATION = 200; // 10 seconds
+    public static final int EMERGENCY_REPAIR_FE_PER_TICK = 150;
+    public static final float EMERGENCY_REPAIR_HP_PER_TICK = 3.5F;
 
     private static final RawAnimation[] ANIM_IDLE_TIERS = {
             RawAnimation.begin().thenLoop("animation.base_core_t0.idle"),
             RawAnimation.begin().thenLoop("animation.base_core_t1.idle"),
             RawAnimation.begin().thenLoop("animation.base_core_t2.idle"),
-            RawAnimation.begin().thenLoop("animation.base_core_t3.idle")
+            RawAnimation.begin().thenLoop("animation.base_core_t3.idle"),
+            RawAnimation.begin().thenLoop("animation.base_core_t4.idle"),
+            RawAnimation.begin().thenLoop("animation.base_core_t5.idle")
     };
     private static final RawAnimation[] ANIM_OVERDRIVE_TIERS = {
             RawAnimation.begin().thenLoop("animation.base_core_t0.overdrive"),
             RawAnimation.begin().thenLoop("animation.base_core_t1.overdrive"),
             RawAnimation.begin().thenLoop("animation.base_core_t2.overdrive"),
-            RawAnimation.begin().thenLoop("animation.base_core_t3.overdrive")
+            RawAnimation.begin().thenLoop("animation.base_core_t3.overdrive"),
+            RawAnimation.begin().thenLoop("animation.base_core_t4.overdrive"),
+            RawAnimation.begin().thenLoop("animation.base_core_t5.overdrive")
+    };
+    private static final RawAnimation[] ANIM_SD_ARM_TIERS = {
+            RawAnimation.begin().thenLoop("animation.base_core_t0.sd_arm"),
+            RawAnimation.begin().thenLoop("animation.base_core_t1.sd_arm"),
+            RawAnimation.begin().thenLoop("animation.base_core_t2.sd_arm"),
+            RawAnimation.begin().thenLoop("animation.base_core_t3.sd_arm"),
+            RawAnimation.begin().thenLoop("animation.base_core_t4.sd_arm"),
+            RawAnimation.begin().thenLoop("animation.base_core_t5.sd_arm")
+    };
+    private static final RawAnimation[] ANIM_SD_SPINUP_TIERS = {
+            RawAnimation.begin().thenLoop("animation.base_core_t0.sd_spinup"),
+            RawAnimation.begin().thenLoop("animation.base_core_t1.sd_spinup"),
+            RawAnimation.begin().thenLoop("animation.base_core_t2.sd_spinup"),
+            RawAnimation.begin().thenLoop("animation.base_core_t3.sd_spinup"),
+            RawAnimation.begin().thenLoop("animation.base_core_t4.sd_spinup"),
+            RawAnimation.begin().thenLoop("animation.base_core_t5.sd_spinup")
+    };
+    private static final RawAnimation[] ANIM_SD_CRITICAL_TIERS = {
+            RawAnimation.begin().thenLoop("animation.base_core_t0.sd_critical"),
+            RawAnimation.begin().thenLoop("animation.base_core_t1.sd_critical"),
+            RawAnimation.begin().thenLoop("animation.base_core_t2.sd_critical"),
+            RawAnimation.begin().thenLoop("animation.base_core_t3.sd_critical"),
+            RawAnimation.begin().thenLoop("animation.base_core_t4.sd_critical"),
+            RawAnimation.begin().thenLoop("animation.base_core_t5.sd_critical")
+    };
+    private static final RawAnimation[] ANIM_SD_DETONATE_TIERS = {
+            RawAnimation.begin().thenPlayAndHold("animation.base_core_t0.sd_detonate"),
+            RawAnimation.begin().thenPlayAndHold("animation.base_core_t1.sd_detonate"),
+            RawAnimation.begin().thenPlayAndHold("animation.base_core_t2.sd_detonate"),
+            RawAnimation.begin().thenPlayAndHold("animation.base_core_t3.sd_detonate"),
+            RawAnimation.begin().thenPlayAndHold("animation.base_core_t4.sd_detonate"),
+            RawAnimation.begin().thenPlayAndHold("animation.base_core_t5.sd_detonate")
     };
     private static final RawAnimation ANIM_BROKEN = RawAnimation.begin().thenLoop("animation.base_core_broken.broken");
+    private static final RawAnimation ANIM_DESTROYED = RawAnimation.begin().thenLoop("animation.base_core_destroyed.destroyed");
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private final SelfDestructSequence selfDestruct = new SelfDestructSequence();
     private final DroneBuildQueue droneBuildQueue = new DroneBuildQueue();
 
+    private CoreState coreState = CoreState.OPERATIONAL;
     private int tier = 0;
     private float coreHp = TIER_CORE_HP[0];
     private float shieldHp = TIER_MAX_SHIELD[0];
@@ -99,17 +149,40 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     private int overheatCooldownTicks = 0; // 15s (300 ticks) when 100% reached
     private int backupChargeTicks = 0;     // 30s (600 ticks) after shield breach
     private int invulnerableTicks = 0;     // 5s (100 ticks) from Emergency module
+    private int emergencyRepairTicks = 0;  // 10s (200 ticks) Emergency / Nano-Repair
     private boolean overloaded = false;    // Halves regen until repaired with core_repair_kit
+    private int postAbortCooldownTicks = 0; // 2-10 min shield lock + 2.5x incoming damage after self-destruct abort
+    private float stabilizerDamage = 0.0F;   // 0..1 stabilizer/hull damage from abort; reduces max shield until repaired
+    private int postAbortReportDelayTicks = 0;
 
     private boolean strictWall = true;
-    private int moduleEnabledMask = 0b111111;
+    private boolean stealthActive = false;
+    private boolean silentRunningActive = false;
+    private boolean sarcophagusActive = false;
+    private long lastActiveCoolingTick = -100L;
+    private boolean miniDomeActive = false;
+    private boolean siegeMode = false;
+    private int bioPurgeCooldownTicks = 0;
+    private UUID coreId = UUID.randomUUID();
+    private int microBreachTicks = 0;
+    private int moduleEnabledMask = ~0;
     private int shieldColorRgb = 0x00E5FF;
     private int shieldShapeMode = 0; // 0=Sphere, 1=Cube, 2=Contour
+
+    private int circuitEnabledMask = 0b1111; // SHIELD, DEFENSE, CLIMATE, INDUSTRY
+    private boolean blackoutActive = false;
+    private boolean hadPowerOnce = false;
+    private boolean breaker1Flipped = false;
+    private boolean breaker2Flipped = false;
+    private int breakerWindowTicks = 0;
+    @Nullable
+    private UUID breaker1Player = null;
+    private int soloRestartTicks = 0;
 
     @Nullable
     private UUID ownerUuid;
     private final Set<UUID> allies = new HashSet<>();
-    private final SimpleContainer modules = new SimpleContainer(6) {
+    private final SimpleContainer modules = new SimpleContainer(9) {
         @Override
         public void setChanged() {
             super.setChanged();
@@ -128,7 +201,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     private final IEnergyStorage energyStorage = new IEnergyStorage() {
         @Override
         public int receiveEnergy(int maxReceive, boolean simulate) {
-            if (maxReceive <= 0 || isBroken()) return 0;
+            if (maxReceive <= 0 || isDestroyed()) return 0;
             int space = getMaxEnergyStored() - energyStored;
             int accepted = Math.min(space, maxReceive);
             if (!simulate && accepted > 0) {
@@ -144,7 +217,17 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
 
         @Override
         public int extractEnergy(int maxExtract, boolean simulate) {
-            return 0;
+            if (maxExtract <= 0 || isDestroyed()) return 0;
+            int extracted = Math.min(energyStored, maxExtract);
+            if (!simulate && extracted > 0) {
+                energyStored -= extracted;
+                if (level != null && !level.isClientSide && level.getGameTime() % 10L == 0L) {
+                    markDirtyAndSync();
+                } else {
+                    setChanged();
+                }
+            }
+            return extracted;
         }
 
         @Override
@@ -159,12 +242,12 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
 
         @Override
         public boolean canExtract() {
-            return false;
+            return !isDestroyed();
         }
 
         @Override
         public boolean canReceive() {
-            return !isBroken();
+            return !isDestroyed();
         }
     };
 
@@ -178,13 +261,18 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
 
     public int packFlags() {
         int f = 0;
-        if (shieldActive) f |= 1;
+        if (isShieldActive()) f |= 1;
         if (isBroken()) f |= 2;
         if (strictWall) f |= 4;
         if (overloaded) f |= 8;
         if (backupChargeTicks > 0) f |= 16;
         if (hasModule(ModuleType.OVERDRIVE)) f |= 32;
         if (overheatCooldownTicks > 0) f |= 64;
+        if (isDestroyed()) f |= 128;
+        if (emergencyRepairTicks > 0) f |= 256;
+        if (siegeMode) f |= 512;
+        if (sarcophagusActive) f |= 1024;
+        if (silentRunningActive) f |= 2048;
         return f;
     }
 
@@ -194,12 +282,12 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         return switch (idx) {
             case 0 -> 1; // linked
             case 1 -> tier;
-            case 2 -> Math.round(coreHp);
-            case 3 -> Math.round(getMaxCoreHp());
-            case 4 -> Math.round(shieldHp);
-            case 5 -> Math.round(getMaxShieldHp());
-            case 6 -> energyStored;
-            case 7 -> getMaxEnergy();
+            case 2 -> Math.round(coreHp) & 0xFFFF;
+            case 3 -> Math.round(getMaxCoreHp()) & 0xFFFF;
+            case 4 -> Math.round(shieldHp) & 0xFFFF;
+            case 5 -> Math.round(getMaxShieldHp()) & 0xFFFF;
+            case 6 -> energyStored & 0xFFFF;
+            case 7 -> getMaxEnergy() & 0xFFFF;
             case 8 -> getShieldRadius();
             case 9 -> shieldShapeMode;
             case 10 -> packFlags();
@@ -210,6 +298,18 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             case 15 -> allies.size();
             case 16 -> getInstalledModulesMask();
             case 17 -> getEnabledModulesMask();
+            case 18 -> Math.round(coreHp) >>> 16;
+            case 19 -> Math.round(getMaxCoreHp()) >>> 16;
+            case 20 -> Math.round(shieldHp) >>> 16;
+            case 21 -> Math.round(getMaxShieldHp()) >>> 16;
+            case 22 -> energyStored >>> 16;
+            case 23 -> getMaxEnergy() >>> 16;
+            case 24 -> (circuitEnabledMask & 0xF)
+                    | (blackoutActive ? 16 : 0)
+                    | (breaker1Flipped ? 32 : 0)
+                    | (breaker2Flipped ? 64 : 0)
+                    | (soloRestartTicks > 0 ? 128 : 0);
+            case 25 -> soloRestartTicks > 0 ? (soloRestartTicks + 19) / 20 : (breakerWindowTicks + 19) / 20;
             default -> 0;
         };
     }
@@ -239,11 +339,48 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         super.setRemoved();
     }
 
+    public static int getOverheatCooldownDuration() {
+        return Math.max(20, (int) Math.round(OVERHEAT_COOLDOWN_TICKS * BaseNexusConfig.COOLDOWN_MULT.get()));
+    }
+
+    public static int getManualToggleCooldownTicks() {
+        return Math.max(20, (int) Math.round(MANUAL_TOGGLE_COOLDOWN_TICKS * BaseNexusConfig.COOLDOWN_MULT.get()));
+    }
+
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, "controller", 5, state -> {
-            if (isBroken()) return state.setAndContinue(ANIM_BROKEN);
+            if (isDestroyed()) {
+                state.setControllerSpeed(1.0F);
+                return state.setAndContinue(ANIM_DESTROYED);
+            }
+            if (isBroken()) {
+                state.setControllerSpeed(1.0F);
+                return state.setAndContinue(ANIM_BROKEN);
+            }
             int t = Math.max(0, Math.min(MAX_TIER, tier));
+            SelfDestructSequence.Phase sdPhase = selfDestruct.getPhase();
+            if (sdPhase == SelfDestructSequence.Phase.ARMED) {
+                state.setControllerSpeed(1.0F);
+                return state.setAndContinue(ANIM_SD_ARM_TIERS[t]);
+            }
+            if (sdPhase == SelfDestructSequence.Phase.SPINUP) {
+                state.setControllerSpeed(1.0F);
+                return state.setAndContinue(ANIM_SD_SPINUP_TIERS[t]);
+            }
+            if (sdPhase == SelfDestructSequence.Phase.DESTABILIZE) {
+                state.setControllerSpeed(1.6F);
+                return state.setAndContinue(ANIM_SD_SPINUP_TIERS[t]);
+            }
+            if (sdPhase == SelfDestructSequence.Phase.CRITICAL) {
+                state.setControllerSpeed(1.0F);
+                return state.setAndContinue(ANIM_SD_CRITICAL_TIERS[t]);
+            }
+            if (sdPhase == SelfDestructSequence.Phase.DETONATED) {
+                state.setControllerSpeed(1.0F);
+                return state.setAndContinue(ANIM_SD_DETONATE_TIERS[t]);
+            }
+            state.setControllerSpeed(1.0F);
             if (hasModule(ModuleType.OVERDRIVE) && isShieldActive()) return state.setAndContinue(ANIM_OVERDRIVE_TIERS[t]);
             return state.setAndContinue(ANIM_IDLE_TIERS[t]);
         }));
@@ -265,17 +402,121 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         return TIER_CABLE_RANGE[Math.min(Math.max(0, tier), MAX_TIER)];
     }
 
+    public CoreState getCoreState() { return coreState; }
+
     public boolean isStealthActive() {
-        return false;
+        return !isInoperable() && (stealthActive || silentRunningActive || hasModule(ModuleType.STEALTH));
+    }
+
+    public boolean isSilentRunningActive() {
+        return silentRunningActive && !isInoperable();
+    }
+
+    public void setSilentRunningActive(boolean active) {
+        this.silentRunningActive = active;
+        markDirtyAndSync();
+    }
+
+    public boolean isSarcophagusActive() {
+        return sarcophagusActive && !isInoperable();
+    }
+
+    public void setSarcophagusActive(boolean active) {
+        this.sarcophagusActive = active;
+        if (active && level instanceof ServerLevel sl) {
+            for (ShieldGateBlockEntity gate : BaseCoreRegistry.getGates(sl)) {
+                if (worldPosition.equals(gate.getCorePos())) {
+                    gate.setAutoModeRemote(false);
+                    gate.setOpenRemote(false);
+                }
+            }
+            sl.playSound(null, worldPosition, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 1.2F, 0.7F);
+            notifyAllies(sl, Component.literal("§c[Протокол «Саркофаг»] §fАктивирован! Шлюзы заблокированы, +50% сопротивление щита, высокий нагрев Ядра!"));
+        } else if (!active && level instanceof ServerLevel sl) {
+            sl.playSound(null, worldPosition, SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 0.9F, 1.1F);
+            notifyAllies(sl, Component.literal("§a[Протокол «Саркофаг»] §fОтключён."));
+        }
+        markDirtyAndSync();
     }
 
     public boolean isMiniDomeActive() {
-        return false;
+        return miniDomeActive && !isInoperable();
     }
 
-    public boolean isBroken() { return coreHp <= 0.0F; }
-    public boolean isShieldActive() { return shieldActive && !isBroken() && overheatCooldownTicks <= 0 && shieldHp > 0.0F; }
-    public boolean isBackupChargeActive() { return !isBroken() && backupChargeTicks > 0; }
+    public boolean isBroken() { return coreState == CoreState.BROKEN; }
+    public boolean isDestroyed() { return coreState == CoreState.DESTROYED; }
+    public boolean isInoperable() { return coreState != CoreState.OPERATIONAL; }
+    public boolean isEmergencyRepairActive() { return emergencyRepairTicks > 0 && !isDestroyed(); }
+    public int getEmergencyRepairTicks() { return emergencyRepairTicks; }
+    public boolean isShieldActive() { return shieldActive && !blackoutActive && isCircuitEnabled(PowerCircuit.SHIELD) && !isInoperable() && overheatCooldownTicks <= 0 && postAbortCooldownTicks <= 0 && microBreachTicks <= 0 && shieldHp > 0.0F; }
+    public UUID getCoreId() { return coreId; }
+
+    public void triggerMicroBreach(int ticks) {
+        if (ticks > microBreachTicks) {
+            microBreachTicks = ticks;
+            markDirtyAndSync();
+        }
+    }
+
+    public void quenchAllOverheat() {
+        overheatProgress = 0.0F;
+        overheatCooldownTicks = 0;
+        markDirtyAndSync();
+    }
+
+    public void triggerPhoenixDetonation(ServerLevel sl, Player actor) {
+        com.basenexus.event.TacticalArtifactsAndPhoenixHandler.startPhoenixScorch(sl, worldPosition);
+        double cx = worldPosition.getX() + 0.5D;
+        double cy = worldPosition.getY() + 1.2D;
+        double cz = worldPosition.getZ() + 0.5D;
+        sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, cx, cy, cz, 90, 2.5, 2.0, 2.5, 0.15);
+        sl.sendParticles(ParticleTypes.FLAME, cx, cy, cz, 90, 2.5, 2.0, 2.5, 0.15);
+        sl.sendParticles(ParticleTypes.SONIC_BOOM, cx, cy, cz, 6, 1.5, 1.5, 1.5, 0.0);
+        sl.playSound(null, worldPosition, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 1.8F, 0.75F);
+        this.shieldActive = false;
+        this.shieldHp = 0.0F;
+        this.coreHp = 0.0F;
+        this.coreState = CoreState.BROKEN;
+        notifyAllies(sl, Component.translatable("message.basenexus.phoenix.detonated", actor.getName()));
+        markDirtyAndSync();
+    }
+
+    @Nullable
+    public BaseCoreBlockEntity restoreFromPhoenixSeed(ServerLevel sl, int targetTier, Player actor) {
+        int clamped = Math.max(0, Math.min(MAX_TIER, targetTier));
+        if (clamped == 0) {
+            markDirtyAndSync();
+            return this;
+        }
+        // Perform T0 -> T1 lift if currently T0, then set remaining tier
+        BaseCoreBlockEntity activeCore = this;
+        if (this.tier == 0) {
+            if (!tryUpgradeTo(1, actor)) {
+                return null;
+            }
+            if (sl.getBlockEntity(worldPosition.above()) instanceof BaseCoreBlockEntity lifted) {
+                activeCore = lifted;
+            }
+        }
+        activeCore.tier = clamped;
+        activeCore.coreState = CoreState.OPERATIONAL;
+        activeCore.coreHp = activeCore.getMaxCoreHp();
+        activeCore.shieldHp = activeCore.getMaxShieldHp();
+        activeCore.assembleMultiblock();
+        double cx = activeCore.getBlockPos().getX() + 0.5D;
+        double cy = activeCore.getBlockPos().getY() + 1.2D;
+        double cz = activeCore.getBlockPos().getZ() + 0.5D;
+        sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, cx, cy, cz, 60, 1.5, 1.8, 1.5, 0.25);
+        sl.playSound(null, activeCore.getBlockPos(), SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.6F, 1.15F);
+        activeCore.markDirtyAndSync();
+        return activeCore;
+    }
+    public boolean isBlackoutActive() { return blackoutActive; }
+    public boolean isCircuitEnabled(PowerCircuit c) { return !blackoutActive && (circuitEnabledMask & c.bit()) != 0; }
+    public float getStabilizerDamage() { return stabilizerDamage; }
+    public int getPostAbortCooldownTicks() { return postAbortCooldownTicks; }
+    public List<BlockPos> getDummyPositions() { return Collections.unmodifiableList(dummyPositions); }
+    public boolean isBackupChargeActive() { return !isInoperable() && backupChargeTicks > 0; }
     public int getBackupChargeTicks() { return backupChargeTicks; }
     public boolean isOverloaded() { return overloaded; }
     public float getOverheatProgress() { return overheatProgress; }
@@ -286,14 +527,137 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     public boolean isUpgradingMove() { return upgradingMove; }
     public Set<UUID> getAllies() { return Collections.unmodifiableSet(allies); }
     @Nullable public UUID getOwnerUuid() { return ownerUuid; }
+    private boolean skyGateOpen = false;
+    public boolean isSkyGateOpen() { return skyGateOpen; }
+    public void setSkyGateOpen(boolean open) {
+        if (this.skyGateOpen != open) {
+            this.skyGateOpen = open;
+            markDirtyAndSync();
+        }
+    }
+    public boolean isPointInSkyGateOpening(double wx, double wy, double wz) {
+        if (!skyGateOpen) return false;
+        double dx = wx - (worldPosition.getX() + 0.5D);
+        double dy = wy - (worldPosition.getY() + 0.5D);
+        double dz = wz - (worldPosition.getZ() + 0.5D);
+        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        return len > 1.0E-4D && (dy / len) > 0.72D;
+    }
 
     public void setShieldShapeMode(int mode) {
         this.shieldShapeMode = Math.max(0, Math.min(2, mode));
         markDirtyAndSync();
     }
 
+    public void triggerBlackout(ServerLevel sl) {
+        if (blackoutActive) return;
+        blackoutActive = true;
+        circuitEnabledMask = 0;
+        shieldActive = false;
+        breaker1Flipped = false;
+        breaker2Flipped = false;
+        breakerWindowTicks = 0;
+        breaker1Player = null;
+        soloRestartTicks = 0;
+        float sfx = BaseNexusConfig.NEXUS_SFX_VOLUME.get().floatValue();
+        if (sfx > 0.01F) {
+            sl.playSound(null, worldPosition, BaseNexusMod.SHIELD_DISABLE_SOUND.get(), SoundSource.BLOCKS, 1.0F * sfx, 0.85F);
+        }
+        notifyAllies(sl, Component.literal("§4[БЛЭКАУТ] §cЭнергия истощена — все 4 контура отключены! Сбросьте рубильники A и B в Терминале."));
+        markDirtyAndSync();
+    }
+
+    public void toggleCircuit(PowerCircuit circuit, ServerPlayer player) {
+        if (blackoutActive) {
+            player.displayClientMessage(Component.literal("§c[Блэкаут] Сначала выполните сброс двумя рубильниками!"), true);
+            return;
+        }
+        boolean currentlyOn = (circuitEnabledMask & circuit.bit()) != 0;
+        if (currentlyOn) {
+            circuitEnabledMask &= ~circuit.bit();
+            if (circuit == PowerCircuit.SHIELD) {
+                shieldActive = false;
+            }
+        } else {
+            circuitEnabledMask |= circuit.bit();
+        }
+        String label = switch (circuit) {
+            case SHIELD -> "Щит";
+            case DEFENSE -> "Оборона";
+            case CLIMATE -> "Климат";
+            case INDUSTRY -> "Промзона";
+        };
+        player.displayClientMessage(Component.literal("§b[Контур: " + label + "] " + (!currentlyOn ? "§aВКЛ" : "§cСБРОС НАГРУЗКИ (ВЫКЛ)")), true);
+        markDirtyAndSync();
+    }
+
+    public void flipBreaker(int breakerIndex, ServerPlayer player) {
+        if (!blackoutActive) {
+            player.displayClientMessage(Component.literal("§a[Рубильники] Блэкаута нет — система работает штатно."), true);
+            return;
+        }
+        if (soloRestartTicks > 0) {
+            player.displayClientMessage(Component.literal("§e[Соло-перезапуск] Конденсаторы раскручиваются: §f" + ((soloRestartTicks + 19) / 20) + "с"), true);
+            return;
+        }
+        if (!(level instanceof ServerLevel sl)) return;
+
+        if (breakerIndex == 1) {
+            breaker1Flipped = true;
+            breakerWindowTicks = 60; // 3 seconds window
+            breaker1Player = player.getUUID();
+            sl.playSound(null, worldPosition, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.9F, 1.1F);
+            player.displayClientMessage(Component.literal("§e[Рубильник A] §aВЗВЕДЁН! Переключите Рубильник B в течение 3с."), true);
+            markDirtyAndSync();
+            return;
+        }
+
+        if (breakerIndex == 2) {
+            if (!breaker1Flipped || breakerWindowTicks <= 0) {
+                player.displayClientMessage(Component.literal("§c[Рубильник B] Сначала взведите Рубильник A!"), true);
+                return;
+            }
+            breaker2Flipped = true;
+            boolean cooperative = breaker1Player != null && !breaker1Player.equals(player.getUUID());
+            if (cooperative) {
+                completeBlackoutReset(sl, player, true);
+            } else {
+                // Solo fallback: costs 2500 FE backup charge for instant reset, or 5s manual crank if FE < 2500
+                if (energyStored >= 2500) {
+                    energyStored -= 2500;
+                    completeBlackoutReset(sl, player, false);
+                    player.displayClientMessage(Component.literal("§e[Соло-сброс] §aПотрачено 2500 FE резервного заряда. Питание восстановлено!"), true);
+                } else {
+                    soloRestartTicks = 100; // 5 seconds manual spin-up
+                    breakerWindowTicks = 0;
+                    sl.playSound(null, worldPosition, SoundEvents.BEACON_AMBIENT, SoundSource.BLOCKS, 0.8F, 0.9F);
+                    player.displayClientMessage(Component.literal("§e[Соло-сброс] §fНедостаточно FE (<2500). Ручная раскрутка: §e5с..."), true);
+                    markDirtyAndSync();
+                }
+            }
+        }
+    }
+
+    private void completeBlackoutReset(ServerLevel sl, @Nullable ServerPlayer actor, boolean cooperative) {
+        blackoutActive = false;
+        circuitEnabledMask = 0b1111;
+        breaker1Flipped = false;
+        breaker2Flipped = false;
+        breakerWindowTicks = 0;
+        breaker1Player = null;
+        soloRestartTicks = 0;
+        if (!manualDisabled && energyStored > 0 && shieldHp > 0.0F) {
+            shieldActive = true;
+        }
+        sl.playSound(null, worldPosition, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.0F, 1.25F);
+        notifyAllies(sl, Component.literal(cooperative
+                ? "§a[Два рубильника] §fКооперативный перезапуск выполнен! Все 4 контура в сети."
+                : "§a[Перезапуск] §fПитание Ядра восстановлено. Все 4 контура в сети."));
+        markDirtyAndSync();
+    }
+
     public int getPaintColor() {
-        if (isBroken() || overheatCooldownTicks > 0 || shieldHp < getMaxShieldHp() * 0.20F) {
+        if (isInoperable() || overheatCooldownTicks > 0 || shieldHp < getMaxShieldHp() * 0.20F) {
             return 0xFF3344;
         }
         if (hasModule(ModuleType.OVERDRIVE) && overheatProgress >= 65.0F) {
@@ -307,13 +671,126 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         return base + countModule(ModuleType.RANGE) * 6;
     }
 
+    public boolean isSiegeMode() { return siegeMode; }
+
+    public void setSiegeMode(boolean on) {
+        this.siegeMode = on;
+        markDirtyAndSync();
+    }
+
+    public int getBioPurgeCooldownTicks() { return bioPurgeCooldownTicks; }
+
+    public void coolOverheat(float amount) {
+        if (amount > 0.0F && overheatProgress > 0.0F) {
+            overheatProgress = Math.max(0.0F, overheatProgress - amount);
+            setChanged();
+        }
+    }
+
+    public boolean triggerBioPurge(ServerLevel sl, @Nullable ServerPlayer requester) {
+        if (isInoperable()) {
+            if (requester != null) requester.displayClientMessage(Component.literal("§c[Био-зачистка] Ядро неисправно!"), true);
+            return false;
+        }
+        if (bioPurgeCooldownTicks > 0) {
+            if (requester != null) requester.displayClientMessage(Component.literal("§e[Био-зачистка] Перезарядка: " + ((bioPurgeCooldownTicks + 19) / 20) + "с"), true);
+            return false;
+        }
+        int cost = 15_000;
+        if ((requester == null || !requester.isCreative()) && energyStored < cost) {
+            if (requester != null) requester.displayClientMessage(Component.literal("§c[Био-зачистка] Требуется 15 000 FE!"), true);
+            return false;
+        }
+        if (requester == null || !requester.isCreative()) {
+            drawEnergy(cost);
+        }
+        bioPurgeCooldownTicks = 1200; // 60s cooldown
+
+        double r = getShieldRadius() + 8.0D;
+        AABB box = new AABB(worldPosition).inflate(r);
+        int purgedMobs = 0;
+        for (LivingEntity le : sl.getEntitiesOfClass(LivingEntity.class, box)) {
+            if (le instanceof Player p && isOwnerOrAlly(p.getUUID())) {
+                removeMadnessEffects(p);
+                p.removeEffect(MobEffects.POISON);
+                p.removeEffect(MobEffects.WITHER);
+            } else if (ModIntegrations.isSporeEntity(le) || ModIntegrations.isHordeEntity(le)) {
+                le.hurt(sl.damageSources().freeze(), 20.0F);
+                le.setTicksFrozen(220);
+                le.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 160, 3));
+                purgedMobs++;
+            }
+        }
+
+        // Purge Spore biomass & mycelium around perimeter
+        int ir = (int) Math.min(28, Math.round(r));
+        BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
+        int purgedBlocks = 0;
+        for (int dx = -ir; dx <= ir; dx++) {
+            for (int dz = -ir; dz <= ir; dz++) {
+                if (dx * dx + dz * dz > ir * ir) continue;
+                for (int dy = -4; dy <= 6; dy++) {
+                    mp.set(worldPosition.getX() + dx, worldPosition.getY() + dy, worldPosition.getZ() + dz);
+                    if (!sl.isLoaded(mp)) continue;
+                    BlockState bs = sl.getBlockState(mp);
+                    if (bs.is(Blocks.MYCELIUM)) {
+                        sl.setBlock(mp, Blocks.DIRT.defaultBlockState(), Block.UPDATE_ALL);
+                        purgedBlocks++;
+                    } else {
+                        String ns = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(bs.getBlock()).getNamespace();
+                        if ("spore".equals(ns) || "sporewithin".equals(ns)) {
+                            sl.removeBlock(mp, false);
+                            purgedBlocks++;
+                        }
+                    }
+                }
+            }
+        }
+
+        double cx = worldPosition.getX() + 0.5D;
+        double cy = worldPosition.getY() + 1.5D;
+        double cz = worldPosition.getZ() + 0.5D;
+        sl.sendParticles(ParticleTypes.SONIC_BOOM, cx, cy, cz, 8, 2.5, 1.5, 2.5, 0.0);
+        sl.sendParticles(ParticleTypes.SNOWFLAKE, cx, cy, cz, 120, r * 0.45, 3.0, r * 0.45, 0.15);
+        sl.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 2.2F, 1.45F);
+        notifyAllies(sl, Component.literal("§b[Био-зачистка] §aВолна прошла! Заражённых: §e" + purgedMobs + "§a, биомассы очищено: §e" + purgedBlocks));
+        markDirtyAndSync();
+        return true;
+    }
+
     public float getMaxShieldHp() {
         float base = TIER_MAX_SHIELD[Math.min(tier, MAX_TIER)];
-        return base * BaseNexusConfig.SHIELD_MULT.get().floatValue();
+        float mult = 1.0F + 0.35F * countModule(ModuleType.SHIELD_CAP);
+        if (siegeMode) {
+            mult *= 1.50F;
+        }
+        if (selfDestruct.isActive()) {
+            mult *= selfDestruct.getShieldOvercharge();
+        }
+        if (hasModule(ModuleType.STEALTH)) {
+            mult *= 0.75F;
+        }
+        if (stabilizerDamage > 0.0F) {
+            mult *= Math.max(0.35F, 1.0F - 0.45F * stabilizerDamage);
+        }
+        return Math.max(100.0F, base * mult * BaseNexusConfig.SHIELD_MULT.get().floatValue());
     }
 
     public int getUpkeepFePerTick() {
-        return TIER_FE_UPKEEP[Math.min(tier, MAX_TIER)];
+        float mult = 1.0F;
+        if (siegeMode) mult += 0.65F;
+        if (hasModule(ModuleType.STEALTH)) mult += 0.20F;
+        if (hasModule(ModuleType.THORNS)) mult += 0.15F;
+        mult += 0.30F * countModule(ModuleType.DRONE_BAY);
+        if (hasModule(ModuleType.WIRELESS_CHARGE)) mult += 0.20F;
+        int energyOpt = countModule(ModuleType.ENERGY_OPT);
+        if (energyOpt > 0) {
+            mult *= (float) Math.pow(0.75D, energyOpt);
+        }
+        if (!isCircuitEnabled(PowerCircuit.CLIMATE)) mult *= 0.85F;
+        if (!isCircuitEnabled(PowerCircuit.INDUSTRY)) mult *= 0.85F;
+        if (!isCircuitEnabled(PowerCircuit.DEFENSE)) mult *= 0.90F;
+        return Math.max(1, Math.round(TIER_FE_UPKEEP[Math.min(tier, MAX_TIER)] * mult));
     }
 
     public int receiveEnergy(int maxReceive) {
@@ -321,7 +798,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     }
 
     public int drawEnergy(int maxExtract) {
-        if (maxExtract <= 0 || isBroken()) return 0;
+        if (maxExtract <= 0 || isDestroyed()) return 0;
         int drawn = Math.min(energyStored, maxExtract);
         if (drawn > 0) {
             energyStored -= drawn;
@@ -333,7 +810,9 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     public int getEnergyStored() { return energyStored; }
 
     public int getMaxEnergy() {
-        return TIER_MAX_ENERGY[Math.min(tier, MAX_TIER)];
+        double base = TIER_MAX_ENERGY[Math.min(tier, MAX_TIER)];
+        double mult = 1.0D + 0.30D * countModule(ModuleType.ENERGY_OPT);
+        return Math.max(1000, (int) Math.min(Integer.MAX_VALUE / 2, Math.round(base * mult * BaseNexusConfig.ENERGY_MULT.get())));
     }
 
     public int countInstalledModule(ModuleType type) {
@@ -355,7 +834,8 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     }
 
     public int getEnabledModulesMask() {
-        return moduleEnabledMask;
+        int validBits = (1 << ModuleType.values().length) - 1;
+        return moduleEnabledMask & validBits;
     }
 
     public int getInstalledModulesMask() {
@@ -378,6 +858,9 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         int bit = 1 << type.ordinal();
         moduleEnabledMask ^= bit;
         boolean nowOn = (moduleEnabledMask & bit) != 0;
+        if (type == ModuleType.STEALTH) {
+            stealthActive = nowOn;
+        }
         String shortName = switch (type) {
             case OVERDRIVE -> "Овердрайв";
             case CRYO -> "Крио-контур";
@@ -386,6 +869,13 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             case BACKUP_CHARGE -> "Резервный конденсатор";
             case EMERGENCY -> "Аварийный протокол";
             case AUTO_DESTRUCT -> "Авто-ликвидация";
+            case STEALTH -> "Стелс-поле";
+            case THORNS -> "Электро-шипы";
+            case NANOREPAIR -> "Нано-ремонт";
+            case DRONE_BAY -> "Ангар дронов";
+            case SHIELD_CAP -> "Усиление щита";
+            case ENERGY_OPT -> "Оптимизатор энергии";
+            case WIRELESS_CHARGE -> "Беспроводная зарядка";
         };
         player.displayClientMessage(Component.literal("§b[Модуль] §f" + shortName + ": " + (nowOn ? "§aВКЛ" : "§cВЫКЛ")), true);
         markDirtyAndSync();
@@ -510,7 +1000,11 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
 
     public boolean repairByPlayer(Player player) {
         if (!(level instanceof ServerLevel sl)) return false;
-        boolean needRepair = coreHp < getMaxCoreHp() || shieldHp < getMaxShieldHp() || overloaded;
+        if (isDestroyed()) {
+            player.displayClientMessage(Component.literal("§4Ядро УНИЧТОЖЕНО! Обычный ремкомплект бессилен — требуется Реконструктор Ядра (Core Reconstructor)."), true);
+            return false;
+        }
+        boolean needRepair = isBroken() || coreHp < getMaxCoreHp() || shieldHp < getMaxShieldHp() || overloaded || stabilizerDamage > 0.0F;
         if (!needRepair) {
             player.displayClientMessage(Component.literal("§aЯдро и щит полностью исправны."), true);
             return false;
@@ -521,12 +1015,22 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         lastRepairTick = now;
 
         boolean wasBroken = isBroken();
-        overloaded = false;
         float mult = coop ? 2.0F : 1.0F;
+        if (stabilizerDamage > 0.0F) {
+            stabilizerDamage = Math.max(0.0F, stabilizerDamage - 0.15F * mult);
+            if (stabilizerDamage <= 0.0F) {
+                overloaded = false;
+            }
+        } else {
+            overloaded = false;
+        }
         if (coreHp < getMaxCoreHp()) {
             coreHp = Math.min(getMaxCoreHp(), coreHp + 60F * mult);
-        } else {
+        } else if (postAbortCooldownTicks <= 0) {
             shieldHp = Math.min(getMaxShieldHp(), shieldHp + 150F * mult);
+        }
+        if (wasBroken && coreHp > 0.0F) {
+            coreState = CoreState.OPERATIONAL;
         }
         sl.sendParticles(coop ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.ELECTRIC_SPARK,
                 worldPosition.getX() + 0.5, worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5,
@@ -541,10 +1045,99 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         return true;
     }
 
+    public boolean reconstructByPlayer(Player player) {
+        if (!(level instanceof ServerLevel sl)) return false;
+        if (!isOwnerOrAlly(player.getUUID()) && !player.isCreative()) {
+            player.displayClientMessage(Component.literal("§cНет прав доступа к Ядру!"), true);
+            return false;
+        }
+        if (!isDestroyed()) {
+            player.displayClientMessage(Component.literal("§eРеконструктор требуется только для УНИЧТОЖЕННОГО (DESTROYED) Ядра."), true);
+            return false;
+        }
+        this.tier = 0;
+        this.coreState = CoreState.OPERATIONAL;
+        this.coreHp = Math.max(1.0F, getMaxCoreHp() * 0.25F);
+        this.shieldHp = getMaxShieldHp() * 0.15F;
+        this.shieldActive = false;
+        this.overloaded = false;
+        this.overheatProgress = 0.0F;
+        this.overheatCooldownTicks = 0;
+        this.emergencyRepairTicks = 0;
+        this.selfDestruct.reset();
+        assembleMultiblock();
+        triggerNaniteReconstructionWave(sl);
+
+        double cx = worldPosition.getX() + 0.5D;
+        double cy = worldPosition.getY() + 1.2D;
+        double cz = worldPosition.getZ() + 0.5D;
+        sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, cx, cy, cz, 55, 1.4, 1.8, 1.4, 0.25);
+        sl.sendParticles(ParticleTypes.END_ROD, cx, cy + 0.5D, cz, 35, 1.2, 2.2, 1.2, 0.08);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx, cy, cz, 30, 1.5, 1.5, 1.5, 0.12);
+        sl.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.6F, 1.1F);
+        notifyAllies(sl, Component.literal("§b[Реконструкция Ядра] §aНанит-волна очистила кратер! Ядро восстановлено на T0 (OPERATIONAL, 25% HP, память сохранена)."));
+        markDirtyAndSync();
+        return true;
+    }
+
+    /**
+     * Nanite Reconstruction Wave: clears lava/fire in R=6 around the Core and
+     * builds a clean 5x5 stone/iron foundation platform directly underneath it.
+     */
+    private void triggerNaniteReconstructionWave(ServerLevel sl) {
+        final int clearR = 6;
+        final int clearRSq = clearR * clearR;
+        BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
+        for (int dx = -clearR; dx <= clearR; dx++) {
+            for (int dy = -clearR; dy <= clearR; dy++) {
+                for (int dz = -clearR; dz <= clearR; dz++) {
+                    if (dx * dx + dy * dy + dz * dz > clearRSq) continue;
+                    mp.set(worldPosition.getX() + dx, worldPosition.getY() + dy, worldPosition.getZ() + dz);
+                    if (mp.equals(worldPosition) || !sl.isLoaded(mp) || sl.isOutsideBuildHeight(mp)) continue;
+                    BlockState bs = sl.getBlockState(mp);
+                    if (bs.is(Blocks.LAVA) || bs.getFluidState().is(FluidTags.LAVA)
+                            || bs.is(Blocks.FIRE) || bs.is(Blocks.SOUL_FIRE)) {
+                        sl.setBlock(mp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    }
+                }
+            }
+        }
+
+        // Clean 5x5 stone/iron foundation platform under the Core (dy = -1)
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                mp.set(worldPosition.getX() + dx, worldPosition.getY() - 1, worldPosition.getZ() + dz);
+                if (!sl.isLoaded(mp) || sl.isOutsideBuildHeight(mp)) continue;
+                BlockState existing = sl.getBlockState(mp);
+                if (existing.getDestroySpeed(sl, mp) < 0.0F) continue; // Keep bedrock/indestructible
+                boolean isIronSupport = (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) && (dx == 0 || dz == 0);
+                BlockState platformBlock = isIronSupport
+                        ? Blocks.IRON_BLOCK.defaultBlockState()
+                        : Blocks.STONE_BRICKS.defaultBlockState();
+                sl.setBlock(mp, platformBlock, Block.UPDATE_ALL);
+            }
+        }
+
+        // Expanding ring of nanite particles around the platform
+        double cx = worldPosition.getX() + 0.5D;
+        double cy = worldPosition.getY() + 0.2D;
+        double cz = worldPosition.getZ() + 0.5D;
+        for (int i = 0; i < 24; i++) {
+            double ang = (Math.PI * 2.0D * i) / 24.0D;
+            sl.sendParticles(ParticleTypes.END_ROD,
+                    cx + Math.cos(ang) * 3.2D, cy, cz + Math.sin(ang) * 3.2D,
+                    2, 0.2, 0.3, 0.2, 0.02);
+        }
+    }
+
     public boolean tryUpgradeTo(int targetTier, Player player) {
         if (!(level instanceof ServerLevel sl)) return false;
         if (!isOwnerOrAlly(player.getUUID()) && !player.isCreative()) {
             player.displayClientMessage(Component.literal("§cНет прав доступа к Ядру!"), true);
+            return false;
+        }
+        if (isDestroyed()) {
+            player.displayClientMessage(Component.literal("§4Ядро УНИЧТОЖЕНО! Сначала восстановите его Реконструктором Ядра."), true);
             return false;
         }
         if (isBroken()) {
@@ -624,43 +1217,72 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     public void assembleMultiblock() {
         if (!(level instanceof ServerLevel sl)) return;
         disassembleMultiblock();
-        if (tier == 0) return;
+        if (tier == 0) {
+            setChanged();
+            return;
+        }
 
-        // 3x3 base (T1-T3)
+        // 3x3 crater/base pedestal at dy = -1 (shared by T1..T5 and DESTROYED husk)
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 placeDummyAt(sl, worldPosition.offset(dx, -1, dz));
-                if (dx != 0 || dz != 0) {
-                    placeDummyAt(sl, worldPosition.offset(dx, 0, dz));
+            }
+        }
+
+        // DESTROYED core keeps only the 3x3 crater pedestal
+        if (isDestroyed()) {
+            setChanged();
+            return;
+        }
+
+        // T5 Citadel wide 5x5 octagonal plinth extensions at dy = -1
+        if (tier >= 5) {
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) continue;
+                    if (Math.abs(dx) + Math.abs(dz) <= 3) {
+                        placeDummyAt(sl, worldPosition.offset(dx, -1, dz));
+                    }
                 }
             }
         }
-        // Central crystal column
-        for (int dy = 1; dy <= 2; dy++) {
-            placeDummyAt(sl, worldPosition.offset(0, dy, 0));
-        }
-        // Corner pillars
-        for (int dy = 1; dy <= 2; dy++) {
+
+        // Exact per-tier inner corner pylons & center spire (ZERO floating empty side blocks!)
+        int cornerMaxDy = switch (tier) {
+            case 1 -> 0;
+            case 2 -> 1;
+            case 3, 4 -> 2;
+            default -> 3; // T5
+        };
+        int centerMaxDy = switch (tier) {
+            case 1, 2 -> 1;
+            case 3 -> 2;
+            case 4 -> 3;
+            default -> 4; // T5
+        };
+
+        for (int dy = 0; dy <= cornerMaxDy; dy++) {
             for (int sx : new int[]{-1, 1}) {
                 for (int sz : new int[]{-1, 1}) {
                     placeDummyAt(sl, worldPosition.offset(sx, dy, sz));
                 }
             }
         }
-        // Auto-level foundation
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                for (int dy = -2; dy >= -16; dy--) {
-                    BlockPos fp = worldPosition.offset(dx, dy, dz);
-                    BlockState fbs = sl.getBlockState(fp);
-                    if (fbs.isAir() || fbs.canBeReplaced()) {
-                        sl.setBlock(fp, Blocks.POLISHED_DEEPSLATE.defaultBlockState(), Block.UPDATE_ALL);
-                    } else {
-                        break;
-                    }
+
+        // T5 monumental 4 outer cardinal stabilizer buttresses (total 8 pylons on T5)
+        if (tier >= 5) {
+            int[][] outerButtresses = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}};
+            for (int[] ob : outerButtresses) {
+                for (int dy = 0; dy <= 2; dy++) {
+                    placeDummyAt(sl, worldPosition.offset(ob[0], dy, ob[1]));
                 }
             }
         }
+
+        for (int dy = 1; dy <= centerMaxDy; dy++) {
+            placeDummyAt(sl, worldPosition.offset(0, dy, 0));
+        }
+
         setChanged();
     }
 
@@ -687,7 +1309,6 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         }
     }
 
-    private static final VoxelShape T1_RIM_SHAPE = Block.box(0, 0, 0, 16, 6, 16);
     private static final VoxelShape CRYSTAL_COL_SHAPE = Block.box(2, 0, 2, 14, 16, 14);
     private static final VoxelShape PILLAR_COL_SHAPE = Block.box(3, 0, 3, 13, 16, 13);
 
@@ -696,23 +1317,21 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         int dy = dummyPos.getY() - worldPosition.getY();
         int dz = Math.abs(dummyPos.getZ() - worldPosition.getZ());
         if (dy == -1) return Shapes.block();
-        if (dy == 0) {
-            if (dx == 1 && dz == 1) return Shapes.block();
-            return T1_RIM_SHAPE;
-        }
-        if (dy >= 1) {
-            if (dx == 0 && dz == 0) return CRYSTAL_COL_SHAPE;
-            return PILLAR_COL_SHAPE;
-        }
-        return Shapes.block();
+        if (dx == 1 && dz == 1) return PILLAR_COL_SHAPE;
+        if (dx == 0 && dz == 0 && dy >= 1) return CRYSTAL_COL_SHAPE;
+        return PILLAR_COL_SHAPE;
     }
 
     public void handleAction(ServerPlayer player, int actionId) {
         if (!isOwnerOrAlly(player.getUUID()) && !player.isCreative()) return;
         switch (actionId) {
             case 0 -> { // Toggle shield
-                if (isBroken()) {
+                if (isDestroyed()) {
+                    player.displayClientMessage(Component.literal("§4Ядро УНИЧТОЖЕНО! Требуется Реконструктор Ядра."), true);
+                } else if (isBroken()) {
                     player.displayClientMessage(Component.literal("§cЯдро сломано! Требуется ремонт."), true);
+                } else if (postAbortCooldownTicks > 0) {
+                    player.displayClientMessage(Component.literal("§4Щит заблокирован после отмены самоликвидации: §e" + ((postAbortCooldownTicks + 19) / 20) + "с"), true);
                 } else if (overheatCooldownTicks > 0) {
                     player.displayClientMessage(Component.literal("§cЩит охлаждается: " + ((overheatCooldownTicks + 19) / 20) + "с"), true);
                 } else if (toggleCooldownTicks > 0) {
@@ -720,7 +1339,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 } else if (!shieldActive) {
                     manualDisabled = false;
                     shieldActive = true;
-                    toggleCooldownTicks = MANUAL_TOGGLE_COOLDOWN_TICKS;
+                    toggleCooldownTicks = getManualToggleCooldownTicks();
                     if (shieldHp <= 0) shieldHp = getMaxShieldHp() * 0.10F;
                     float hv = BaseNexusConfig.SHIELD_HUM_VOLUME.get().floatValue();
                     if (hv > 0.01F && level != null) {
@@ -730,55 +1349,122 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 } else {
                     manualDisabled = true;
                     shieldActive = false;
-                    toggleCooldownTicks = MANUAL_TOGGLE_COOLDOWN_TICKS;
+                    toggleCooldownTicks = getManualToggleCooldownTicks();
                 }
             }
             case 1 -> setShieldShapeMode(0);
             case 2 -> setShieldShapeMode(1);
             case 3 -> setShieldShapeMode(2);
+            case 4 -> {
+                if (hasInstalledModule(ModuleType.STEALTH)) {
+                    toggleModule(ModuleType.STEALTH, player);
+                    return;
+                }
+                player.displayClientMessage(Component.literal("§eУстановите модуль Стелс-поля (STEALTH) в слот Ядра."), true);
+            }
+            case 5 -> {
+                toggleModule(ModuleType.OVERDRIVE, player);
+                return;
+            }
             case 6 -> {
                 strictWall = !strictWall;
                 player.displayClientMessage(Component.literal(strictWall
                         ? "§b[Стена щита] §eСтрогий режим: вход только через Ворота щита!"
                         : "§b[Стена щита] §aОбычный режим: союзники проходят свободно."), true);
             }
+            case 7 -> {
+                miniDomeActive = !miniDomeActive;
+                player.displayClientMessage(Component.literal(miniDomeActive
+                        ? "§b[Аварийный мини-купол] §aВКЛ"
+                        : "§b[Аварийный мини-купол] §cВЫКЛ"), true);
+            }
+            case 15 -> { // Emergency Repair (FE-powered rapid core hull repair)
+                if (isDestroyed()) {
+                    player.displayClientMessage(Component.literal("§4Ядро УНИЧТОЖЕНО! Аварийный ремонт невозможен — нужен Реконструктор Ядра."), true);
+                    return;
+                }
+                if (!isBroken() && coreHp >= getMaxCoreHp() && !overloaded) {
+                    player.displayClientMessage(Component.literal("§aЦелостность Ядра уже 100%."), true);
+                    return;
+                }
+                if (energyStored < EMERGENCY_REPAIR_FE_PER_TICK * 5) {
+                    player.displayClientMessage(Component.literal("§cНедостаточно энергии FE для аварийного ремонта (нужно ≥" + (EMERGENCY_REPAIR_FE_PER_TICK * 5) + " FE)!"), true);
+                    return;
+                }
+                emergencyRepairTicks = EMERGENCY_REPAIR_DURATION;
+                if (level instanceof ServerLevel sl) {
+                    sl.playSound(null, worldPosition, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 0.9F, 1.3F);
+                }
+                player.displayClientMessage(Component.literal("§b[Аварийный ремонт] §aЗапущен на 10с (-150 FE/тик, +3.5 HP/тик)."), true);
+            }
         }
         markDirtyAndSync();
     }
 
     public void damageCoreOrShield(float amount, @Nullable Entity attacker, boolean isExplosion) {
-        if (isBroken() || amount <= 0 || !(level instanceof ServerLevel sl)) return;
+        if (selfDestruct.isActive()) return; // Core is completely invulnerable while self-destruct countdown plays
+        if (isInoperable() || amount <= 0 || !(level instanceof ServerLevel sl)) return;
 
         if (isShieldActive() && shieldHp > 0) {
-            shieldHp -= amount;
+            // Thorns module retaliation on shield hit
+            if (hasModule(ModuleType.THORNS) && attacker instanceof LivingEntity le && !isEntityAlly(le)) {
+                float thornsDmg = 6.0F + tier * 2.0F;
+                le.hurt(sl.damageSources().magic(), thornsDmg);
+                Vec3 push = le.position().subtract(Vec3.atCenterOf(worldPosition));
+                double dist = push.length();
+                Vec3 dir = dist > 1e-4 ? push.scale(1.0D / dist) : new Vec3(1, 0, 0);
+                le.setDeltaMovement(dir.x * 0.9D, 0.35D, dir.z * 0.9D);
+                le.hurtMarked = true;
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                        le.getX(), le.getY() + le.getBbHeight() * 0.5D, le.getZ(),
+                        10, 0.3, 0.4, 0.3, 0.08);
+            }
+
+            float effectiveDmg = siegeMode ? amount * 0.65F : amount;
+            if (sarcophagusActive) {
+                effectiveDmg *= 0.50F;
+            }
+            shieldHp -= effectiveDmg;
             if (shieldHp <= 0) {
                 shieldHp = 0;
                 shieldActive = false;
+                SelfDestructSequence.broadcastShieldBreach(sl, worldPosition, (float) getShieldRadius(), getPaintColor(), false);
+                SelfDestructSequence.broadcastVoice(sl, worldPosition, 128.0D, "basenexus.sd.voice.shield_collapse");
                 if (hasModule(ModuleType.BACKUP_CHARGE)) {
                     backupChargeTicks = BACKUP_CHARGE_DURATION;
                     notifyAllies(sl, Component.literal("§e[Резервный конденсатор] §fЩит пробит! Питание Ворот и турелей продлено на 30с."));
                 }
-                sl.playSound(null, worldPosition, BaseNexusMod.SIREN_ALARM_SOUND.get(), SoundSource.BLOCKS, 1.3F, 1.0F);
+                float sfx = BaseNexusConfig.NEXUS_SFX_VOLUME.get().floatValue();
+                if (sfx > 0.01F) {
+                    sl.playSound(null, worldPosition, BaseNexusMod.SIREN_ALARM_SOUND.get(), SoundSource.BLOCKS, 1.3F * sfx, 1.0F);
+                }
             }
         } else {
             if (invulnerableTicks > 0) return;
-            coreHp -= amount;
+            float incoming = postAbortCooldownTicks > 0 ? amount * 2.5F : amount;
+            coreHp -= incoming;
 
             // Emergency Protocol module trigger (< 15% Core HP)
             if (coreHp > 0 && coreHp < getMaxCoreHp() * 0.15F && hasModule(ModuleType.EMERGENCY)) {
                 triggerEmergencyProtocol(sl);
             }
 
-            // Auto-Destruct module trigger (shield down & HP < 1%)
-            if (coreHp < getMaxCoreHp() * 0.01F && hasModule(ModuleType.AUTO_DESTRUCT) && !selfDestruct.isActive()) {
+            // Auto-Destruct module trigger (shield down & 0 < HP < 1%, disabled on T0 or during post-abort cooldown)
+            if (tier > 0 && postAbortCooldownTicks <= 0
+                    && coreHp > 0 && coreHp < getMaxCoreHp() * 0.01F
+                    && hasModule(ModuleType.AUTO_DESTRUCT) && !selfDestruct.isActive()) {
                 selfDestruct.triggerAutoDestruct(sl, worldPosition);
             }
 
             if (coreHp <= 0) {
                 coreHp = 0;
+                coreState = CoreState.BROKEN;
                 shieldActive = false;
-                sl.playSound(null, worldPosition, BaseNexusMod.SIREN_ALARM_SOUND.get(), SoundSource.BLOCKS, 1.8F, 0.7F);
-                notifyAllies(sl, Component.literal("§c[КРИТИЧНО] Ядро Базы разрушено (BROKEN)! Требуется ремкомплект."));
+                float sfx = BaseNexusConfig.NEXUS_SFX_VOLUME.get().floatValue();
+                if (sfx > 0.01F) {
+                    sl.playSound(null, worldPosition, BaseNexusMod.SIREN_ALARM_SOUND.get(), SoundSource.BLOCKS, 1.8F * sfx, 0.7F);
+                }
+                notifyAllies(sl, Component.literal("§c[КРИТИЧНО] Ядро Базы сломано (BROKEN)! Требуется ремкомплект или Аварийный ремонт."));
             }
         }
         markDirtyAndSync();
@@ -850,19 +1536,153 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     }
 
     public boolean isEntityAlly(Entity e) {
+        if (e instanceof com.basenexus.entity.NexusDroneEntity) return true;
         if (e instanceof Player p) return isOwnerOrAlly(p.getUUID());
         return ModIntegrations.isFriendlyTurret(e, this);
     }
 
     public static void tickServer(Level level, BlockPos pos, BlockState state, BaseCoreBlockEntity core) {
-        if (!(level instanceof ServerLevel sl) || core.isBroken()) return;
-        core.selfDestruct.tick(sl, pos, core);
-        core.droneBuildQueue.tick(sl, pos);
+        if (!(level instanceof ServerLevel sl)) return;
+        core.selfDestruct.tickMeltdown(sl, pos);
+        if (core.isDestroyed()) return;
 
         boolean syncNeeded = false;
+
+        if (core.microBreachTicks > 0) {
+            core.microBreachTicks--;
+            if (core.microBreachTicks == 0) {
+                syncNeeded = true;
+            }
+        }
+
+        if (core.postAbortReportDelayTicks > 0) {
+            core.postAbortReportDelayTicks--;
+            if (core.postAbortReportDelayTicks == 0) {
+                SelfDestructSequence.broadcastVoice(sl, pos, 180.0D, "basenexus.sd.voice.abort_damage_report");
+            }
+        }
+        if (core.postAbortCooldownTicks > 0) {
+            core.postAbortCooldownTicks--;
+            if (core.postAbortCooldownTicks % 20 == 0) {
+                syncNeeded = true;
+                double cx = pos.getX() + 0.5D;
+                double cy = pos.getY() + 1.2D;
+                double cz = pos.getZ() + 0.5D;
+                for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, new AABB(pos).inflate(14.0D))) {
+                    com.basenexus.compat.ColdSweatCompat.applyOverheatWave(sp, 0.35F);
+                }
+                sl.sendParticles(ParticleTypes.LARGE_SMOKE, cx, cy, cz, 4, 0.9, 1.0, 0.9, 0.02);
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx, cy, cz, 5, 1.0, 1.0, 1.0, 0.06);
+            }
+        } else if (core.stabilizerDamage > 0.1F && sl.getGameTime() % 20L == 0L) {
+            sl.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5D, pos.getY() + 1.2D, pos.getZ() + 0.5D, 3, 0.8, 0.9, 0.8, 0.02);
+        }
+
+        // Sync stealth flag from STEALTH module
+        boolean shouldStealth = core.hasModule(ModuleType.STEALTH);
+        if (core.stealthActive != shouldStealth) {
+            core.stealthActive = shouldStealth;
+            syncNeeded = true;
+        }
+
+        // Auto-trigger Emergency Repair via NANOREPAIR module (< 85% HP & not DESTROYED)
+        if (core.emergencyRepairTicks <= 0
+                && core.hasModule(ModuleType.NANOREPAIR)
+                && core.coreHp < core.getMaxCoreHp() * 0.85F
+                && core.energyStored >= EMERGENCY_REPAIR_FE_PER_TICK * 10) {
+            core.emergencyRepairTicks = EMERGENCY_REPAIR_DURATION;
+            syncNeeded = true;
+        }
+
+        // Active Emergency Repair / Nano-Repair tick (works on both OPERATIONAL and BROKEN cores)
+        if (core.emergencyRepairTicks > 0) {
+            if (!core.isBroken() && core.coreHp >= core.getMaxCoreHp() && !core.overloaded && core.stabilizerDamage <= 0.0F) {
+                core.emergencyRepairTicks = 0;
+                syncNeeded = true;
+            } else if (core.energyStored >= EMERGENCY_REPAIR_FE_PER_TICK) {
+                core.energyStored -= EMERGENCY_REPAIR_FE_PER_TICK;
+                boolean wasBroken = core.isBroken();
+                core.coreHp = Math.min(core.getMaxCoreHp(), core.coreHp + EMERGENCY_REPAIR_HP_PER_TICK);
+                if (core.stabilizerDamage > 0.0F) {
+                    core.stabilizerDamage = Math.max(0.0F, core.stabilizerDamage - 0.002F);
+                }
+                if (core.stabilizerDamage <= 0.0F) {
+                    core.overloaded = false;
+                }
+                if (wasBroken && core.coreHp > 0.0F) {
+                    core.coreState = CoreState.OPERATIONAL;
+                    sl.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.1F, 1.2F);
+                    syncNeeded = true;
+                }
+                core.emergencyRepairTicks--;
+                if (sl.getGameTime() % 4L == 0L) {
+                    double cx = pos.getX() + 0.5D;
+                    double cy = pos.getY() + 1.0D;
+                    double cz = pos.getZ() + 0.5D;
+                    sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, cx, cy, cz, 4, 0.7, 0.8, 0.7, 0.04);
+                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx, cy, cz, 5, 0.7, 0.8, 0.7, 0.06);
+                }
+                if (core.emergencyRepairTicks % 10 == 0) syncNeeded = true;
+            } else {
+                core.emergencyRepairTicks = 0;
+                syncNeeded = true;
+            }
+        }
+
+        if (core.isBroken()) {
+            if (syncNeeded) core.markDirtyAndSync();
+            return;
+        }
+
+        core.selfDestruct.tick(sl, pos, core);
+        if (core.isDestroyed()) return;
+
+        core.droneBuildQueue.tick(sl, pos);
+        if (core.energyStored > 0) {
+            core.hadPowerOnce = true;
+        }
+        if (core.breakerWindowTicks > 0) {
+            core.breakerWindowTicks--;
+            if (core.breakerWindowTicks == 0) {
+                core.breaker1Flipped = false;
+                core.breaker2Flipped = false;
+                core.breaker1Player = null;
+                syncNeeded = true;
+            } else if (core.breakerWindowTicks % 20 == 0) {
+                syncNeeded = true;
+            }
+        }
+        if (core.soloRestartTicks > 0) {
+            core.soloRestartTicks--;
+            if (core.soloRestartTicks == 0) {
+                core.completeBlackoutReset(sl, null, false);
+                syncNeeded = true;
+            } else if (core.soloRestartTicks % 20 == 0) {
+                syncNeeded = true;
+            }
+        }
+        if (core.hadPowerOnce && !core.blackoutActive && !core.isInoperable() && core.energyStored <= 0 && (core.shieldActive || core.overloaded)) {
+            core.triggerBlackout(sl);
+            syncNeeded = true;
+        }
+
+        if (!core.droneBuildQueue.isEmpty() && core.isCircuitEnabled(PowerCircuit.INDUSTRY) && sl.getGameTime() % 20L == 0L) {
+            core.spawnBuilderDrones(sl, 1);
+        }
+
         if (core.toggleCooldownTicks > 0) {
             core.toggleCooldownTicks--;
             if (core.toggleCooldownTicks % 20 == 0) syncNeeded = true;
+        }
+        if (core.bioPurgeCooldownTicks > 0) {
+            int vivBonus = SporeVivariumBlockEntity.getBioDataBonusLevel(sl, pos, 24.0D);
+            core.bioPurgeCooldownTicks = Math.max(0, core.bioPurgeCooldownTicks - (vivBonus > 0 ? 2 : 1));
+        }
+        if (sl.getGameTime() % 20L == 0L && core.isShieldActive() && core.shieldHp < core.getMaxShieldHp()) {
+            int vivBonus = SporeVivariumBlockEntity.getBioDataBonusLevel(sl, pos, 24.0D);
+            if (vivBonus > 0) {
+                core.shieldHp = Math.min(core.getMaxShieldHp(), core.shieldHp + (vivBonus >= 2 ? 0.6F : 0.3F));
+            }
         }
         if (core.invulnerableTicks > 0) {
             core.invulnerableTicks--;
@@ -870,7 +1690,9 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         if (core.backupChargeTicks > 0) {
             core.backupChargeTicks--;
             if (core.backupChargeTicks % 20 == 0) {
-                core.powerNearbyTurrets(sl);
+                if (core.isCircuitEnabled(PowerCircuit.DEFENSE)) {
+                    core.powerNearbyTurrets(sl);
+                }
                 syncNeeded = true;
             }
         }
@@ -878,7 +1700,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         // Overheat cooldown timer (15s = 300 ticks)
         if (core.overheatCooldownTicks > 0) {
             core.overheatCooldownTicks--;
-            core.overheatProgress = (core.overheatCooldownTicks / (float) OVERHEAT_COOLDOWN_TICKS) * 100.0F;
+            core.overheatProgress = (core.overheatCooldownTicks / (float) getOverheatCooldownDuration()) * 100.0F;
             if (core.overheatCooldownTicks == 0) {
                 core.overheatProgress = 0.0F;
                 if (!core.manualDisabled && core.shieldHp > 0.0F) {
@@ -890,10 +1712,16 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
 
         int upkeep = core.getUpkeepFePerTick();
 
+        // Clamp shieldHp if max shield dropped (e.g. STEALTH enabled or SHIELD_CAP removed)
+        float maxShield = core.getMaxShieldHp();
+        if (core.shieldHp > maxShield) {
+            core.shieldHp = maxShield;
+        }
+
         // Autonomous activation when energy is available (especially important on blind T0)
-        if (!core.manualDisabled && core.overheatCooldownTicks <= 0 && !core.shieldActive && core.energyStored >= upkeep * 20) {
+        if (!core.blackoutActive && core.isCircuitEnabled(PowerCircuit.SHIELD) && !core.manualDisabled && core.overheatCooldownTicks <= 0 && core.postAbortCooldownTicks <= 0 && !core.shieldActive && core.energyStored >= upkeep * 20) {
             if (core.shieldHp <= 0.0F) {
-                core.shieldHp = core.getMaxShieldHp() * 0.15F;
+                core.shieldHp = maxShield * 0.15F;
             }
             core.shieldActive = true;
             syncNeeded = true;
@@ -906,27 +1734,52 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 boolean hasOverdrive = core.hasModule(ModuleType.OVERDRIVE);
                 boolean hasCryo = core.hasModule(ModuleType.CRYO);
 
-                if (core.shieldHp < core.getMaxShieldHp()) {
+                if (core.shieldHp < maxShield) {
                     float regenPerSec = TIER_REGEN_PER_SEC[Math.min(core.tier, MAX_TIER)];
                     if (hasOverdrive) regenPerSec *= 1.70F;
+                    if (core.silentRunningActive) regenPerSec *= 0.80F;
                     if (core.overloaded) regenPerSec *= 0.50F;
-                    core.shieldHp = Math.min(core.getMaxShieldHp(), core.shieldHp + regenPerSec / 20.0F);
+                    if (core.emergencyRepairTicks > 0) regenPerSec *= 0.80F;
+                    int shieldCapCnt = core.countModule(ModuleType.SHIELD_CAP);
+                    if (shieldCapCnt > 0) regenPerSec *= (float) Math.pow(0.85D, shieldCapCnt);
+                    int energyOptCnt = core.countModule(ModuleType.ENERGY_OPT);
+                    if (energyOptCnt > 0) regenPerSec *= (float) Math.pow(0.90D, energyOptCnt);
+                    core.shieldHp = Math.min(maxShield, core.shieldHp + regenPerSec / 20.0F);
                 }
 
-                // Overdrive heat accumulation
-                if (hasOverdrive) {
-                    float heatPerTick = hasCryo ? 0.075F : 0.15F; // Cryo halves heat buildup
+                // Overdrive & Sarcophagus heat accumulation
+                boolean hasHeatSource = hasOverdrive || core.sarcophagusActive;
+                if (hasHeatSource) {
+                    float heatPerTick = 0.0F;
+                    if (hasOverdrive) {
+                        heatPerTick += hasCryo ? 0.075F : 0.15F; // Cryo halves overdrive heat buildup
+                    }
+                    if (core.sarcophagusActive) {
+                        boolean activelyCooled = (sl.getGameTime() - core.lastActiveCoolingTick) <= 10L;
+                        heatPerTick += activelyCooled ? 0.08F : 0.35F;
+                        if (!activelyCooled && sl.getGameTime() % 20L == 0L) {
+                            for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, new AABB(pos).inflate(16.0D))) {
+                                com.basenexus.compat.ColdSweatCompat.applyOverheatWave(sp, 0.35F);
+                            }
+                            sl.sendParticles(ParticleTypes.LARGE_SMOKE, pos.getX() + 0.5, pos.getY() + 1.4, pos.getZ() + 0.5, 4, 0.6, 0.5, 0.6, 0.02);
+                        }
+                    }
                     core.overheatProgress = Math.min(100.0F, core.overheatProgress + heatPerTick);
                     if (sl.getGameTime() % 20L == 0L) {
                         sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5, pos.getY() + 1.6, pos.getZ() + 0.5, 4, 0.4, 0.4, 0.4, 0.03);
                     }
                     if (core.overheatProgress >= 100.0F) {
-                        core.overheatCooldownTicks = OVERHEAT_COOLDOWN_TICKS;
+                        core.overheatCooldownTicks = getOverheatCooldownDuration();
                         core.shieldActive = false;
+                        boolean wasSarcophagus = core.sarcophagusActive;
+                        core.sarcophagusActive = false;
                         sl.sendParticles(ParticleTypes.LARGE_SMOKE, pos.getX() + 0.5, pos.getY() + 1.2, pos.getZ() + 0.5, 24, 0.8, 0.8, 0.8, 0.04);
                         float sv = BaseNexusConfig.SHIELD_HUM_VOLUME.get().floatValue();
                         if (sv > 0.01F) sl.playSound(null, pos, BaseNexusMod.SHIELD_DISABLE_SOUND.get(), SoundSource.BLOCKS, 0.85F * sv, 1.0F);
-                        core.notifyAllies(sl, Component.literal("§c[Овердрайв] Перегрев 100%! Щит отключён на 15с для охлаждения."));
+                        SelfDestructSequence.broadcastVoice(sl, pos, 128.0D, "basenexus.sd.voice.overload_warning");
+                        core.notifyAllies(sl, Component.literal(wasSarcophagus
+                                ? "§4[Саркофаг] Перегрев 100%! Аварийный сброс изоляции, щит отключён на 15с!"
+                                : "§c[Овердрайв] Перегрев 100%! Щит отключён на 15с для охлаждения."));
                         syncNeeded = true;
                     }
                 } else if (core.overheatProgress > 0.0F) {
@@ -934,7 +1787,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 }
             } else {
                 // Energy deficit: stop regen & slowly discharge shield
-                float drain = Math.max(0.1F, core.getMaxShieldHp() * 0.00025F);
+                float drain = Math.max(0.1F, maxShield * 0.00025F);
                 core.shieldHp = Math.max(0.0F, core.shieldHp - drain);
                 if (core.shieldHp <= 0.0F) {
                     core.shieldActive = false;
@@ -943,6 +1796,39 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             }
         } else if (core.overheatCooldownTicks <= 0 && core.overheatProgress > 0.0F) {
             core.overheatProgress = Math.max(0.0F, core.overheatProgress - 0.15F);
+        }
+
+        // WIRELESS_CHARGE module: every 10 ticks, charge ally players' FE items inside dome
+        if (sl.getGameTime() % 10L == 0L && core.isShieldActive() && core.hasModule(ModuleType.WIRELESS_CHARGE)) {
+            int wirelessCnt = core.countModule(ModuleType.WIRELESS_CHARGE);
+            int reserve = upkeep * 40;
+            if (core.energyStored > reserve) {
+                double r = core.getShieldRadius();
+                AABB domeBox = new AABB(pos).inflate(r);
+                int maxPerItem = 2000 * wirelessCnt;
+                for (Player p : sl.getEntitiesOfClass(Player.class, domeBox)) {
+                    if (!core.isOwnerOrAlly(p.getUUID())) continue;
+                    if (!ShieldShapeHelper.isInside(core, p.position())) continue;
+                    boolean chargedAny = false;
+                    for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+                        if (core.energyStored <= reserve) break;
+                        ItemStack st = p.getInventory().getItem(i);
+                        if (st.isEmpty()) continue;
+                        IEnergyStorage itemEnergy = st.getCapability(Capabilities.EnergyStorage.ITEM);
+                        if (itemEnergy != null && itemEnergy.canReceive()) {
+                            int avail = Math.min(maxPerItem, core.energyStored - reserve);
+                            int acc = itemEnergy.receiveEnergy(avail, false);
+                            if (acc > 0) {
+                                core.energyStored -= acc;
+                                chargedAny = true;
+                            }
+                        }
+                    }
+                    if (chargedAny && sl.getGameTime() % 30L == 0L) {
+                        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 1.0D, p.getZ(), 4, 0.35, 0.5, 0.35, 0.02);
+                    }
+                }
+            }
         }
 
         // Periodic module effects every 20 ticks (1 sec)
@@ -981,7 +1867,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                         if (!sl.isLoaded(mp)) continue;
                         BlockState bs = sl.getBlockState(mp);
                         if (bs.is(Blocks.MYCELIUM)) {
-                            sl.setBlock(mp, Blocks.DIRT.defaultBlockState(), Block.UPDATE_CLIENTS);
+                            sl.setBlock(mp, Blocks.DIRT.defaultBlockState(), Block.UPDATE_ALL);
                         } else {
                             String bid = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(bs.getBlock()).getNamespace();
                             if ("spore".equals(bid) || "sporewithin".equals(bid)) {
@@ -993,18 +1879,20 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             }
 
             // Tier-scaled mob aggro: T0-T1 rare close-range hits with alert; T2-T5 active shield assault
-            if (!core.isBroken()) {
+            if (!core.isInoperable()) {
                 Vec3 center = Vec3.atCenterOf(pos);
                 double aggroRange = core.tier <= 1 ? r + 5.0D : r + 18.0D;
                 AABB aggroBox = new AABB(pos).inflate(aggroRange);
                 int alerted = 0;
+                double strikeRange = core.isShieldActive() ? (r + 1.5D) : 2.5D;
                 for (Mob mob : sl.getEntitiesOfClass(Mob.class, aggroBox)) {
-                    if (!(mob instanceof Enemy || ModIntegrations.isSporeEntity(mob) || ModIntegrations.isHordeEntity(mob))) continue;
+                    if (mob instanceof Slime) continue;
+                    if (!(mob instanceof Monster || ModIntegrations.isSporeEntity(mob) || ModIntegrations.isHordeEntity(mob))) continue;
                     double dist = mob.position().distanceTo(center);
                     if (core.tier <= 1) {
                         if (dist <= r + 5.0D && sl.random.nextFloat() < 0.15F) {
                             mob.getNavigation().moveTo(center.x, center.y, center.z, 1.0D);
-                            if (dist <= Math.max(2.5D, r + 1.2D)) {
+                            if (dist <= strikeRange) {
                                 core.damageCoreOrShield(1.5F, mob, false);
                                 if (alerted == 0 && sl.getGameTime() % 100L == 0L) {
                                     core.notifyAllies(sl, Component.literal("§e[ТРЕВОГА] §fМоб приближается и атакует слабое Ядро T" + core.tier + "!"));
@@ -1014,7 +1902,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                         }
                     } else {
                         mob.getNavigation().moveTo(center.x, center.y, center.z, 1.15D);
-                        if (dist <= r + 2.5D && sl.random.nextFloat() < 0.45F) {
+                        if (dist <= strikeRange && sl.random.nextFloat() < 0.45F) {
                             float siegeDmg = 2.0F + core.tier * 1.2F;
                             core.damageCoreOrShield(siegeDmg, mob, false);
                             sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, mob.getX(), mob.getY() + 0.8D, mob.getZ(), 4, 0.2, 0.2, 0.2, 0.04);
@@ -1024,7 +1912,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             }
 
             // Climate module: Cold Sweat temperature stabilization for FE cost
-            if (core.hasModule(ModuleType.CLIMATE) && core.isShieldActive()) {
+            if (core.hasModule(ModuleType.CLIMATE) && core.isShieldActive() && core.isCircuitEnabled(PowerCircuit.CLIMATE)) {
                 for (Player p : sl.getEntitiesOfClass(Player.class, area)) {
                     if (core.isOwnerOrAlly(p.getUUID()) && core.energyStored >= 300) {
                         core.energyStored -= 300;
@@ -1036,20 +1924,70 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             syncNeeded = true;
         }
 
+        // Push surplus FE into adjacent cables and external FE consumers (every 4 ticks)
+        if (core.isCircuitEnabled(PowerCircuit.INDUSTRY) && sl.getGameTime() % 4L == 0L && core.energyStored > upkeep * 10) {
+            core.pushEnergyToAdjacent(sl, upkeep * 10);
+        }
+
         if (syncNeeded) core.markDirtyAndSync();
     }
 
+    private void pushEnergyToAdjacent(ServerLevel sl, int reserve) {
+        if (energyStored <= reserve) return;
+        Set<BlockPos> selfSet = new HashSet<>(dummyPositions);
+        selfSet.add(worldPosition);
+        Set<BlockPos> visitedNeighbors = new HashSet<>();
+
+        for (BlockPos origin : selfSet) {
+            for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.values()) {
+                BlockPos adj = origin.relative(dir);
+                if (selfSet.contains(adj) || !visitedNeighbors.add(adj) || !sl.isLoaded(adj)) continue;
+                BlockEntity adjBe = sl.getBlockEntity(adj);
+                if (adjBe instanceof EnergyCollectorBlockEntity
+                        || adjBe instanceof RelicGeneratorBlockEntity
+                        || adjBe != null && adjBe.getClass().getName().contains("CreateKineticInput")) {
+                    continue;
+                }
+                IEnergyStorage ext = sl.getCapability(Capabilities.EnergyStorage.BLOCK, adj, dir.getOpposite());
+                if (ext == null || !ext.canReceive()) continue;
+                if (adjBe instanceof EnergyCableBlockEntity && ext.getEnergyStored() >= ext.getMaxEnergyStored() / 2) {
+                    continue;
+                }
+                int maxPush = Math.min(10_000, energyStored - reserve);
+                if (maxPush <= 0) return;
+                int accepted = ext.receiveEnergy(maxPush, false);
+                if (accepted > 0) {
+                    energyStored -= accepted;
+                    setChanged();
+                }
+            }
+        }
+    }
+
+    private final List<BlockPos> cachedTurretPositions = new ArrayList<>();
+    private long lastTurretScanTick = -200L;
+
     private void powerNearbyTurrets(ServerLevel sl) {
-        double r = getShieldRadius() + 4.0D;
-        int ir = (int) Math.min(36, Math.ceil(r));
-        BlockPos min = worldPosition.offset(-ir, -6, -ir);
-        BlockPos max = worldPosition.offset(ir, 8, ir);
-        for (BlockPos bp : BlockPos.betweenClosed(min, max)) {
-            if (!sl.isLoaded(bp) || bp.equals(worldPosition)) continue;
-            BlockEntity be = sl.getBlockEntity(bp);
-            if (be == null) continue;
-            String cls = be.getClass().getName().toLowerCase();
-            if (!cls.contains("turret")) continue;
+        long now = sl.getGameTime();
+        if (now - lastTurretScanTick >= 200L) {
+            lastTurretScanTick = now;
+            cachedTurretPositions.clear();
+            double r = getShieldRadius() + 4.0D;
+            int ir = (int) Math.min(36, Math.ceil(r));
+            BlockPos min = worldPosition.offset(-ir, -6, -ir);
+            BlockPos max = worldPosition.offset(ir, 8, ir);
+            for (BlockPos bp : BlockPos.betweenClosed(min, max)) {
+                if (!sl.isLoaded(bp) || bp.equals(worldPosition)) continue;
+                BlockEntity be = sl.getBlockEntity(bp);
+                if (be == null) continue;
+                String cls = be.getClass().getName().toLowerCase();
+                if (cls.contains("turret")) {
+                    cachedTurretPositions.add(bp.immutable());
+                }
+            }
+        }
+        for (BlockPos bp : cachedTurretPositions) {
+            if (!sl.isLoaded(bp)) continue;
             IEnergyStorage es = sl.getCapability(Capabilities.EnergyStorage.BLOCK, bp, null);
             if (es != null && es.canReceive()) {
                 es.receiveEnergy(1000, false);
@@ -1128,6 +2066,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     }
 
     private void saveCoreFields(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putString("CoreState", coreState.name());
         tag.putInt("Tier", tier);
         tag.putFloat("CoreHp", coreHp);
         tag.putFloat("ShieldHp", shieldHp);
@@ -1139,11 +2078,27 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         tag.putInt("OverheatCD", overheatCooldownTicks);
         tag.putInt("BackupTicks", backupChargeTicks);
         tag.putInt("InvulnTicks", invulnerableTicks);
+        tag.putInt("EmergencyRepairTicks", emergencyRepairTicks);
         tag.putBoolean("Overloaded", overloaded);
+        tag.putInt("PostAbortCD", postAbortCooldownTicks);
+        tag.putFloat("StabilizerDmg", stabilizerDamage);
+        tag.putInt("PostAbortReportDelay", postAbortReportDelayTicks);
         tag.putBoolean("StrictWall", strictWall);
+        tag.putBoolean("StealthActive", stealthActive);
+        tag.putBoolean("SilentRunningActive", silentRunningActive);
+        tag.putBoolean("SarcophagusActive", sarcophagusActive);
+        tag.putBoolean("MiniDomeActive", miniDomeActive);
+        tag.putBoolean("SiegeMode", siegeMode);
+        tag.putInt("BioPurgeCD", bioPurgeCooldownTicks);
         tag.putInt("ModuleMask", moduleEnabledMask);
+        tag.putBoolean("ModuleMaskV2", true);
         tag.putInt("ShieldColor", shieldColorRgb);
         tag.putInt("ShieldShape", shieldShapeMode);
+        tag.putInt("CircuitMask", circuitEnabledMask);
+        tag.putBoolean("Blackout", blackoutActive);
+        tag.putBoolean("HadPowerOnce", hadPowerOnce);
+        tag.putUUID("CoreId", coreId);
+        tag.putInt("MicroBreachTicks", microBreachTicks);
         if (ownerUuid != null) tag.putUUID("Owner", ownerUuid);
 
         ListTag allyList = new ListTag();
@@ -1156,6 +2111,15 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     private void loadCoreFields(CompoundTag tag, HolderLookup.Provider registries) {
         tier = Math.max(0, Math.min(MAX_TIER, tag.getInt("Tier")));
         coreHp = tag.contains("CoreHp") ? tag.getFloat("CoreHp") : getMaxCoreHp();
+        if (tag.contains("CoreState")) {
+            try {
+                coreState = CoreState.valueOf(tag.getString("CoreState"));
+            } catch (IllegalArgumentException e) {
+                coreState = coreHp <= 0.0F ? CoreState.BROKEN : CoreState.OPERATIONAL;
+            }
+        } else {
+            coreState = coreHp <= 0.0F ? CoreState.BROKEN : CoreState.OPERATIONAL;
+        }
         shieldHp = tag.contains("ShieldHp") ? tag.getFloat("ShieldHp") : getMaxShieldHp();
         energyStored = tag.getInt("Energy");
         shieldActive = tag.getBoolean("ShieldActive");
@@ -1165,11 +2129,33 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         overheatCooldownTicks = tag.getInt("OverheatCD");
         backupChargeTicks = tag.getInt("BackupTicks");
         invulnerableTicks = tag.getInt("InvulnTicks");
+        emergencyRepairTicks = tag.getInt("EmergencyRepairTicks");
         overloaded = tag.getBoolean("Overloaded");
+        postAbortCooldownTicks = tag.getInt("PostAbortCD");
+        stabilizerDamage = tag.getFloat("StabilizerDmg");
+        postAbortReportDelayTicks = tag.getInt("PostAbortReportDelay");
         strictWall = !tag.contains("StrictWall") || tag.getBoolean("StrictWall");
-        moduleEnabledMask = tag.contains("ModuleMask") ? tag.getInt("ModuleMask") : 0b111111;
+        stealthActive = tag.getBoolean("StealthActive");
+        silentRunningActive = tag.getBoolean("SilentRunningActive");
+        sarcophagusActive = tag.getBoolean("SarcophagusActive");
+        miniDomeActive = tag.getBoolean("MiniDomeActive");
+        siegeMode = tag.getBoolean("SiegeMode");
+        bioPurgeCooldownTicks = tag.getInt("BioPurgeCD");
+        if (tag.contains("ModuleMask")) {
+            moduleEnabledMask = tag.getInt("ModuleMask");
+            if (!tag.getBoolean("ModuleMaskV2")) {
+                moduleEnabledMask |= ~0x7F; // enable newly added T0-T5 modules on migrated worlds
+            }
+        } else {
+            moduleEnabledMask = ~0;
+        }
         shieldColorRgb = tag.contains("ShieldColor") ? tag.getInt("ShieldColor") : 0x00E5FF;
+        coreId = tag.hasUUID("CoreId") ? tag.getUUID("CoreId") : UUID.randomUUID();
+        microBreachTicks = tag.getInt("MicroBreachTicks");
         shieldShapeMode = tag.getInt("ShieldShape");
+        circuitEnabledMask = tag.contains("CircuitMask") ? (tag.getInt("CircuitMask") & 0xF) : 0b1111;
+        blackoutActive = tag.getBoolean("Blackout");
+        hadPowerOnce = tag.getBoolean("HadPowerOnce");
         if (tag.hasUUID("Owner")) ownerUuid = tag.getUUID("Owner");
 
         allies.clear();
@@ -1184,6 +2170,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         selfDestruct.save(tag);
+        droneBuildQueue.save(tag, registries);
         saveCoreFields(tag, registries);
         ListTag dummies = new ListTag();
         for (BlockPos p : dummyPositions) {
@@ -1194,12 +2181,20 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             dummies.add(dt);
         }
         tag.put("Dummies", dummies);
+
+        CompoundTag graceTag = new CompoundTag();
+        for (var entry : deathGraceUntil.entrySet()) {
+            graceTag.putLong(entry.getKey().toString(), entry.getValue());
+        }
+        tag.put("DeathGrace", graceTag);
+        tag.putBoolean("SkyGateOpen", skyGateOpen);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         selfDestruct.load(tag);
+        droneBuildQueue.load(tag, registries);
         loadCoreFields(tag, registries);
         dummyPositions.clear();
         ListTag dummies = tag.getList("Dummies", Tag.TAG_COMPOUND);
@@ -1207,6 +2202,16 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             CompoundTag dt = dummies.getCompound(i);
             dummyPositions.add(new BlockPos(dt.getInt("X"), dt.getInt("Y"), dt.getInt("Z")));
         }
+        deathGraceUntil.clear();
+        if (tag.contains("DeathGrace", Tag.TAG_COMPOUND)) {
+            CompoundTag graceTag = tag.getCompound("DeathGrace");
+            for (String key : graceTag.getAllKeys()) {
+                try {
+                    deathGraceUntil.put(UUID.fromString(key), graceTag.getLong(key));
+                } catch (Exception ignored) {}
+            }
+        }
+        skyGateOpen = tag.getBoolean("SkyGateOpen");
     }
 
     @Override
@@ -1230,17 +2235,111 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         return droneBuildQueue;
     }
 
+    public int getMaxBuilderDrones() {
+        return Math.min(2, 1 + this.tier) + 2 * countModule(ModuleType.DRONE_BAY);
+    }
+
+    public int spawnBuilderDrones(ServerLevel sl, int maxNewSpawns) {
+        if (isInoperable() || maxNewSpawns <= 0) return 0;
+        double scanR = getShieldRadius() + 16.0D;
+        List<com.basenexus.entity.NexusDroneEntity> builders = sl.getEntitiesOfClass(
+                com.basenexus.entity.NexusDroneEntity.class,
+                new AABB(worldPosition).inflate(scanR),
+                d -> d.isAlive() && d.getRole() == com.basenexus.entity.NexusDroneEntity.Role.BUILDER
+        );
+        int maxBuilders = getMaxBuilderDrones();
+        int missing = Math.max(0, maxBuilders - builders.size());
+        int toSpawn = Math.min(missing, maxNewSpawns);
+        int spawned = 0;
+        for (int i = 0; i < toSpawn; i++) {
+            com.basenexus.entity.NexusDroneEntity drone = BaseNexusMod.NEXUS_DRONE_ENTITY.get().create(sl);
+            if (drone != null) {
+                drone.setRole(com.basenexus.entity.NexusDroneEntity.Role.BUILDER);
+                drone.setHomeCorePos(worldPosition);
+                double ang = (Math.PI * 2.0D * i) / Math.max(1, toSpawn);
+                double spawnR = 5.0D + this.tier * 0.65D;
+                double spawnY = worldPosition.getY() + 6.5D + (this.tier >= 4 ? 2.5D : 0.0D);
+                drone.moveTo(worldPosition.getX() + 0.5D + Math.cos(ang) * spawnR,
+                        spawnY,
+                        worldPosition.getZ() + 0.5D + Math.sin(ang) * spawnR,
+                        0.0F, 0.0F);
+                sl.addFreshEntity(drone);
+                spawned++;
+            }
+        }
+        return spawned;
+    }
+
+    public void applyPostAbortPenalties(ServerLevel sl, float elapsedFraction) {
+        float p = Math.max(0.0F, Math.min(1.0F, elapsedFraction));
+        // 1. Core HP damage proportional to p (clamped to >= 25% MaxCoreHp so abort never leaves HP <= 0)
+        float minPostAbortHp = getMaxCoreHp() * 0.25F;
+        float hpLoss = getMaxCoreHp() * (0.15F + 0.55F * p);
+        this.coreHp = Math.max(minPostAbortHp, this.coreHp - hpLoss);
+        if (this.coreState == CoreState.BROKEN) {
+            this.coreState = CoreState.OPERATIONAL;
+        }
+        // 2. Stabilizer damage proportional to p (persists until long repair)
+        this.stabilizerDamage = Math.max(this.stabilizerDamage, Math.min(1.0F, 0.25F + 0.75F * p));
+        this.overloaded = true;
+        // 3. Burn 50-100% FE buffer proportional to p
+        float burnFrac = 0.50F + 0.50F * p;
+        this.energyStored = Math.max(0, Math.round(this.energyStored * (1.0F - burnFrac)));
+        // 4. Lock shield for 2-10 minutes (2400..12000 ticks) proportional to p; core takes 2.5x damage during this time
+        int lockTicks = Math.round((2400.0F + 9600.0F * p) * BaseNexusConfig.COOLDOWN_MULT.get().floatValue());
+        this.postAbortCooldownTicks = Math.max(this.postAbortCooldownTicks, Math.max(200, lockTicks));
+        this.shieldActive = false;
+        this.shieldHp = 0.0F;
+        this.overheatProgress = Math.max(this.overheatProgress, 40.0F + 55.0F * p);
+        this.postAbortReportDelayTicks = 70; // Play abort_damage_report.wav 3.5s after abort.wav
+
+        // 5. At p > 0.75, chance to burn out one installed module
+        if (p > 0.75F && sl.random.nextFloat() < (0.35F + (p - 0.75F) * 2.0F)) {
+            List<Integer> occupied = new ArrayList<>();
+            for (int i = 0; i < modules.getContainerSize(); i++) {
+                if (!modules.getItem(i).isEmpty()) occupied.add(i);
+            }
+            if (!occupied.isEmpty()) {
+                int idx = occupied.get(sl.random.nextInt(occupied.size()));
+                ItemStack burned = modules.getItem(idx);
+                modules.setItem(idx, ItemStack.EMPTY);
+                notifyAllies(sl, Component.literal("§4[ПЕРЕГРУЗКА]: §cМодуль §e" + burned.getHoverName().getString() + " §cсгорел при экстренной отмене!"));
+            }
+        }
+
+        double cx = worldPosition.getX() + 0.5D;
+        double cy = worldPosition.getY() + 1.2D;
+        double cz = worldPosition.getZ() + 0.5D;
+        sl.sendParticles(ParticleTypes.LARGE_SMOKE, cx, cy, cz, 30, 1.2, 1.5, 1.2, 0.04);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx, cy, cz, 35, 1.4, 1.6, 1.4, 0.14);
+        markDirtyAndSync();
+    }
+
+    public void applyActiveCooling(float heatReduction, int extraCooldownTicks) {
+        if (level != null && (heatReduction > 0.0F || extraCooldownTicks > 0)) {
+            this.lastActiveCoolingTick = level.getGameTime();
+        }
+        if (heatReduction > 0.0F && overheatProgress > 0.0F) {
+            overheatProgress = Math.max(0.0F, overheatProgress - heatReduction);
+            setChanged();
+        }
+        if (overheatCooldownTicks > 1 && extraCooldownTicks > 0) {
+            overheatCooldownTicks = Math.max(1, overheatCooldownTicks - extraCooldownTicks);
+            setChanged();
+        }
+    }
+
     public void triggerSelfDestruct(net.minecraft.server.level.ServerPlayer sp) {
         if (level instanceof net.minecraft.server.level.ServerLevel sl) {
             selfDestruct.armOrConfirm(sp, sl, worldPosition);
-            setChanged();
+            markDirtyAndSync();
         }
     }
 
     public void abortSelfDestruct(net.minecraft.server.level.ServerPlayer sp) {
         if (level instanceof net.minecraft.server.level.ServerLevel sl) {
-            selfDestruct.abort(sp, sl, worldPosition);
-            setChanged();
+            selfDestruct.abort(sp, sl, worldPosition, this);
+            markDirtyAndSync();
         }
     }
 
@@ -1250,13 +2349,21 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
 
-    public void forceDetonationBroken(net.minecraft.server.level.ServerLevel sl, BlockPos pos) {
+    public void forceDetonationDestroyed(ServerLevel sl, BlockPos pos) {
+        this.coreState = CoreState.DESTROYED;
         this.coreHp = 0.0F;
         this.shieldHp = 0.0F;
         this.shieldActive = false;
         this.energyStored = 0;
         this.overloaded = true;
-        this.overheatCooldownTicks = 600;
+        this.overheatCooldownTicks = 0;
+        this.emergencyRepairTicks = 0;
+        this.backupChargeTicks = 0;
+        this.invulnerableTicks = 0;
+        // Destroy installed modules in meltdown
+        for (int i = 0; i < modules.getContainerSize(); i++) {
+            modules.setItem(i, ItemStack.EMPTY);
+        }
         // Lock & drop all linked shield gates
         for (ShieldGateBlockEntity gate : BaseCoreRegistry.getGates(sl)) {
             if (pos.equals(gate.getCorePos())) {
@@ -1264,8 +2371,9 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 gate.setOpenRemote(false);
             }
         }
-        setChanged();
-        if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        // Rebuild footprint as cratered pedestal only
+        assembleMultiblock();
+        markDirtyAndSync();
     }
 
 }

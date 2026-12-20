@@ -1,0 +1,268 @@
+{
+    "multipart":  [
+                      {
+                          "when":  {
+                                       "north":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_panel_north"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "north":  "false",
+                                       "up":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_north_up"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "north":  "false",
+                                       "down":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_north_down"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "north":  "false",
+                                       "east":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_north_east"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "north":  "false",
+                                       "west":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_north_west"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "south":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_panel_south"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "south":  "false",
+                                       "up":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_south_up"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "south":  "false",
+                                       "down":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_south_down"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "south":  "false",
+                                       "east":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_south_east"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "south":  "false",
+                                       "west":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_south_west"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "east":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_panel_east"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "east":  "false",
+                                       "up":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_east_up"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "east":  "false",
+                                       "down":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_east_down"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "east":  "false",
+                                       "north":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_east_north"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "east":  "false",
+                                       "south":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_east_south"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "west":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_panel_west"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "west":  "false",
+                                       "up":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_west_up"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "west":  "false",
+                                       "down":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_west_down"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "west":  "false",
+                                       "north":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_west_north"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "west":  "false",
+                                       "south":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_west_south"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "up":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_panel_up"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "up":  "false",
+                                       "north":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_up_north"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "up":  "false",
+                                       "south":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_up_south"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "up":  "false",
+                                       "east":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_up_east"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "up":  "false",
+                                       "west":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_up_west"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "down":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_panel_down"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "down":  "false",
+                                       "north":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_down_north"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "down":  "false",
+                                       "south":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_down_south"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "down":  "false",
+                                       "east":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_down_east"
+                                    }
+                      },
+                      {
+                          "when":  {
+                                       "down":  "false",
+                                       "west":  "false"
+                                   },
+                          "apply":  {
+                                        "model":  "basenexus:block/modular_nexus_capacitor_frame_down_west"
+                                    }
+                      }
+                  ]
+}

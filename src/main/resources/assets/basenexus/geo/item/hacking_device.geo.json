@@ -1,0 +1,423 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.basenexus.hacking_device",
+        "texture_width": 64,
+        "texture_height": 64,
+        "visible_bounds_width": 1.0,
+        "visible_bounds_height": 1.5,
+        "visible_bounds_offset": [
+          0,
+          0.5,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "chassis",
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -4,
+                2,
+                -1.25
+              ],
+              "size": [
+                8,
+                10,
+                2.5
+              ],
+              "uv": {
+                "north": {
+                  "uv": [
+                    4,
+                    4
+                  ],
+                  "uv_size": [
+                    8,
+                    10
+                  ]
+                },
+                "south": {
+                  "uv": [
+                    15,
+                    4
+                  ],
+                  "uv_size": [
+                    8,
+                    10
+                  ]
+                },
+                "east": {
+                  "uv": [
+                    12,
+                    4
+                  ],
+                  "uv_size": [
+                    3,
+                    10
+                  ]
+                },
+                "west": {
+                  "uv": [
+                    1,
+                    4
+                  ],
+                  "uv_size": [
+                    3,
+                    10
+                  ]
+                },
+                "up": {
+                  "uv": [
+                    4,
+                    1
+                  ],
+                  "uv_size": [
+                    8,
+                    3
+                  ]
+                },
+                "down": {
+                  "uv": [
+                    12,
+                    1
+                  ],
+                  "uv_size": [
+                    8,
+                    3
+                  ]
+                }
+              }
+            },
+            {
+              "origin": [
+                -3,
+                5.5,
+                -1.55
+              ],
+              "size": [
+                6,
+                5,
+                0.6
+              ],
+              "uv": {
+                "north": {
+                  "uv": [
+                    27,
+                    2
+                  ],
+                  "uv_size": [
+                    6,
+                    5
+                  ]
+                },
+                "south": {
+                  "uv": [
+                    34,
+                    2
+                  ],
+                  "uv_size": [
+                    6,
+                    5
+                  ]
+                },
+                "east": {
+                  "uv": [
+                    33,
+                    2
+                  ],
+                  "uv_size": [
+                    1,
+                    5
+                  ]
+                },
+                "west": {
+                  "uv": [
+                    26,
+                    2
+                  ],
+                  "uv_size": [
+                    1,
+                    5
+                  ]
+                },
+                "up": {
+                  "uv": [
+                    27,
+                    1
+                  ],
+                  "uv_size": [
+                    6,
+                    1
+                  ]
+                },
+                "down": {
+                  "uv": [
+                    33,
+                    1
+                  ],
+                  "uv_size": [
+                    6,
+                    1
+                  ]
+                }
+              }
+            },
+            {
+              "origin": [
+                -2,
+                -1,
+                -1
+              ],
+              "size": [
+                4,
+                3,
+                2
+              ],
+              "uv": {
+                "north": {
+                  "uv": [
+                    44,
+                    3
+                  ],
+                  "uv_size": [
+                    4,
+                    3
+                  ]
+                },
+                "south": {
+                  "uv": [
+                    50,
+                    3
+                  ],
+                  "uv_size": [
+                    4,
+                    3
+                  ]
+                },
+                "east": {
+                  "uv": [
+                    48,
+                    3
+                  ],
+                  "uv_size": [
+                    2,
+                    3
+                  ]
+                },
+                "west": {
+                  "uv": [
+                    42,
+                    3
+                  ],
+                  "uv_size": [
+                    2,
+                    3
+                  ]
+                },
+                "up": {
+                  "uv": [
+                    44,
+                    1
+                  ],
+                  "uv_size": [
+                    4,
+                    2
+                  ]
+                },
+                "down": {
+                  "uv": [
+                    48,
+                    1
+                  ],
+                  "uv_size": [
+                    4,
+                    2
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "antenna_left",
+          "parent": "chassis",
+          "pivot": [
+            -2.5,
+            12,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -3.2,
+                12,
+                -0.5
+              ],
+              "size": [
+                1.2,
+                5,
+                1.2
+              ],
+              "uv": {
+                "north": {
+                  "uv": [
+                    2,
+                    19
+                  ],
+                  "uv_size": [
+                    1,
+                    5
+                  ]
+                },
+                "south": {
+                  "uv": [
+                    4,
+                    19
+                  ],
+                  "uv_size": [
+                    1,
+                    5
+                  ]
+                },
+                "east": {
+                  "uv": [
+                    3,
+                    19
+                  ],
+                  "uv_size": [
+                    1,
+                    5
+                  ]
+                },
+                "west": {
+                  "uv": [
+                    1,
+                    19
+                  ],
+                  "uv_size": [
+                    1,
+                    5
+                  ]
+                },
+                "up": {
+                  "uv": [
+                    2,
+                    18
+                  ],
+                  "uv_size": [
+                    1,
+                    1
+                  ]
+                },
+                "down": {
+                  "uv": [
+                    3,
+                    18
+                  ],
+                  "uv_size": [
+                    1,
+                    1
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "antenna_right",
+          "parent": "chassis",
+          "pivot": [
+            2.5,
+            12,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                2.0,
+                12,
+                -0.5
+              ],
+              "size": [
+                1.2,
+                5,
+                1.2
+              ],
+              "uv": {
+                "north": {
+                  "uv": [
+                    11,
+                    19
+                  ],
+                  "uv_size": [
+                    1,
+                    5
+                  ]
+                },
+                "south": {
+                  "uv": [
+                    13,
+                    19
+                  ],
+                  "uv_size": [
+                    1,
+                    5
+                  ]
+                },
+                "east": {
+                  "uv": [
+                    12,
+                    19
+                  ],
+                  "uv_size": [
+                    1,
+                    5
+                  ]
+                },
+                "west": {
+                  "uv": [
+                    10,
+                    19
+                  ],
+                  "uv_size": [
+                    1,
+                    5
+                  ]
+                },
+                "up": {
+                  "uv": [
+                    11,
+                    18
+                  ],
+                  "uv_size": [
+                    1,
+                    1
+                  ]
+                },
+                "down": {
+                  "uv": [
+                    12,
+                    18
+                  ],
+                  "uv_size": [
+                    1,
+                    1
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
