@@ -1,0 +1,7 @@
+{
+  "parent": "basenexus:block/modular_panel_south",
+  "textures": {
+    "tex": "basenexus:block/energy_collector",
+    "particle": "basenexus:block/energy_collector"
+  }
+}

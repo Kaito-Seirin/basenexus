@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "DKD",
+    "NUN",
+    "DDD"
+  ],
+  "key": {
+    "D": {
+      "item": "minecraft:diamond"
+    },
+    "K": {
+      "item": "basenexus:nexus_relic_key"
+    },
+    "N": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "U": {
+      "item": "basenexus:core_upgrader_t2"
+    }
+  },
+  "result": {
+    "id": "basenexus:core_upgrader_t3",
+    "count": 1
+  }
+}

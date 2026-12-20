@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "basenexus:base_core",
+    "basenexus:nexus_dummy",
+    "basenexus:shield_gate",
+    "basenexus:control_terminal",
+    "basenexus:kinetic_input"
+  ]
+}

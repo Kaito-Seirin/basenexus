@@ -1,0 +1,18 @@
+{
+  "replace": false,
+  "values": [
+    "basenexus:base_core",
+    "basenexus:nexus_dummy",
+    "basenexus:shield_gate",
+    "basenexus:control_terminal",
+    "basenexus:kinetic_input",
+    "basenexus:telemetry_monitor",
+    "basenexus:energy_collector",
+    "basenexus:nexus_capacitor",
+    "basenexus:energy_floor_plate",
+    "basenexus:sensor_radar",
+    "basenexus:holo_tactical_table",
+    "basenexus:energy_cable",
+    "basenexus:power_pylon"
+  ]
+}

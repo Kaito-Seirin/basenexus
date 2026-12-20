@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "basenexus:block/control_terminal"
+    },
+    "facing=south": {
+      "model": "basenexus:block/control_terminal",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "basenexus:block/control_terminal",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "basenexus:block/control_terminal",
+      "y": 90
+    }
+  }
+}

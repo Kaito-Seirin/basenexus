@@ -1,0 +1,7 @@
+{
+  "parent": "basenexus:block/modular_frame_south_east",
+  "textures": {
+    "tex": "basenexus:block/nexus_capacitor",
+    "particle": "basenexus:block/nexus_capacitor"
+  }
+}

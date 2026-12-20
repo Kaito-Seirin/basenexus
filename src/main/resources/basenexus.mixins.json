@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.basenexus.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "RtsCameraMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

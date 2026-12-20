@@ -1,0 +1,40 @@
+{
+  "siren_alarm": {
+    "sounds": [
+      "basenexus:siren_alarm"
+    ]
+  },
+  "shield_hum": {
+    "sounds": [
+      "basenexus:shield_hum"
+    ]
+  },
+  "shield_disable": {
+    "sounds": [
+      "basenexus:shield_disable"
+    ]
+  },
+  "mob_teleport": {
+    "sounds": [
+      "basenexus:mob_teleport"
+    ]
+  },
+  "gate_open": {
+    "sounds": [
+      "basenexus:gate_open"
+    ]
+  },
+  "gate_close": {
+    "sounds": [
+      "basenexus:gate_close"
+    ]
+  },
+  "self_destruct": {
+    "sounds": [
+      {
+        "name": "basenexus:self_destruct",
+        "stream": true
+      }
+    ]
+  }
+}

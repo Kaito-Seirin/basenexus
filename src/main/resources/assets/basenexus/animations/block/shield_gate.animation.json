@@ -1,0 +1,55 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.shield_gate.closed": {
+      "loop": true,
+      "animation_length": 2.0,
+      "bones": {
+        "gate_emitters": {
+          "scale": {
+            "0.0": [
+              1,
+              1,
+              1
+            ],
+            "1.0": [
+              1.02,
+              1.0,
+              1.02
+            ],
+            "2.0": [
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      }
+    },
+    "animation.shield_gate.open": {
+      "loop": true,
+      "animation_length": 2.0,
+      "bones": {
+        "gate_emitters": {
+          "scale": {
+            "0.0": [
+              0.95,
+              1,
+              0.95
+            ],
+            "1.0": [
+              0.98,
+              1,
+              0.98
+            ],
+            "2.0": [
+              0.95,
+              1,
+              0.95
+            ]
+          }
+        }
+      }
+    }
+  }
+}

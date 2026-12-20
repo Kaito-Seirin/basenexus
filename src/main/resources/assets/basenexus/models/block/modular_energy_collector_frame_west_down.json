@@ -1,0 +1,7 @@
+{
+  "parent": "basenexus:block/modular_frame_west_down",
+  "textures": {
+    "tex": "basenexus:block/energy_collector",
+    "particle": "basenexus:block/energy_collector"
+  }
+}

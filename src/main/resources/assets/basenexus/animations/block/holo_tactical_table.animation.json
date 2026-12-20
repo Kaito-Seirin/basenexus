@@ -1,0 +1,30 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.holo_tactical_table.idle": {
+      "loop": true,
+      "animation_length": 4.0,
+      "bones": {
+        "table_top": {
+          "scale": {
+            "0.0": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "2.0": [
+              1.01,
+              1.02,
+              1.01
+            ],
+            "4.0": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        }
+      }
+    }
+  }
+}

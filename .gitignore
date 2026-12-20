@@ -1,0 +1,8 @@
+.gradle/
+.toolchain/
+build/
+*.jar
+Новая папка/
+Новая папка.zip
+444.txt
+Текстовый документ*.txt

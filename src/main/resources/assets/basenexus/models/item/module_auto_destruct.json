@@ -1,0 +1,8 @@
+{
+  "parent": "basenexus:item/module_3d_base",
+  "textures": {
+    "core": "basenexus:item/module_emergency",
+    "particle": "basenexus:item/module_emergency",
+    "layer0": "basenexus:item/module_auto_destruct"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "basenexus:block/shield_gate"
+    },
+    "facing=south": {
+      "model": "basenexus:block/shield_gate",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "basenexus:block/shield_gate",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "basenexus:block/shield_gate",
+      "y": 90
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "basenexus:item/upgrader_3d_base",
+  "textures": {
+    "core": "basenexus:item/core_upgrader_t2",
+    "particle": "basenexus:item/core_upgrader_t2"
+  }
+}

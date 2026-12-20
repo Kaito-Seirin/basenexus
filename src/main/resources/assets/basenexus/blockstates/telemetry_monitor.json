@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "basenexus:block/telemetry_monitor"
+    }
+  }
+}

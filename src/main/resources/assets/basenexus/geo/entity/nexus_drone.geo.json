@@ -1,0 +1,490 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.nexus_drone",
+        "texture_width": 64,
+        "texture_height": 64,
+        "visible_bounds_width": 2.0,
+        "visible_bounds_height": 1.5,
+        "visible_bounds_offset": [
+          0,
+          0.35,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [
+            0,
+            4,
+            0
+          ]
+        },
+        {
+          "name": "body",
+          "parent": "root",
+          "pivot": [
+            0,
+            4,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -4,
+                2,
+                -5
+              ],
+              "size": [
+                8,
+                4,
+                10
+              ],
+              "uv": [
+                0,
+                32
+              ],
+              "inflate": 0.0
+            },
+            {
+              "origin": [
+                -3,
+                6,
+                -3
+              ],
+              "size": [
+                6,
+                1,
+                6
+              ],
+              "uv": [
+                4,
+                24
+              ],
+              "inflate": 0.0
+            }
+          ]
+        },
+        {
+          "name": "visor",
+          "parent": "body",
+          "pivot": [
+            0,
+            4,
+            -5
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -3,
+                3,
+                -5.2
+              ],
+              "size": [
+                6,
+                2,
+                1
+              ],
+              "uv": [
+                32,
+                34
+              ],
+              "inflate": 0.05
+            }
+          ]
+        },
+        {
+          "name": "cargo_pod",
+          "parent": "body",
+          "pivot": [
+            0,
+            2,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -2,
+                0.5,
+                -2
+              ],
+              "size": [
+                4,
+                1.5,
+                4
+              ],
+              "uv": [
+                40,
+                44
+              ],
+              "inflate": 0.0
+            }
+          ]
+        },
+        {
+          "name": "arm_fl",
+          "parent": "body",
+          "pivot": [
+            -4,
+            4,
+            -3
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -10,
+                3.5,
+                -4
+              ],
+              "size": [
+                6,
+                1.2,
+                2
+              ],
+              "uv": [
+                2,
+                12
+              ],
+              "inflate": 0.0
+            },
+            {
+              "origin": [
+                -10.5,
+                3.2,
+                -5.5
+              ],
+              "size": [
+                2,
+                2.2,
+                2
+              ],
+              "uv": [
+                8,
+                12
+              ],
+              "inflate": 0.0
+            }
+          ]
+        },
+        {
+          "name": "rotor_fl",
+          "parent": "arm_fl",
+          "pivot": [
+            -9.5,
+            5.6,
+            -4.5
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -13.5,
+                5.5,
+                -5
+              ],
+              "size": [
+                8,
+                0.4,
+                1
+              ],
+              "uv": [
+                46,
+                58
+              ],
+              "inflate": 0.0
+            },
+            {
+              "origin": [
+                -10,
+                5.5,
+                -8.5
+              ],
+              "size": [
+                1,
+                0.4,
+                8
+              ],
+              "uv": [
+                46,
+                58
+              ],
+              "inflate": 0.0
+            }
+          ]
+        },
+        {
+          "name": "arm_fr",
+          "parent": "body",
+          "pivot": [
+            4,
+            4,
+            -3
+          ],
+          "cubes": [
+            {
+              "origin": [
+                4,
+                3.5,
+                -4
+              ],
+              "size": [
+                6,
+                1.2,
+                2
+              ],
+              "uv": [
+                2,
+                12
+              ],
+              "inflate": 0.0
+            },
+            {
+              "origin": [
+                8.5,
+                3.2,
+                -5.5
+              ],
+              "size": [
+                2,
+                2.2,
+                2
+              ],
+              "uv": [
+                8,
+                12
+              ],
+              "inflate": 0.0
+            }
+          ]
+        },
+        {
+          "name": "rotor_fr",
+          "parent": "arm_fr",
+          "pivot": [
+            9.5,
+            5.6,
+            -4.5
+          ],
+          "cubes": [
+            {
+              "origin": [
+                5.5,
+                5.5,
+                -5
+              ],
+              "size": [
+                8,
+                0.4,
+                1
+              ],
+              "uv": [
+                46,
+                58
+              ],
+              "inflate": 0.0
+            },
+            {
+              "origin": [
+                9,
+                5.5,
+                -8.5
+              ],
+              "size": [
+                1,
+                0.4,
+                8
+              ],
+              "uv": [
+                46,
+                58
+              ],
+              "inflate": 0.0
+            }
+          ]
+        },
+        {
+          "name": "arm_bl",
+          "parent": "body",
+          "pivot": [
+            -4,
+            4,
+            3
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -10,
+                3.5,
+                2
+              ],
+              "size": [
+                6,
+                1.2,
+                2
+              ],
+              "uv": [
+                2,
+                12
+              ],
+              "inflate": 0.0
+            },
+            {
+              "origin": [
+                -10.5,
+                3.2,
+                3.5
+              ],
+              "size": [
+                2,
+                2.2,
+                2
+              ],
+              "uv": [
+                8,
+                12
+              ],
+              "inflate": 0.0
+            }
+          ]
+        },
+        {
+          "name": "rotor_bl",
+          "parent": "arm_bl",
+          "pivot": [
+            -9.5,
+            5.6,
+            4.5
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -13.5,
+                5.5,
+                4
+              ],
+              "size": [
+                8,
+                0.4,
+                1
+              ],
+              "uv": [
+                46,
+                58
+              ],
+              "inflate": 0.0
+            },
+            {
+              "origin": [
+                -10,
+                5.5,
+                0.5
+              ],
+              "size": [
+                1,
+                0.4,
+                8
+              ],
+              "uv": [
+                46,
+                58
+              ],
+              "inflate": 0.0
+            }
+          ]
+        },
+        {
+          "name": "arm_br",
+          "parent": "body",
+          "pivot": [
+            4,
+            4,
+            3
+          ],
+          "cubes": [
+            {
+              "origin": [
+                4,
+                3.5,
+                2
+              ],
+              "size": [
+                6,
+                1.2,
+                2
+              ],
+              "uv": [
+                2,
+                12
+              ],
+              "inflate": 0.0
+            },
+            {
+              "origin": [
+                8.5,
+                3.2,
+                3.5
+              ],
+              "size": [
+                2,
+                2.2,
+                2
+              ],
+              "uv": [
+                8,
+                12
+              ],
+              "inflate": 0.0
+            }
+          ]
+        },
+        {
+          "name": "rotor_br",
+          "parent": "arm_br",
+          "pivot": [
+            9.5,
+            5.6,
+            4.5
+          ],
+          "cubes": [
+            {
+              "origin": [
+                5.5,
+                5.5,
+                4
+              ],
+              "size": [
+                8,
+                0.4,
+                1
+              ],
+              "uv": [
+                46,
+                58
+              ],
+              "inflate": 0.0
+            },
+            {
+              "origin": [
+                9,
+                5.5,
+                0.5
+              ],
+              "size": [
+                1,
+                0.4,
+                8
+              ],
+              "uv": [
+                46,
+                58
+              ],
+              "inflate": 0.0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
