@@ -23,6 +23,7 @@ import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -54,6 +55,8 @@ public class ArkBeaconBlockEntity extends BlockEntity implements GeoBlockEntity 
     private UUID turret1Uuid;
     @Nullable
     private UUID turret2Uuid;
+    @Nullable
+    private UUID targetPlayerUuid;
     private boolean active = false;
     private int activeTicks = 0;
     private int cooldownTicks = 0;
@@ -108,22 +111,52 @@ public class ArkBeaconBlockEntity extends BlockEntity implements GeoBlockEntity 
             return;
         }
 
-        // Verify ownership & available drones if core is currently loaded
+        // Verify ownership & available drones (even when linkedCorePos is unloaded >256 blocks away)
         if (sl.isLoaded(linkedCorePos) && sl.getBlockEntity(linkedCorePos) instanceof BaseCoreBlockEntity core) {
             if (!core.isOwnerOrAlly(player.getUUID())) {
                 player.displayClientMessage(Component.literal("§c[Маяк «Ковчег»]: Доступ запрещён! Вы не союзник привязанного Ядра."), true);
                 return;
             }
-            if (!player.isCreative()) {
-                int dockedEvacuators = countDockedEvacuators(sl, linkedCorePos, 128.0D);
-                int activeEvacuators = sl.getEntitiesOfClass(NexusDroneEntity.class,
-                        new AABB(linkedCorePos).inflate(128.0D),
-                        d -> d.isAlive() && !d.isArkEvacActive() && d.getRole() == NexusDroneEntity.Role.EVACUATOR).size();
-                int droneBays = core.countModule(BaseModuleItem.ModuleType.DRONE_BAY);
-                if (dockedEvacuators + activeEvacuators + droneBays <= 0) {
-                    player.displayClientMessage(Component.literal(
-                            "§c[Маяк «Ковчег»]: Требуется Дрон-Эвакуатор! Поместите ядро эвакуатора в Ангар дронов T3 или установите модуль «Ангар дронов» в Ядро."), true);
-                    return;
+            int totalEvacuators = countTotalEvacuators(sl, linkedCorePos, core);
+            BaseCoreRegistry.updateCoreMeta(sl, linkedCorePos, core.getOwnerUuid(), core.getAllies(), totalEvacuators);
+            if (!player.isCreative() && totalEvacuators <= 0) {
+                player.displayClientMessage(Component.literal(
+                        "§c[Маяк «Ковчег»]: Требуется Дрон-Эвакуатор! Поместите ядро эвакуатора в Ангар дронов T3 или установите модуль «Ангар дронов» в Ядро."), true);
+                return;
+            }
+        } else {
+            BaseCoreRegistry.CoreMeta meta = BaseCoreRegistry.getCoreMeta(sl, linkedCorePos);
+            if (meta != null && !meta.isOwnerOrAlly(sl, player.getUUID())) {
+                player.displayClientMessage(Component.literal("§c[Маяк «Ковчег»]: Доступ запрещён! Вы не союзник привязанного Ядра."), true);
+                return;
+            }
+            if (meta == null || (!player.isCreative() && meta.evacuatorCount() <= 0)) {
+                ChunkPos coreChunk = new ChunkPos(linkedCorePos);
+                boolean wasForced = sl.getForcedChunks().contains(coreChunk.toLong());
+                if (!wasForced) {
+                    sl.setChunkForced(coreChunk.x, coreChunk.z, true);
+                }
+                try {
+                    sl.getChunk(coreChunk.x, coreChunk.z);
+                    if (!(sl.getBlockEntity(linkedCorePos) instanceof BaseCoreBlockEntity core)) {
+                        player.displayClientMessage(Component.literal("§c[Маяк «Ковчег»]: Привязанное Ядро Базы не найдено!"), true);
+                        return;
+                    }
+                    if (!core.isOwnerOrAlly(player.getUUID())) {
+                        player.displayClientMessage(Component.literal("§c[Маяк «Ковчег»]: Доступ запрещён! Вы не союзник привязанного Ядра."), true);
+                        return;
+                    }
+                    int totalEvacuators = countTotalEvacuators(sl, linkedCorePos, core);
+                    BaseCoreRegistry.updateCoreMeta(sl, linkedCorePos, core.getOwnerUuid(), core.getAllies(), totalEvacuators);
+                    if (!player.isCreative() && totalEvacuators <= 0) {
+                        player.displayClientMessage(Component.literal(
+                                "§c[Маяк «Ковчег»]: Требуется Дрон-Эвакуатор! Поместите ядро эвакуатора в Ангар дронов T3 или установите модуль «Ангар дронов» в Ядро."), true);
+                        return;
+                    }
+                } finally {
+                    if (!wasForced) {
+                        sl.setChunkForced(coreChunk.x, coreChunk.z, false);
+                    }
                 }
             }
         }
@@ -153,6 +186,7 @@ public class ArkBeaconBlockEntity extends BlockEntity implements GeoBlockEntity 
             this.activeDroneUuid = drone.getUUID();
         }
 
+        this.targetPlayerUuid = player.getUUID();
         this.active = true;
         this.activeTicks = 0;
         this.cooldownTicks = 100;
@@ -221,20 +255,39 @@ public class ArkBeaconBlockEntity extends BlockEntity implements GeoBlockEntity 
                 beacon.despawnTurrets(sl);
                 beacon.active = false;
                 beacon.activeDroneUuid = null;
+                beacon.targetPlayerUuid = null;
                 sl.removeBlock(pos, false);
                 return;
             }
 
             if ((!droneAlive && beacon.activeTicks >= 20) || beacon.activeTicks > 2600) {
+                if (!droneAlive && beacon.activeTicks >= 20 && beacon.targetPlayerUuid != null) {
+                    Player target = sl.getPlayerByUUID(beacon.targetPlayerUuid);
+                    if (target != null) {
+                        Component msg = Component.literal("§c[Маяк «Ковчег»]: Дрон-эвакуатор уничтожен в полёте!");
+                        target.displayClientMessage(msg, false);
+                        target.displayClientMessage(msg, true);
+                    }
+                }
                 beacon.despawnTurrets(sl);
                 beacon.active = false;
                 beacon.activeDroneUuid = null;
+                beacon.targetPlayerUuid = null;
                 sl.sendParticles(ParticleTypes.EXPLOSION, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, 4, 0.3, 0.3, 0.3, 0.02);
                 sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5D, pos.getY() + 0.6D, pos.getZ() + 0.5D, 18, 0.4, 0.4, 0.4, 0.08);
                 sl.playSound(null, pos, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 0.8F, 1.3F);
                 sl.removeBlock(pos, false);
             }
         }
+    }
+
+    private static int countTotalEvacuators(ServerLevel sl, BlockPos corePos, BaseCoreBlockEntity core) {
+        int dockedEvacuators = countDockedEvacuators(sl, corePos, 128.0D);
+        int activeEvacuators = sl.getEntitiesOfClass(NexusDroneEntity.class,
+                new AABB(corePos).inflate(128.0D),
+                d -> d.isAlive() && !d.isArkEvacActive() && d.getRole() == NexusDroneEntity.Role.EVACUATOR).size();
+        int droneBays = core.countModule(BaseModuleItem.ModuleType.DRONE_BAY);
+        return dockedEvacuators + activeEvacuators + droneBays;
     }
 
     private static int countDockedEvacuators(ServerLevel sl, BlockPos corePos, double radius) {
@@ -306,6 +359,7 @@ public class ArkBeaconBlockEntity extends BlockEntity implements GeoBlockEntity 
         if (activeDroneUuid != null) tag.putUUID("ActiveDrone", activeDroneUuid);
         if (turret1Uuid != null) tag.putUUID("Turret1", turret1Uuid);
         if (turret2Uuid != null) tag.putUUID("Turret2", turret2Uuid);
+        if (targetPlayerUuid != null) tag.putUUID("TargetPlayer", targetPlayerUuid);
         tag.putBoolean("Active", active);
         tag.putInt("ActiveTicks", activeTicks);
         tag.putInt("CooldownTicks", cooldownTicks);
@@ -318,6 +372,7 @@ public class ArkBeaconBlockEntity extends BlockEntity implements GeoBlockEntity 
         activeDroneUuid = tag.hasUUID("ActiveDrone") ? tag.getUUID("ActiveDrone") : null;
         turret1Uuid = tag.hasUUID("Turret1") ? tag.getUUID("Turret1") : null;
         turret2Uuid = tag.hasUUID("Turret2") ? tag.getUUID("Turret2") : null;
+        targetPlayerUuid = tag.hasUUID("TargetPlayer") ? tag.getUUID("TargetPlayer") : null;
         active = tag.getBoolean("Active");
         activeTicks = tag.getInt("ActiveTicks");
         cooldownTicks = tag.getInt("CooldownTicks");

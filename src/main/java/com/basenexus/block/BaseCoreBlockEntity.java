@@ -518,7 +518,11 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         return activeCore;
     }
     public boolean isBlackoutActive() { return blackoutActive; }
-    public boolean isCircuitEnabled(PowerCircuit c) { return !blackoutActive && (circuitEnabledMask & c.bit()) != 0; }
+    public boolean isCircuitEnabled(PowerCircuit c) {
+        if (blackoutActive || (circuitEnabledMask & c.bit()) == 0) return false;
+        if (c == PowerCircuit.INDUSTRY && siegeMode && !isOverdriveSiege()) return false;
+        return true;
+    }
     public float getStabilizerDamage() { return stabilizerDamage; }
     public int getPostAbortCooldownTicks() { return postAbortCooldownTicks; }
     public List<BlockPos> getDummyPositions() { return Collections.unmodifiableList(dummyPositions); }
@@ -688,6 +692,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     }
 
     public void setSiegeMode(boolean on) {
+        boolean wasOn = this.siegeMode;
         this.siegeMode = on;
         if (level instanceof ServerLevel sl) {
             for (ShieldGateBlockEntity gate : BaseCoreRegistry.getGates(sl)) {
@@ -698,6 +703,13 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                     } else {
                         gate.setAutoModeRemote(true);
                     }
+                }
+            }
+            if (on && !wasOn) {
+                sl.playSound(null, worldPosition, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 1.0F, 0.85F);
+                sl.playSound(null, worldPosition, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.65F, 0.65F);
+                if (isOverdriveSiege()) {
+                    sl.playSound(null, worldPosition, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.1F, 0.75F);
                 }
             }
         }
@@ -807,7 +819,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     public float getMaxShieldHp() {
         float base = TIER_MAX_SHIELD[Math.min(tier, MAX_TIER)];
         float mult = 1.0F + 0.35F * countModule(ModuleType.SHIELD_CAP);
-        if (siegeMode) {
+        if (isOverdriveSiege()) {
             mult *= 1.50F;
         }
         if (selfDestruct.isActive()) {
@@ -825,7 +837,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     public int getUpkeepFePerTick() {
         float mult = 1.0F;
         if (isOverdriveSiege()) mult += 0.65F;
-        else if (siegeMode) mult += 0.20F;
+        else if (siegeMode) mult += 0.45F;
         if (hasModule(ModuleType.STEALTH)) mult += 0.20F;
         if (hasModule(ModuleType.THORNS)) mult += 0.15F;
         mult += 0.30F * countModule(ModuleType.DRONE_BAY);
@@ -1240,13 +1252,8 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     }
 
     private boolean completeTierUpgrade(ServerLevel sl, int targetTier, @Nullable Player actor) {
-        this.upgradingToTier = 0;
-        this.upgradeTicksRemaining = 0;
-        this.upgradeTotalTicks = 0;
-
-        // T0 -> T1 auto-lift: move master block up 1 block and clear soft blocks in 3x2x3
+        // T0 -> T1 auto-lift: validate 3x2x3 clearance BEFORE clearing upgrade state
         if (this.tier == 0 && targetTier == 1) {
-            BlockPos newMasterPos = worldPosition.above();
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dy = 0; dy <= 1; dy++) {
                     for (int dz = -1; dz <= 1; dz++) {
@@ -1256,12 +1263,25 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                         if (!bs.isAir() && !bs.canBeReplaced()) {
                             if (actor != null) {
                                 actor.displayClientMessage(Component.literal("§cМесто заблокировано твёрдым блоком на " + check.toShortString()), true);
+                            } else {
+                                this.upgradeTicksRemaining = 20;
+                                notifyAllies(sl, Component.literal("§cУлучшение до T1 приостановлено: освободите 3×2×3 вокруг Ядра!"));
+                                markDirtyAndSync();
                             }
                             return false;
                         }
                     }
                 }
             }
+        }
+
+        this.upgradingToTier = 0;
+        this.upgradeTicksRemaining = 0;
+        this.upgradeTotalTicks = 0;
+
+        // T0 -> T1 auto-lift: move master block up 1 block and clear soft blocks in 3x2x3
+        if (this.tier == 0 && targetTier == 1) {
+            BlockPos newMasterPos = worldPosition.above();
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dy = 0; dy <= 1; dy++) {
                     for (int dz = -1; dz <= 1; dz++) {
@@ -1855,6 +1875,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 if (core.shieldHp < maxShield) {
                     float regenPerSec = TIER_REGEN_PER_SEC[Math.min(core.tier, MAX_TIER)];
                     if (overdriveSiege) regenPerSec *= 1.80F;
+                    else if (core.siegeMode) regenPerSec *= 0.50F;
                     if (core.silentRunningActive) regenPerSec *= 0.80F;
                     if (core.overloaded) regenPerSec *= 0.50F;
                     if (core.emergencyRepairTicks > 0) regenPerSec *= 0.80F;

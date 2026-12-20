@@ -3,6 +3,8 @@ package com.basenexus.item;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
@@ -56,6 +58,8 @@ public class LoreDataPadItem extends Item {
                 CompoundTag tag = new CompoundTag();
                 tag.putInt("LoreEntry", next);
                 stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+                level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 0.9F, 1.0F);
+                level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.5F, 1.15F);
                 player.displayClientMessage(Component.literal("§b[Дата-пад] §fЗапись переключена на #" + next), true);
             }
         }

@@ -328,17 +328,17 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
         double dy = wy - gy;
         if (dy < -0.05D || dy > gateHeight + 0.05D) return false;
 
-        Direction facing = getBlockState().getValue(ShieldGateBlock.FACING);
-        Direction tangent = facing.getClockWise();
-        double nx = facing.getStepX();
-        double nz = facing.getStepZ();
-        double tx = tangent.getStepX();
-        double tz = tangent.getStepZ();
+        double yaw = getYawToCore();
+        double nx = Math.cos(yaw);
+        double nz = Math.sin(yaw);
+        double tx = -nz;
+        double tz = nx;
 
         double rx = wx - gx;
         double rz = wz - gz;
         double radialDist = Math.abs(rx * nx + rz * nz);
-        double maxRadial = Math.max(2.5D, (gateWidth * gateWidth) / (4.0D * Math.max(4.0D, placedRadius)) + 1.75D);
+        double rSafe = Math.max(4.0D, placedRadius);
+        double maxRadial = Math.max(3.5D, (gateWidth * gateWidth) / (2.0D * rSafe) + (gateHeight * gateHeight) / (2.0D * rSafe) + 2.5D);
         if (radialDist > maxRadial) return false;
 
         double lateral = Math.abs(rx * tx + rz * tz);
@@ -425,6 +425,10 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
             player.displayClientMessage(Component.literal("§c[ПРОТОКОЛ «САРКОФАГ»] Шлюз заблокирован! Отключите Саркофаг в Терминале."), true);
             return;
         }
+        if (core != null && core.isSiegeMode() && !open) {
+            player.displayClientMessage(Component.literal("§6[ОСАДНЫЙ РЕЖИМ] §cШлюзы заблокированы! Отключите Осаду в Терминале."), true);
+            return;
+        }
 
         if (hasBioInfection(player)) {
             if (player instanceof ServerPlayer sp) {
@@ -454,7 +458,7 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
 
     public void setOpenRemote(boolean openState) {
         BaseCoreBlockEntity core = getLinkedCore();
-        if (openState && core != null && core.isSarcophagusActive()) {
+        if (openState && core != null && (core.isSarcophagusActive() || core.isSiegeMode())) {
             openState = false;
         }
         this.open = openState;

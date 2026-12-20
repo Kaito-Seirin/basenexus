@@ -5,12 +5,15 @@ import com.basenexus.block.NexusAiMemoryData;
 import com.basenexus.block.NexusDummyBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -108,6 +111,9 @@ public class CoreMemorySeedItem extends Item {
             stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
 
             core.triggerPhoenixDetonation(sl, player);
+            sl.playSound(null, pos, SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.0F, 1.2F);
+            sl.sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 24, 0.6, 0.7, 0.6, 0.06);
+            sl.sendParticles(ParticleTypes.PORTAL, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 32, 0.6, 0.7, 0.6, 0.15);
             player.displayClientMessage(Component.translatable("message.basenexus.phoenix.packed", core.getTier(), recipes.size()), false);
             return InteractionResult.CONSUME;
         } else {
@@ -129,6 +135,9 @@ public class CoreMemorySeedItem extends Item {
             if (restoredCore != null && !recipes.isEmpty()) {
                 NexusAiMemoryData.get(sl).unlockAll(restoredCore.getCoreId(), recipes);
             }
+            sl.playSound(null, pos, SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.0F, 0.9F);
+            sl.sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 30, 0.7, 0.8, 0.7, 0.08);
+            sl.sendParticles(ParticleTypes.PORTAL, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 40, 0.7, 0.8, 0.7, 0.2);
             if (!player.isCreative()) {
                 stack.shrink(1);
             } else {

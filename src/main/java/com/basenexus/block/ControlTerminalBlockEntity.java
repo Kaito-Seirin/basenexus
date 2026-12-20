@@ -73,9 +73,9 @@ public class ControlTerminalBlockEntity extends BlockEntity implements GeoBlockE
             case 16 -> {
                 core.setSiegeMode(!core.isSiegeMode());
                 if (core.isSiegeMode()) {
-                    sp.displayClientMessage(Component.literal(core.hasModule(BaseModuleItem.ModuleType.OVERDRIVE)
-                            ? "§c[Осада: Овердрайв] §aВКЛ (+80% реген, +40% скоростр. турелей, скачок FE, нагрев реактора!)"
-                            : "§6[Осадный режим] §aВКЛ (+35% броня щита, шлюзы заблокированы, без перегрева)"), true);
+                    sp.displayClientMessage(Component.literal(core.isOverdriveSiege()
+                            ? "§c[Осада: Овердрайв] §aВКЛ (+50% щит, +80% реген, +40% турели, нагрев реактора!)"
+                            : "§6[Осадный режим] §aВКЛ (+35% броня щита, -50% реген, +45% FE, шлюзы и пром. контур заблокированы)"), true);
                 } else {
                     sp.displayClientMessage(Component.literal("§6[Осадный режим] §7ВЫКЛ"), true);
                 }

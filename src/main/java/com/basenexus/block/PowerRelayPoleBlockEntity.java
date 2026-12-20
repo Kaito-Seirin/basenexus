@@ -448,6 +448,7 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
                 sl.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5D, topY, pos.getZ() + 0.5D, 14, 0.35, 0.35, 0.35, 0.04);
                 sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5D, topY, pos.getZ() + 0.5D, 18, 0.4, 0.4, 0.4, 0.08);
                 sl.playSound(null, pos, SoundEvents.REDSTONE_TORCH_BURNOUT, SoundSource.BLOCKS, 0.9F, 0.85F);
+                sl.playSound(null, pos, BaseNexusMod.SHIELD_DISABLE_SOUND.get(), SoundSource.BLOCKS, 0.4F, 0.9F);
                 be.lastOverloadWarnTick = sl.getGameTime();
                 be.warnNearbyAllies(sl, pos, "§cПерегрузка опоры ЛЭП — передача отключена на 10с! Замените на СН/ВН!");
                 be.setChanged();

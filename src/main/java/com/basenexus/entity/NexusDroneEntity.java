@@ -736,6 +736,7 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
                 evacCableTicks = 0;
                 evacStateTicks = 0;
                 sl.playSound(null, blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.NEUTRAL, 0.9F, 1.3F);
+                sl.playSound(null, blockPosition(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.NEUTRAL, 1.0F, 1.4F);
             }
             return;
         }
@@ -811,6 +812,8 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
                     }
                 }
                 sl.playSound(null, blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.NEUTRAL, 1.0F, 1.25F);
+                sl.playSound(null, blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.NEUTRAL, 1.1F, 0.65F);
+                sl.playSound(null, blockPosition(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.NEUTRAL, 0.9F, 1.5F);
                 setEvacPhase(EvacPhase.CARRYING_PLAYER);
                 evacStateTicks = 0;
             } else if (evacStateTicks >= 200) {

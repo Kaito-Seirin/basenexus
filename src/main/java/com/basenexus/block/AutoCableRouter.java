@@ -246,7 +246,8 @@ public final class AutoCableRouter {
         int dist = Math.max(Math.abs(dx), Math.abs(dz));
         if (dist <= 1 || dist > 96) return ROUTE_NONE;
 
-        int obstacles = countSurfaceObstacles(sl, start, targetPos);
+        boolean underground = isUndergroundCore(sl, corePos);
+        int obstacles = countSurfaceObstacles(sl, start, targetPos, underground);
         if (creative) {
             if (dist <= 16 && obstacles == 0) return ROUTE_SURFACE_CABLE;
             if (obstacles > 0 && dist <= 40) return ROUTE_UNDERGROUND;
@@ -285,16 +286,41 @@ public final class AutoCableRouter {
         return ROUTE_NONE;
     }
 
-    private static int countSurfaceObstacles(ServerLevel sl, BlockPos start, BlockPos target) {
+    private static boolean isUndergroundCore(ServerLevel sl, BlockPos corePos) {
+        int surfaceY = sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, corePos.getX(), corePos.getZ());
+        return corePos.getY() < surfaceY - 3;
+    }
+
+    private static int findLocalFloorY(ServerLevel sl, int x, int z, int refY) {
+        int[] offsets = {0, 1, -1, 2, -2, 3, -3, 4, -4};
+        for (int dy : offsets) {
+            int y = refY + dy;
+            BlockPos pos = new BlockPos(x, y, z);
+            if (!sl.isLoaded(pos)) continue;
+            BlockState st = sl.getBlockState(pos);
+            BlockPos below = pos.below();
+            BlockState belowSt = sl.getBlockState(below);
+            if (!isProtectedObstacle(sl, pos) && isNonSolidFoliage(sl, pos, st)
+                    && !belowSt.getCollisionShape(sl, below).isEmpty()) {
+                return y;
+            }
+        }
+        return refY;
+    }
+
+    private static int countSurfaceObstacles(ServerLevel sl, BlockPos start, BlockPos target, boolean underground) {
         int dx = target.getX() - start.getX();
         int dz = target.getZ() - start.getZ();
         int steps = Math.max(Math.abs(dx), Math.abs(dz));
         int count = 0;
+        int curY = start.getY();
         for (int i = 2; i < steps - 1; i++) {
             double f = i / (double) steps;
             int x = (int) Math.round(start.getX() + dx * f);
             int z = (int) Math.round(start.getZ() + dz * f);
-            int y = sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            int y = underground ? findLocalFloorY(sl, x, z, curY)
+                    : sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            curY = y;
             BlockPos surfacePos = new BlockPos(x, y, z);
             if (!sl.isLoaded(surfacePos) || sl.getBlockEntity(surfacePos) != null
                     || !isNonSolidFoliage(sl, surfacePos, sl.getBlockState(surfacePos))) {
@@ -360,6 +386,7 @@ public final class AutoCableRouter {
         List<BlockPos> placedTasks = new ArrayList<>();
         DroneBuildQueue queue = core.getDroneBuildQueue();
         Block surfaceCable = BaseNexusMod.ENERGY_CABLE_BLOCK.get();
+        boolean underground = isUndergroundCore(sl, core.getBlockPos());
 
         if (routeMode == ROUTE_OVERHEAD_POLES) {
             Block pole = chooseBestPoleBlock(sl, core.getBlockPos(), dist, creative);
@@ -375,7 +402,8 @@ public final class AutoCableRouter {
                     x = start.getX() + Integer.compare(dxTotal, 0) * off;
                     z = start.getZ() + Integer.compare(dzTotal, 0) * off;
                 }
-                int y = sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                int y = underground ? findLocalFloorY(sl, x, z, start.getY())
+                        : sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 BlockPos polePos = new BlockPos(x, y, z);
                 if (isProtectedObstacle(sl, polePos) || !isNonSolidFoliage(sl, polePos, sl.getBlockState(polePos))) {
                     polePos = polePos.east();
@@ -400,21 +428,27 @@ public final class AutoCableRouter {
             int cz = start.getZ() + (isCore ? (Integer.compare(dxTotal, 0) == 0 ? Integer.compare(dzTotal, 0) * 2 : 0) : 0);
             int tx = targetPos.getX();
             int tz = targetPos.getZ();
+            int prevX = cx;
+            int prevZ = cz;
+            int prevY = underground ? findLocalFloorY(sl, cx, cz, start.getY())
+                    : sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz);
             while (cx != tx) {
                 cx += Integer.compare(tx, cx);
-                int y = sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz);
-                BlockPos p = new BlockPos(cx, y, cz);
-                if (!isProtectedObstacle(sl, p) && isNonSolidFoliage(sl, p, sl.getBlockState(p))) {
-                    if (queue.enqueue(p, surfaceCable.defaultBlockState(), 8, false)) placedTasks.add(p);
-                }
+                int y = underground ? findLocalFloorY(sl, cx, cz, prevY)
+                        : sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz);
+                enqueueSurfaceStep(sl, queue, placedTasks, surfaceCable, prevX, prevY, prevZ, cx, y, cz);
+                prevX = cx;
+                prevZ = cz;
+                prevY = y;
             }
             while (cz != tz) {
                 cz += Integer.compare(tz, cz);
-                int y = sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz);
-                BlockPos p = new BlockPos(cx, y, cz);
-                if (!isProtectedObstacle(sl, p) && isNonSolidFoliage(sl, p, sl.getBlockState(p))) {
-                    if (queue.enqueue(p, surfaceCable.defaultBlockState(), 8, false)) placedTasks.add(p);
-                }
+                int y = underground ? findLocalFloorY(sl, cx, cz, prevY)
+                        : sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, cz);
+                enqueueSurfaceStep(sl, queue, placedTasks, surfaceCable, prevX, prevY, prevZ, cx, y, cz);
+                prevX = cx;
+                prevZ = cz;
+                prevY = y;
             }
             return placedTasks.size();
         }
@@ -446,21 +480,20 @@ public final class AutoCableRouter {
         // 2. Horizontal L-route along X then Z at trenchY, dipping Y-1 under any Create machine/obstacle!
         int tx = targetPos.getX();
         int tz = targetPos.getZ();
+        int prevX = cx;
+        int prevZ = cz;
+        int prevY = trenchY;
         while (cx != tx) {
             cx += Integer.compare(tx, cx);
-            BlockPos p = new BlockPos(cx, trenchY, cz);
-            if (isProtectedObstacle(sl, p)) p = p.below();
-            if (!isProtectedObstacle(sl, p)) {
-                if (queue.enqueue(p, ugCable.defaultBlockState(), 8, true)) placedTasks.add(p);
-            }
+            prevY = enqueueUndergroundStep(sl, queue, placedTasks, ugCable, prevX, prevY, prevZ, cx, cz, trenchY);
+            prevX = cx;
+            prevZ = cz;
         }
         while (cz != tz) {
             cz += Integer.compare(tz, cz);
-            BlockPos p = new BlockPos(cx, trenchY, cz);
-            if (isProtectedObstacle(sl, p)) p = p.below();
-            if (!isProtectedObstacle(sl, p)) {
-                if (queue.enqueue(p, ugCable.defaultBlockState(), 8, true)) placedTasks.add(p);
-            }
+            prevY = enqueueUndergroundStep(sl, queue, placedTasks, ugCable, prevX, prevY, prevZ, cx, cz, trenchY);
+            prevX = cx;
+            prevZ = cz;
         }
 
         // 3. Vertical riser up to targetPos (or surface cable adjacent to targetPos)
@@ -474,5 +507,54 @@ public final class AutoCableRouter {
         }
 
         return placedTasks.size();
+    }
+
+    private static void enqueueSurfaceStep(ServerLevel sl, DroneBuildQueue queue, List<BlockPos> placedTasks,
+                                           Block surfaceCable, int prevX, int prevY, int prevZ, int cx, int y, int cz) {
+        if (y > prevY) {
+            for (int vy = prevY + 1; vy <= y; vy++) {
+                BlockPos vp = new BlockPos(prevX, vy, prevZ);
+                if (!isProtectedObstacle(sl, vp) && isNonSolidFoliage(sl, vp, sl.getBlockState(vp))) {
+                    if (queue.enqueue(vp, surfaceCable.defaultBlockState(), 8, false)) placedTasks.add(vp);
+                }
+            }
+        } else if (y < prevY) {
+            for (int vy = prevY; vy >= y + 1; vy--) {
+                BlockPos vp = new BlockPos(cx, vy, cz);
+                if (!isProtectedObstacle(sl, vp) && isNonSolidFoliage(sl, vp, sl.getBlockState(vp))) {
+                    if (queue.enqueue(vp, surfaceCable.defaultBlockState(), 8, false)) placedTasks.add(vp);
+                }
+            }
+        }
+        BlockPos p = new BlockPos(cx, y, cz);
+        if (!isProtectedObstacle(sl, p) && isNonSolidFoliage(sl, p, sl.getBlockState(p))) {
+            if (queue.enqueue(p, surfaceCable.defaultBlockState(), 8, false)) placedTasks.add(p);
+        }
+    }
+
+    private static int enqueueUndergroundStep(ServerLevel sl, DroneBuildQueue queue, List<BlockPos> placedTasks,
+                                              Block ugCable, int prevX, int prevY, int prevZ, int cx, int cz, int trenchY) {
+        BlockPos p = new BlockPos(cx, trenchY, cz);
+        if (isProtectedObstacle(sl, p)) p = p.below();
+        int y = p.getY();
+        if (y < prevY) {
+            for (int vy = prevY - 1; vy >= y; vy--) {
+                BlockPos vp = new BlockPos(prevX, vy, prevZ);
+                if (!isProtectedObstacle(sl, vp)) {
+                    if (queue.enqueue(vp, ugCable.defaultBlockState(), 8, true)) placedTasks.add(vp);
+                }
+            }
+        } else if (y > prevY) {
+            for (int vy = prevY; vy < y; vy++) {
+                BlockPos vp = new BlockPos(cx, vy, cz);
+                if (!isProtectedObstacle(sl, vp)) {
+                    if (queue.enqueue(vp, ugCable.defaultBlockState(), 8, true)) placedTasks.add(vp);
+                }
+            }
+        }
+        if (!isProtectedObstacle(sl, p)) {
+            if (queue.enqueue(p, ugCable.defaultBlockState(), 8, true)) placedTasks.add(p);
+        }
+        return y;
     }
 }

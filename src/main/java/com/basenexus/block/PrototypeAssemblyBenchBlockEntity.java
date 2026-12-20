@@ -204,8 +204,11 @@ public class PrototypeAssemblyBenchBlockEntity extends BlockEntity implements Ge
         }
 
         if (!sp.isCreative()) {
-            if (getTotalAvailableFe(sl) < recipe.feCost()) {
-                sp.displayClientMessage(Component.translatable("message.basenexus.bench.no_fe", recipe.feCost()), true);
+            int bioBonus = SporeVivariumBlockEntity.getBioDataBonusLevel(sl, worldPosition, 24.0D);
+            int effectiveFeCost = bioBonus >= 2 ? Math.round(recipe.feCost() * 0.75F)
+                    : (bioBonus == 1 ? Math.round(recipe.feCost() * 0.85F) : recipe.feCost());
+            if (getTotalAvailableFe(sl) < effectiveFeCost) {
+                sp.displayClientMessage(Component.translatable("message.basenexus.bench.no_fe", effectiveFeCost), true);
                 syncToPlayer(sp);
                 return;
             }
@@ -214,9 +217,6 @@ public class PrototypeAssemblyBenchBlockEntity extends BlockEntity implements Ge
                 syncToPlayer(sp);
                 return;
             }
-            int bioBonus = SporeVivariumBlockEntity.getBioDataBonusLevel(sl, worldPosition, 24.0D);
-            int effectiveFeCost = bioBonus >= 2 ? Math.round(recipe.feCost() * 0.75F)
-                    : (bioBonus == 1 ? Math.round(recipe.feCost() * 0.85F) : recipe.feCost());
             consumeFe(sl, effectiveFeCost);
             PrototypeRecipes.consumeIngredients(sl, worldPosition, sp, recipe);
         }

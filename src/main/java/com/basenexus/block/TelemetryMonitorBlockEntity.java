@@ -182,7 +182,12 @@ public class TelemetryMonitorBlockEntity extends BlockEntity {
                     }
                     case RS_TOGGLE_SIEGE -> {
                         core.setSiegeMode(!core.isSiegeMode());
-                        postPaNotice(sl, core.isSiegeMode() ? "Осадный режим ВКЛ" : "Осадный режим ВЫКЛ");
+                        String msg = core.isSiegeMode()
+                                ? (core.isOverdriveSiege()
+                                    ? "Осада: Овердрайв ВКЛ (+50% щит, +80% реген, +40% турели)"
+                                    : "Осадный режим ВКЛ (+35% броня, -50% реген, шлюзы/пром. заблокированы)")
+                                : "Осадный режим ВЫКЛ";
+                        postPaNotice(sl, msg);
                     }
                     case RS_BIO_PURGE -> {
                         if (core.triggerBioPurge(sl, null)) {
