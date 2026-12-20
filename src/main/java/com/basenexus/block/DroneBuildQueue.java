@@ -1,6 +1,7 @@
 package com.basenexus.block;
 
 import com.basenexus.compat.TaczTurretsCompat;
+import com.basenexus.entity.NexusDroneEntity;
 import com.basenexus.network.NexusPackets;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -29,7 +30,10 @@ import javax.annotation.Nullable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -60,6 +64,7 @@ public final class DroneBuildQueue {
     }
 
     private final Deque<BuildTask> queue = new ArrayDeque<>();
+    private final Map<UUID, BlockPos> claimedTasks = new HashMap<>();
 
     public boolean enqueue(BlockPos pos, BlockState state, int ticks) {
         return enqueue(pos, state, ticks, false);
@@ -112,6 +117,7 @@ public final class DroneBuildQueue {
 
     public void clear() {
         queue.clear();
+        claimedTasks.clear();
         turretQueue.clear();
     }
 
@@ -124,6 +130,7 @@ public final class DroneBuildQueue {
             }
         }
         queue.clear();
+        claimedTasks.clear();
         turretQueue.clear();
     }
 
@@ -146,6 +153,7 @@ public final class DroneBuildQueue {
 
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
         queue.clear();
+        claimedTasks.clear();
         loadTurretQueue(tag);
         if (!tag.contains("DroneBuildQueue", Tag.TAG_LIST)) return;
         ListTag list = tag.getList("DroneBuildQueue", Tag.TAG_COMPOUND);
@@ -159,6 +167,82 @@ public final class DroneBuildQueue {
         }
     }
 
+    @Nullable
+    private BuildTask findTaskAt(BlockPos pos) {
+        for (BuildTask task : queue) {
+            if (task.pos.equals(pos)) {
+                return task;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Claims a distinct BuildTask for the given builder drone UUID so N drones build N different blocks in parallel.
+     */
+    @Nullable
+    public BuildTask claimTaskForDrone(UUID droneId) {
+        BlockPos existingPos = claimedTasks.get(droneId);
+        if (existingPos != null) {
+            BuildTask existing = findTaskAt(existingPos);
+            if (existing != null) {
+                return existing;
+            }
+            claimedTasks.remove(droneId);
+        }
+        for (BuildTask candidate : queue) {
+            if (!claimedTasks.containsValue(candidate.pos)) {
+                claimedTasks.put(droneId, candidate.pos);
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    public void releaseClaim(UUID droneId) {
+        claimedTasks.remove(droneId);
+    }
+
+    /**
+     * Advances a specific builder drone's claimed task independently, enabling true N-x parallel construction.
+     */
+    public boolean advanceClaimedTask(ServerLevel level, BlockPos corePos, UUID droneId, int step) {
+        BlockPos claimedPos = claimedTasks.get(droneId);
+        if (claimedPos == null) return false;
+        BuildTask task = findTaskAt(claimedPos);
+        if (task == null) {
+            claimedTasks.remove(droneId);
+            return false;
+        }
+        task.progress += Math.max(1, step);
+        if (task.progress < task.required) {
+            return true;
+        }
+        queue.remove(task);
+        claimedTasks.remove(droneId);
+        BaseCoreBlockEntity core = level.getBlockEntity(corePos) instanceof BaseCoreBlockEntity c ? c : null;
+        boolean creativeNearby = hasNearbyCreativeAlly(level, corePos, core, 64.0D);
+        completeBuildTask(level, corePos, core, creativeNearby, task);
+        return true;
+    }
+
+    private void pruneStaleClaims(ServerLevel level) {
+        if (claimedTasks.isEmpty()) return;
+        Iterator<Map.Entry<UUID, BlockPos>> it = claimedTasks.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, BlockPos> entry = it.next();
+            if (findTaskAt(entry.getValue()) == null) {
+                it.remove();
+                continue;
+            }
+            var entity = level.getEntity(entry.getKey());
+            if (!(entity instanceof NexusDroneEntity drone) || !drone.isAlive()
+                    || drone.getRole() != NexusDroneEntity.Role.BUILDER) {
+                it.remove();
+            }
+        }
+    }
+
     public void tick(ServerLevel level, BlockPos corePos) {
         BaseCoreBlockEntity core = level.getBlockEntity(corePos) instanceof BaseCoreBlockEntity c ? c : null;
         boolean creativeNearby = hasNearbyCreativeAlly(level, corePos, core, 64.0D);
@@ -167,13 +251,20 @@ public final class DroneBuildQueue {
             AutoCableRouter.scanAndRouteUnconnected(level, core, creativeNearby);
         }
 
+        pruneStaleClaims(level);
+
         BuildTask task = queue.peekFirst();
         if (task == null) {
             tickTurretQueue(level, corePos);
             return;
         }
 
-        // In Survival, speed scales with physical docked Builder Drones in Drone Hangars (or fallback 1 if Hangar not built yet)
+        // When active builder drones have claimed tasks, each drone advances its own claimed task in parallel.
+        if (!claimedTasks.isEmpty()) {
+            return;
+        }
+
+        // Fallback when no physical builder drones are active: advance head task from Hangar count
         int hangarBuilders = DroneHangarBlockEntity.countDockedBuilders(level, corePos, 96.0D);
         int step = creativeNearby ? 3 : Math.max(1, Math.min(4, hangarBuilders));
 
@@ -182,6 +273,11 @@ public final class DroneBuildQueue {
             return;
         }
         queue.pollFirst();
+        completeBuildTask(level, corePos, core, creativeNearby, task);
+    }
+
+    private void completeBuildTask(ServerLevel level, BlockPos corePos, @Nullable BaseCoreBlockEntity core,
+                                   boolean creativeNearby, BuildTask task) {
 
         BlockState existingState = level.getBlockState(task.pos);
         boolean isScaffold = existingState.getBlock() instanceof ConstructionScaffoldBlock;
@@ -272,7 +368,7 @@ public final class DroneBuildQueue {
         }
     }
 
-    private static boolean hasNearbyCreativeAlly(ServerLevel level, BlockPos center, @Nullable BaseCoreBlockEntity core, double radius) {
+    public static boolean hasNearbyCreativeAlly(ServerLevel level, BlockPos center, @Nullable BaseCoreBlockEntity core, double radius) {
         for (ServerPlayer sp : level.getEntitiesOfClass(ServerPlayer.class, new AABB(center).inflate(radius))) {
             if (sp.isCreative() && (core == null || core.isOwnerOrAlly(sp.getUUID()))) {
                 return true;

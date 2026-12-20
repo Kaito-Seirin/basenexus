@@ -590,10 +590,18 @@ public final class NexusPackets {
                         def.id(), def.label(), payload.origin(), payload.corePos(),
                         payload.presetIdx(), preset.maxHp, structBlocks);
             }
-            // Auto-route physical underground cables or overhead poles for powered structures (NO Bluetooth!)
+            // Auto-route physical underground cables, surface cables, or overhead poles for powered structures (NO Bluetooth!)
             int cableCount = 0;
-            if (def.needsPower() && payload.cableRouteMode() > 0) {
-                cableCount = com.basenexus.block.AutoCableRouter.routePowerLine(sl, core, payload.origin(), payload.cableRouteMode());
+            if (def.needsPower()) {
+                int routeMode = payload.cableRouteMode();
+                boolean creative = sp.isCreative();
+                if (routeMode == 0) {
+                    BlockPos startNode = com.basenexus.block.AutoCableRouter.findNearestConnectedNode(sl, core.getBlockPos(), payload.origin());
+                    routeMode = com.basenexus.block.AutoCableRouter.chooseSmartMode(sl, startNode, core.getBlockPos(), payload.origin(), creative);
+                }
+                if (routeMode > 0) {
+                    cableCount = com.basenexus.block.AutoCableRouter.routePowerLine(sl, core, payload.origin(), routeMode, creative);
+                }
             }
             core.setChanged();
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,

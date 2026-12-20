@@ -69,12 +69,16 @@ public class ControlTerminalBlockEntity extends BlockEntity implements GeoBlockE
                 }
             }
             case 12 -> core.sendTerminalSync(sp); // Refresh tactical radar
-            case 15 -> core.handleAction(sp, 15); // Emergency Repair
+            case 15 -> sp.displayClientMessage(Component.literal("§c[Терминал] Ручной ремонт отключён — используйте Ремкомплект Ядра или модуль Нано-ремонта."), true);
             case 16 -> {
                 core.setSiegeMode(!core.isSiegeMode());
-                sp.displayClientMessage(Component.literal(core.isSiegeMode()
-                        ? "§6[Осадный режим] §aВКЛ (+50% щит, -35% урон, +65% расход FE)"
-                        : "§6[Осадный режим] §7ВЫКЛ"), true);
+                if (core.isSiegeMode()) {
+                    sp.displayClientMessage(Component.literal(core.hasModule(BaseModuleItem.ModuleType.OVERDRIVE)
+                            ? "§c[Осада: Овердрайв] §aВКЛ (+80% реген, +40% скоростр. турелей, скачок FE, нагрев реактора!)"
+                            : "§6[Осадный режим] §aВКЛ (+35% броня щита, шлюзы заблокированы, без перегрева)"), true);
+                } else {
+                    sp.displayClientMessage(Component.literal("§6[Осадный режим] §7ВЫКЛ"), true);
+                }
             }
             case 17 -> {
                 if (sp.level() instanceof ServerLevel sl) {

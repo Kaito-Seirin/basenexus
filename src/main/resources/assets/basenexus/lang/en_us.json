@@ -213,5 +213,14 @@
   "message.basenexus.overwatch.pulse_hit": "§b[Overwatch] Ultrasonic Pulse disoriented %s hostiles!",
   "gui.basenexus.grid_map.toggle": "§bGrid & Threats",
   "gui.basenexus.grid_map.title": "Threat & Grid Map",
-  "gui.basenexus.grid_map.short": "Grid & Threat Map"
+  "gui.basenexus.grid_map.short": "Grid & Threat Map",
+  "basenexus.rts.cable_mode.auto": "§aCable:AUTO",
+  "basenexus.rts.cable_mode.underground": "§bCable:Undergr.",
+  "basenexus.rts.cable_mode.poles": "§eCable:Poles",
+  "basenexus.rts.cable_mode.surface": "§6Cable:Surface",
+  "basenexus.rts.cable_mode.tooltip": "Auto-route physical power lines (AUTO / Underground / Poles / Surface) by drones from Core to structure",
+  "gui.basenexus.siege.tooltip": "§6Siege Mode: §f+35% shield armor, gates lock, turrets prioritize close threats (no reactor overheat).\n§c+ Overdrive Module = Overdrive Siege: §f+80% shield regen, +40% turret fire rate, energy surge, reactor heat (cooled by Core Cooling Unit).",
+  "gui.basenexus.siege.status": "§6SIEGE MODE",
+  "gui.basenexus.overdrive_siege.status": "§cOVERDRIVE SIEGE",
+  "message.basenexus.upgrade.progress": "§bUpgrading to T%s: §e%s%% §7[%s]"
 }

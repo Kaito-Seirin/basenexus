@@ -425,19 +425,20 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
             }
         }
 
-        // 5. Real Pole Overload detection for LV (power_pole_wooden) and MV (power_relay_pole)
+        // 5. Real Pole Overload detection for LV (power_pole_wooden) and MV (power_relay_pole) — NEVER HV
         int tickFlow = Math.max(be.receivedThisTick, be.extractedThisTick);
         be.receivedThisTick = 0;
         be.extractedThisTick = 0;
 
-        if ((tier == PoleTier.LV || tier == PoleTier.MV) && tickFlow > rate) {
+        int overloadThreshold = (int) Math.ceil(rate * 1.15D);
+        if ((tier == PoleTier.LV || tier == PoleTier.MV) && tickFlow > overloadThreshold) {
             be.overloadTicks++;
             double topY = pos.getY() + tier.fallbackAnchorY;
             if (sl.getGameTime() % 4L == 0L) {
                 sl.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5D, topY, pos.getZ() + 0.5D, 3, 0.18, 0.18, 0.18, 0.02);
                 sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5D, topY, pos.getZ() + 0.5D, 4, 0.22, 0.22, 0.22, 0.04);
             }
-            if (sl.getGameTime() - be.lastOverloadWarnTick >= 100L) {
+            if (sl.getGameTime() - be.lastOverloadWarnTick >= 200L) {
                 be.lastOverloadWarnTick = sl.getGameTime();
                 be.warnNearbyAllies(sl, pos, "§cПерегрузка опоры ЛЭП — замените на СН/ВН!");
             }
@@ -447,6 +448,7 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
                 sl.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5D, topY, pos.getZ() + 0.5D, 14, 0.35, 0.35, 0.35, 0.04);
                 sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5D, topY, pos.getZ() + 0.5D, 18, 0.4, 0.4, 0.4, 0.08);
                 sl.playSound(null, pos, SoundEvents.REDSTONE_TORCH_BURNOUT, SoundSource.BLOCKS, 0.9F, 0.85F);
+                be.lastOverloadWarnTick = sl.getGameTime();
                 be.warnNearbyAllies(sl, pos, "§cПерегрузка опоры ЛЭП — передача отключена на 10с! Замените на СН/ВН!");
                 be.setChanged();
             }

@@ -213,5 +213,14 @@
   "message.basenexus.overwatch.pulse_hit": "§b[Overwatch] Ультразвуковой импульс дезориентировал врагов: %s!",
   "gui.basenexus.grid_map.toggle": "§bКарта сети",
   "gui.basenexus.grid_map.title": "Карта угроз и сети",
-  "gui.basenexus.grid_map.short": "Карта угроз и сети"
+  "gui.basenexus.grid_map.short": "Карта угроз и сети",
+  "basenexus.rts.cable_mode.auto": "§aКаб:АВТО",
+  "basenexus.rts.cable_mode.underground": "§bКаб:Подзем.",
+  "basenexus.rts.cable_mode.poles": "§eКаб:Опоры ЛЭП",
+  "basenexus.rts.cable_mode.surface": "§6Каб:Наземный",
+  "basenexus.rts.cable_mode.tooltip": "Автопрокладка физических энерголиний дронами от Ядра к постройке (АВТО / Подземка / Опоры ЛЭП / Наземный)",
+  "gui.basenexus.siege.tooltip": "§6Осадный режим: §f+35% броня щита, блокировка шлюзов, приоритет ближних угроз (без перегрева).\n§c+ Модуль Овердрайв = Овердрайв-Осада: §f+80% реген щита, +40% скорострельность турелей, скачок FE, нагрев реактора (охлаждается Блоком охлаждения).",
+  "gui.basenexus.siege.status": "§6ОСАДНЫЙ РЕЖИМ",
+  "gui.basenexus.overdrive_siege.status": "§cОВЕРДРАЙВ-ОСАДА",
+  "message.basenexus.upgrade.progress": "§bУлучшение до T%s: §e%s%% §7[%s]"
 }

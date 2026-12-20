@@ -26,7 +26,7 @@ public class ControlTerminalMenu extends AbstractContainerMenu {
     private final ContainerData data;
 
     public ControlTerminalMenu(int id, Inventory inv, FriendlyByteBuf buf) {
-        this(id, inv, resolveCore(inv, buf.readBlockPos()), buf.readBoolean(), new SimpleContainerData(26));
+        this(id, inv, resolveCore(inv, buf.readBlockPos()), buf.readBoolean(), new SimpleContainerData(29));
     }
 
     public ControlTerminalMenu(int id, Inventory inv, @Nullable BaseCoreBlockEntity core, boolean remoteMode) {
@@ -103,7 +103,7 @@ public class ControlTerminalMenu extends AbstractContainerMenu {
 
             @Override
             public int getCount() {
-                return 26;
+                return 29;
             }
         };
     }
@@ -135,6 +135,8 @@ public class ControlTerminalMenu extends AbstractContainerMenu {
     public boolean hasOverdrive() { return (getFlags() & 32) != 0; }
     public boolean isDestroyed() { return (getFlags() & 128) != 0; }
     public boolean isEmergencyRepairActive() { return (getFlags() & 256) != 0; }
+    public boolean isSiegeActive() { return (getFlags() & 512) != 0; }
+    public boolean isOverdriveSiege() { return isSiegeActive() && hasOverdrive(); }
     public boolean isSarcophagusActive() { return (getFlags() & 1024) != 0; }
     public boolean isSilentRunningActive() { return (getFlags() & 2048) != 0; }
     public int getOverheatPct() { return data.get(11); }
@@ -154,6 +156,10 @@ public class ControlTerminalMenu extends AbstractContainerMenu {
     public boolean isBreaker2Flipped() { return (getPowerStatusMask() & 64) != 0; }
     public boolean isSoloRestartActive() { return (getPowerStatusMask() & 128) != 0; }
     public int getBreakerTimerSec() { return data.get(25); }
+    public int getUpgradingToTier() { return data.get(26); }
+    public int getUpgradeRemainingSec() { return data.get(27); }
+    public int getUpgradeProgressPct() { return data.get(28); }
+    public boolean isUpgrading() { return getUpgradingToTier() > 0; }
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {

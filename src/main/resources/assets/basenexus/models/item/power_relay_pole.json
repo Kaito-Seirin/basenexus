@@ -1,12 +1,6 @@
 {
-  "parent": "minecraft:builtin/entity",
-  "display": {
-    "gui": { "rotation": [30, 225, 0], "translation": [0, -5.5, 0], "scale": [0.14, 0.14, 0.14] },
-    "ground": { "rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.09, 0.09, 0.09] },
-    "fixed": { "rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [0.14, 0.14, 0.14] },
-    "thirdperson_righthand": { "rotation": [65, 45, 0], "translation": [0, 1.0, 0], "scale": [0.08, 0.08, 0.08] },
-    "thirdperson_lefthand": { "rotation": [65, 45, 0], "translation": [0, 1.0, 0], "scale": [0.08, 0.08, 0.08] },
-    "firstperson_righthand": { "rotation": [0, 45, 0], "translation": [0, -2.5, 0], "scale": [0.08, 0.08, 0.08] },
-    "firstperson_lefthand": { "rotation": [0, 225, 0], "translation": [0, -2.5, 0], "scale": [0.08, 0.08, 0.08] }
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "basenexus:item/power_relay_pole"
   }
 }

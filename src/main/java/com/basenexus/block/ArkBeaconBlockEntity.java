@@ -1,11 +1,15 @@
 package com.basenexus.block;
 
 import com.basenexus.BaseNexusMod;
+import com.basenexus.compat.ModIntegrations;
 import com.basenexus.entity.ArkTurretEntity;
 import com.basenexus.entity.NexusDroneEntity;
+import com.basenexus.item.BaseModuleItem;
+import com.basenexus.item.DroneCoreItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -15,13 +19,17 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.animatable.GeoBlockEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
@@ -107,13 +115,14 @@ public class ArkBeaconBlockEntity extends BlockEntity implements GeoBlockEntity 
                 return;
             }
             if (!player.isCreative()) {
-                int dockedBuilders = DroneHangarBlockEntity.countDockedBuilders(sl, linkedCorePos, 128.0D);
-                int activeDrones = sl.getEntitiesOfClass(NexusDroneEntity.class,
-                        new AABB(linkedCorePos).inflate(96.0D),
-                        d -> d.isAlive() && !d.isArkEvacActive()).size();
-                int droneBays = core.countModule(com.basenexus.item.BaseModuleItem.ModuleType.DRONE_BAY);
-                if (dockedBuilders + activeDrones + droneBays <= 0) {
-                    player.displayClientMessage(Component.literal("§c[Маяк «Ковчег»]: На базе нет доступных дронов! Поместите дрона в Ангар или модуль «Ангар дронов» в Ядро."), true);
+                int dockedEvacuators = countDockedEvacuators(sl, linkedCorePos, 128.0D);
+                int activeEvacuators = sl.getEntitiesOfClass(NexusDroneEntity.class,
+                        new AABB(linkedCorePos).inflate(128.0D),
+                        d -> d.isAlive() && !d.isArkEvacActive() && d.getRole() == NexusDroneEntity.Role.EVACUATOR).size();
+                int droneBays = core.countModule(BaseModuleItem.ModuleType.DRONE_BAY);
+                if (dockedEvacuators + activeEvacuators + droneBays <= 0) {
+                    player.displayClientMessage(Component.literal(
+                            "§c[Маяк «Ковчег»]: Требуется Дрон-Эвакуатор! Поместите ядро эвакуатора в Ангар дронов T3 или установите модуль «Ангар дронов» в Ядро."), true);
                     return;
                 }
             }
@@ -202,12 +211,21 @@ public class ArkBeaconBlockEntity extends BlockEntity implements GeoBlockEntity 
             sl.sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5D, pos.getY() + 1.5D, pos.getZ() + 0.5D, 3, 0.15, 0.5, 0.15, 0.02);
         }
 
-        if (beacon.activeTicks % 20 == 0) {
-            boolean droneAlive = false;
-            if (beacon.activeDroneUuid != null && sl.getEntity(beacon.activeDroneUuid) instanceof NexusDroneEntity drone) {
-                droneAlive = drone.isAlive() && drone.isArkEvacActive();
+        if (beacon.activeTicks % 5 == 0) {
+            NexusDroneEntity drone = (beacon.activeDroneUuid != null && sl.getEntity(beacon.activeDroneUuid) instanceof NexusDroneEntity d) ? d : null;
+            boolean droneAlive = drone != null && drone.isAlive() && drone.isArkEvacActive();
+
+            if (droneAlive && (drone.getEvacPhase() == NexusDroneEntity.EvacPhase.CARRYING_PLAYER
+                    || drone.getEvacPhase() == NexusDroneEntity.EvacPhase.LANDING_AT_CORE)) {
+                beacon.detonateTacticalBlast(sl, pos);
+                beacon.despawnTurrets(sl);
+                beacon.active = false;
+                beacon.activeDroneUuid = null;
+                sl.removeBlock(pos, false);
+                return;
             }
-            if (!droneAlive || beacon.activeTicks > 2600) {
+
+            if ((!droneAlive && beacon.activeTicks >= 20) || beacon.activeTicks > 2600) {
                 beacon.despawnTurrets(sl);
                 beacon.active = false;
                 beacon.activeDroneUuid = null;
@@ -217,6 +235,44 @@ public class ArkBeaconBlockEntity extends BlockEntity implements GeoBlockEntity 
                 sl.removeBlock(pos, false);
             }
         }
+    }
+
+    private static int countDockedEvacuators(ServerLevel sl, BlockPos corePos, double radius) {
+        int total = 0;
+        for (DroneHangarBlockEntity hangar : DroneHangarBlockEntity.findHangarsNear(sl, corePos, radius)) {
+            CompoundTag hangarTag = hangar.saveWithoutMetadata(sl.registryAccess());
+            NonNullList<ItemStack> items = NonNullList.withSize(Math.max(6, hangar.getMaxSlots()), ItemStack.EMPTY);
+            ContainerHelper.loadAllItems(hangarTag, items, sl.registryAccess());
+            for (int i = 0; i < hangar.getMaxSlots() && i < items.size(); i++) {
+                ItemStack st = items.get(i);
+                if (st.is(BaseNexusMod.DRONE_CORE_EVACUATOR.get())
+                        || (st.getItem() instanceof DroneCoreItem dc && dc.getRole() == NexusDroneEntity.Role.EVACUATOR)) {
+                    total++;
+                }
+            }
+        }
+        return total;
+    }
+
+    private void detonateTacticalBlast(ServerLevel sl, BlockPos pos) {
+        double cx = pos.getX() + 0.5D;
+        double cy = pos.getY() + 0.6D;
+        double cz = pos.getZ() + 0.5D;
+        AABB blastBox = new AABB(pos).inflate(10.0D);
+        Vec3 center = new Vec3(cx, cy, cz);
+        for (LivingEntity threat : sl.getEntitiesOfClass(LivingEntity.class, blastBox, ModIntegrations::isHostileThreat)) {
+            if (!threat.isAlive()) continue;
+            threat.hurt(sl.damageSources().explosion(null, null), 18.0F);
+            Vec3 push = threat.position().subtract(center);
+            if (push.lengthSqr() > 1e-4) {
+                push = push.normalize().scale(1.2D);
+                threat.push(push.x, 0.45D, push.z);
+            }
+        }
+        sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy, cz, 2, 0.4, 0.4, 0.4, 0.0);
+        sl.sendParticles(ParticleTypes.SONIC_BOOM, cx, cy + 0.4D, cz, 1, 0.0, 0.0, 0.0, 0.0);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx, cy, cz, 36, 1.5, 1.0, 1.5, 0.14);
+        sl.playSound(null, pos, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 1.4F, 0.95F);
     }
 
     private void despawnTurrets(ServerLevel sl) {

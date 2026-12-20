@@ -84,7 +84,7 @@ public class RtsBuilderScreen extends Screen {
     private ManualTool manualTool = ManualTool.SINGLE;
     private int selectedBlueprintId = 0;
     private int selectedPresetIdx = RtsBlueprints.MaterialPreset.DEEPSLATE.ordinal();
-    private int cableRouteMode = AutoCableRouter.ROUTE_UNDERGROUND;
+    private int cableRouteMode = 0; // 0 = АВТО (AutoCableRouter.chooseSmartMode)
     private boolean upgradeInPlace = false;
     private int blueprintRot = 0;
 
@@ -278,16 +278,18 @@ public class RtsBuilderScreen extends Screen {
                 .tooltip(Tooltip.create(Component.literal("Upgrade-in-Place: перестройка стен на выбранный пресет без сноса турелей и сундуков")))
                 .build());
 
-        String cableLbl = switch (cableRouteMode) {
-            case AutoCableRouter.ROUTE_UNDERGROUND -> "§bКаб:Подзем.";
-            case AutoCableRouter.ROUTE_OVERHEAD_POLES -> "§eКаб:Столбы";
-            default -> "§7Каб:Выкл";
+        String cableKey = switch (cableRouteMode) {
+            case 0 -> "basenexus.rts.cable_mode.auto";
+            case AutoCableRouter.ROUTE_UNDERGROUND -> "basenexus.rts.cable_mode.underground";
+            case AutoCableRouter.ROUTE_OVERHEAD_POLES -> "basenexus.rts.cable_mode.poles";
+            case AutoCableRouter.ROUTE_SURFACE_CABLE -> "basenexus.rts.cable_mode.surface";
+            default -> "basenexus.rts.cable_mode.auto";
         };
-        addRenderableWidget(Button.builder(Component.literal(cableLbl), b -> {
-            cableRouteMode = (cableRouteMode + 1) % 3;
+        addRenderableWidget(Button.builder(Component.translatable(cableKey), b -> {
+            cableRouteMode = (cableRouteMode + 1) % 4;
             rebuildDockWidgets();
         }).bounds(rightX - exitW - 8 - droneW - clearW - upgW - cableW, dockY + 63, cableW, 20)
-                .tooltip(Tooltip.create(Component.literal("Автопрокладка физических кабелей/столбов ЛЭП дронами от Ядра к постройке (никакого блютуза!)")))
+                .tooltip(Tooltip.create(Component.translatable("basenexus.rts.cable_mode.tooltip")))
                 .build());
     }
 

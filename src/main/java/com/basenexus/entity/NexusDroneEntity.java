@@ -15,6 +15,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -24,6 +25,9 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import org.joml.Vector3f;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -68,7 +72,7 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
     }
 
     public enum EvacPhase {
-        NONE, APPROACHING_BEACON, DESCENDING_CABLE, CARRYING_PLAYER, LANDING_AT_CORE
+        NONE, APPROACHING_BEACON, DESCENDING_CABLE, BOARDING_HOLD, CARRYING_PLAYER, LANDING_AT_CORE
     }
 
     private static final EntityDataAccessor<Integer> DATA_ROLE =
@@ -95,8 +99,14 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
     private int evacCooldown = 0;
     private int logisticsCooldown = 0;
 
+    private static final DustParticleOptions AUTOCANNON_CYAN =
+            new DustParticleOptions(new Vector3f(0.0F, 0.90F, 1.0F), 0.95F);
+    private static final DustParticleOptions AUTOCANNON_AMBER =
+            new DustParticleOptions(new Vector3f(1.0F, 0.67F, 0.13F), 0.95F);
+
     // Ark Physical Evacuation state
     private UUID evacTargetPlayer = null;
+    private final List<UUID> evacPassengers = new ArrayList<>();
     private BlockPos evacBeaconPos = BlockPos.ZERO;
     private int evacCableTicks = 0;
     private int evacStateTicks = 0;
@@ -244,6 +254,7 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
         setRole(Role.EVACUATOR);
         this.homeCorePos = corePos.immutable();
         this.evacTargetPlayer = playerUuid;
+        this.evacPassengers.clear();
         this.evacBeaconPos = beaconPos.immutable();
         this.evacCableTicks = 0;
         this.evacStateTicks = 0;
@@ -268,6 +279,13 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
             if (passenger instanceof net.minecraft.world.entity.LivingEntity le) {
                 le.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 120, 0, false, true));
             }
+            evacPassengers.remove(passenger.getUUID());
+            if (getPassengers().size() > 1) {
+                if (passenger instanceof Player p) {
+                    p.displayClientMessage(Component.literal("§c[Дрон «Ковчег»]: §eЭкстренный сброс! Вы покинули эвакуацию."), true);
+                }
+                return true;
+            }
             if (passenger instanceof Player p) {
                 p.displayClientMessage(Component.literal("§c[Дрон «Ковчег»]: §eЭкстренный сброс! Эвакуация прервана."), true);
             }
@@ -286,6 +304,7 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
         setEvacCableLength(0.0F);
         setWorking(false);
         this.evacTargetPlayer = null;
+        this.evacPassengers.clear();
         this.evacBeaconPos = BlockPos.ZERO;
         this.evacCableTicks = 0;
         this.evacStateTicks = 0;
@@ -296,11 +315,55 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
+    protected boolean canAddPassenger(Entity passenger) {
+        if (isArkEvacActive()) {
+            return this.getPassengers().size() < 2;
+        }
+        return super.canAddPassenger(passenger);
+    }
+
+    @Override
     protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float partialTick) {
         if (isArkEvacActive()) {
-            return new Vec3(0.0D, -1.8D, 0.0D);
+            int seatIdx = this.getPassengers().indexOf(passenger);
+            double seatX = (seatIdx == 1) ? 0.65D : -0.65D;
+            return new Vec3(seatX, -1.8D, 0.0D).yRot(-this.getYRot() * Mth.DEG_TO_RAD);
         }
         return super.getPassengerAttachmentPoint(passenger, dimensions, partialTick);
+    }
+
+    @Override
+    public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (isArkEvacActive()
+                && (getEvacPhase() == EvacPhase.DESCENDING_CABLE || getEvacPhase() == EvacPhase.BOARDING_HOLD)
+                && !player.isSpectator()
+                && getPassengers().size() < 2
+                && !player.isPassengerOfSameVehicle(this)) {
+            if (!level().isClientSide && level() instanceof ServerLevel sl) {
+                BaseCoreBlockEntity homeCore = (homeCorePos != BlockPos.ZERO && sl.isLoaded(homeCorePos)
+                        && sl.getBlockEntity(homeCorePos) instanceof BaseCoreBlockEntity c) ? c : null;
+                if (homeCore != null && !homeCore.isOwnerOrAlly(player.getUUID())) {
+                    player.displayClientMessage(Component.literal("§c[Дрон «Ковчег»]: Доступ разрешён только союзникам Ядра!"), true);
+                    return InteractionResult.FAIL;
+                }
+                attachArkPassenger(sl, player);
+            }
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
+        return super.mobInteract(player, hand);
+    }
+
+    private void attachArkPassenger(ServerLevel sl, Player player) {
+        if (getPassengers().size() >= 2 || player.getVehicle() == this) return;
+        player.stopRiding();
+        if (player.startRiding(this, true)) {
+            if (!evacPassengers.contains(player.getUUID())) {
+                evacPassengers.add(player.getUUID());
+            }
+            sl.playSound(null, blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.NEUTRAL, 1.0F, 1.2F);
+            player.displayClientMessage(Component.literal(
+                    "§b[Дрон «Ковчег»]: §aВы пристёгнуты к эвакуационному тросу! (" + getPassengers().size() + "/2)"), true);
+        }
     }
 
     public static void onPlayerLoggedIn(ServerPlayer player) {
@@ -309,7 +372,8 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
                 NexusDroneEntity.class,
                 player.getBoundingBox().inflate(64.0D),
                 d -> d.isAlive() && d.isArkEvacActive()
-                        && player.getUUID().equals(d.evacTargetPlayer)
+                        && d.getPassengers().size() < 2
+                        && (player.getUUID().equals(d.evacTargetPlayer) || d.evacPassengers.contains(player.getUUID()))
                         && (d.getEvacPhase() == EvacPhase.CARRYING_PLAYER || d.getEvacPhase() == EvacPhase.LANDING_AT_CORE)
         );
         if (!drones.isEmpty() && !player.isPassenger()) {
@@ -436,7 +500,8 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
         if (role == Role.BUILDER) {
             boolean buildingNow = false;
             if (homeCore != null && !homeCore.getDroneBuildQueue().isEmpty()) {
-                DroneBuildQueue.BuildTask task = homeCore.getDroneBuildQueue().peek();
+                DroneBuildQueue buildQueue = homeCore.getDroneBuildQueue();
+                DroneBuildQueue.BuildTask task = buildQueue.claimTaskForDrone(this.getUUID());
                 if (task != null) {
                     buildingNow = true;
                     double tx = task.pos.getX() + 0.5D;
@@ -453,10 +518,14 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
                         if (homeCore.getEnergyStored() >= 8) {
                             homeCore.drawEnergy(8);
                         }
+                        int step = DroneBuildQueue.hasNearbyCreativeAlly(sl, homeCorePos, homeCore, 64.0D) ? 2 : 1;
+                        buildQueue.advanceClaimedTask(sl, homeCorePos, this.getUUID(), step);
                     } else {
                         setBeam(BlockPos.ZERO, 0x00E5FF);
                     }
                 }
+            } else if (homeCore != null) {
+                homeCore.getDroneBuildQueue().releaseClaim(this.getUUID());
             }
             if (!buildingNow && homeCorePos != BlockPos.ZERO) {
                 setBeam(BlockPos.ZERO, 0x00E5FF);
@@ -613,6 +682,7 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
     private void tickArkEvacuation(ServerLevel sl, BaseCoreBlockEntity homeCore) {
         evacStateTicks++;
         updateEvacChunkLoading(sl, getDeltaMovement());
+        tickArkAutocannon(sl);
         EvacPhase phase = getEvacPhase();
         ServerPlayer target = evacTargetPlayer != null ? sl.getServer().getPlayerList().getPlayer(evacTargetPlayer) : null;
 
@@ -621,26 +691,50 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
                 abortArkEvac();
                 return;
             }
-            double tx = evacBeaconPos.getX() + 0.5D;
-            double tz = evacBeaconPos.getZ() + 0.5D;
-            double horizDist = Math.hypot(tx - getX(), tz - getZ());
+            double bx = evacBeaconPos.getX() + 0.5D;
+            double bz = evacBeaconPos.getZ() + 0.5D;
+            double tx = bx;
+            double tz = bz;
+            double horizDist = Math.hypot(bx - getX(), bz - getZ());
             int surfaceY = sl.getHeight(Heightmap.Types.MOTION_BLOCKING, blockPosition().getX(), blockPosition().getZ());
             double cruiseY = Math.max(evacBeaconPos.getY() + 18.0D, surfaceY + 14.0D);
-            double ty = horizDist > 14.0D ? cruiseY : (evacBeaconPos.getY() + 3.4D);
+            double ty;
+            if (horizDist > 14.0D) {
+                ty = cruiseY;
+            } else if (evacStateTicks < 160) {
+                // Guarantee minimum 10s inbound flight time by orbiting overhead until final approach
+                double orbitAngle = evacStateTicks * 0.08D;
+                tx = bx + Math.cos(orbitAngle) * 5.0D;
+                tz = bz + Math.sin(orbitAngle) * 5.0D;
+                ty = evacBeaconPos.getY() + 14.0D;
+            } else {
+                ty = evacBeaconPos.getY() + 3.4D;
+            }
 
             steerSmoothly(tx, ty, tz, 0.90D);
-            if (target != null && tickCount % 20 == 0) {
-                double dist3d = Math.sqrt(distanceToSqr(tx, evacBeaconPos.getY() + 3.4D, tz));
-                int etaSec = Math.max(1, (int) Math.ceil(dist3d / 18.0D) + 1);
-                target.displayClientMessage(Component.literal(
-                        "§b[Ковчег] §fПодлёт дрона: §eETA " + etaSec + "с §7| §fДистанция: §b" + Math.round(dist3d) + "м"), true);
+            if (tickCount % 20 == 0) {
+                double dist3d = Math.sqrt(distanceToSqr(bx, evacBeaconPos.getY() + 3.4D, bz));
+                int minRemTicks = Math.max(0, 200 - evacStateTicks);
+                int etaSec = Math.max(1, Math.max((minRemTicks + 19) / 20, (int) Math.ceil(dist3d / 18.0D)));
+                Component hudMsg = Component.literal(
+                        "§b[Ковчег] §fПодлёт дрона: §eETA " + etaSec + "с §7| §fДистанция: §b" + Math.round(dist3d) + "м");
+                if (target != null) {
+                    target.displayClientMessage(hudMsg, true);
+                }
+                for (Player nearby : sl.getEntitiesOfClass(Player.class, new AABB(evacBeaconPos).inflate(24.0D),
+                        p -> p.isAlive() && !p.isSpectator() && (homeCore == null || homeCore.isOwnerOrAlly(p.getUUID())))) {
+                    if (target == null || !nearby.getUUID().equals(target.getUUID())) {
+                        nearby.displayClientMessage(hudMsg, true);
+                    }
+                }
             }
             if (tickCount % 5 == 0) {
                 sl.sendParticles(ParticleTypes.END_ROD, getX(), getY() - 0.2D, getZ(), 2, 0.1, 0.1, 0.1, 0.01);
             }
-            if (horizDist <= 3.5D && Math.abs(getY() - (evacBeaconPos.getY() + 3.4D)) <= 2.2D) {
+            if (evacStateTicks >= 200 && horizDist <= 3.5D && Math.abs(getY() - (evacBeaconPos.getY() + 3.4D)) <= 2.2D) {
                 setEvacPhase(EvacPhase.DESCENDING_CABLE);
                 evacCableTicks = 0;
+                evacStateTicks = 0;
                 sl.playSound(null, blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.NEUTRAL, 0.9F, 1.3F);
             }
             return;
@@ -654,37 +748,96 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
             evacCableTicks++;
             float cable = Math.min(1.8F, (evacCableTicks / 24.0F) * 1.8F);
             setEvacCableLength(cable);
-            if (target != null && evacCableTicks % 20 == 1) {
-                int etaSec = Math.max(1, (24 - evacCableTicks + 19) / 20);
-                int dist = (int) Math.round(Math.sqrt(distanceToSqr(tx, evacBeaconPos.getY() + 0.5D, tz)));
-                target.displayClientMessage(Component.literal(
-                        "§b[Ковчег] §fПодлёт дрона: §eETA " + etaSec + "с §7| §fДистанция: §b" + dist + "м"), true);
-            }
             if (tickCount % 3 == 0) {
-                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() - cable, getZ(), 3, 0.12, 0.15, 0.12, 0.01);
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() - cable, getZ(), 3, 0.18, 0.15, 0.18, 0.01);
             }
             if (evacCableTicks >= 24) {
-                if (target != null && target.isAlive() && !target.isSpectator()
-                        && target.distanceToSqr(tx, evacBeaconPos.getY() + 0.5D, tz) <= 256.0D) {
-                    target.stopRiding();
-                    target.setPos(getX(), getY() - 1.8D, getZ());
-                    target.startRiding(this, true);
-                    target.displayClientMessage(Component.literal("§b[Дрон «Ковчег»]: §aЗахват выполнен! Полёт к Ядру Базы..."), true);
-                    sl.playSound(null, blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.NEUTRAL, 1.0F, 1.2F);
-                    setEvacPhase(EvacPhase.CARRYING_PLAYER);
-                    evacStateTicks = 0;
-                } else if (evacCableTicks > 200) {
-                    if (target != null) {
-                        target.displayClientMessage(Component.literal("§e[Дрон «Ковчег»]: Пилот не найден у маяка. Отмена эвакуации."), true);
+                setEvacCableLength(1.8F);
+                setEvacPhase(EvacPhase.BOARDING_HOLD);
+                evacStateTicks = 0;
+            }
+            return;
+        }
+
+        if (phase == EvacPhase.BOARDING_HOLD) {
+            double tx = evacBeaconPos.getX() + 0.5D;
+            double ty = evacBeaconPos.getY() + 3.4D;
+            double tz = evacBeaconPos.getZ() + 0.5D;
+            steerSmoothly(tx, ty, tz, 0.22D);
+            setEvacCableLength(1.8F);
+
+            if (tickCount % 4 == 0) {
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX() - 0.65D, getY() - 1.8D, getZ(), 2, 0.08, 0.1, 0.08, 0.01);
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX() + 0.65D, getY() - 1.8D, getZ(), 2, 0.08, 0.1, 0.08, 0.01);
+            }
+
+            // Auto-attach 1 or 2 allied players within 3.5m of the beacon LZ
+            if (getPassengers().size() < 2) {
+                List<Player> candidates = sl.getEntitiesOfClass(Player.class, new AABB(evacBeaconPos).inflate(4.5D), p ->
+                        p.isAlive()
+                                && !p.isSpectator()
+                                && !p.isPassenger()
+                                && p.distanceToSqr(tx, evacBeaconPos.getY() + 0.5D, tz) <= 3.5D * 3.5D
+                                && (homeCore == null || homeCore.isOwnerOrAlly(p.getUUID()))
+                );
+                for (Player candidate : candidates) {
+                    if (getPassengers().size() >= 2) break;
+                    attachArkPassenger(sl, candidate);
+                }
+            }
+
+            if (evacStateTicks % 20 == 1) {
+                int holdRem = Math.max(1, (200 - evacStateTicks + 19) / 20);
+                Component holdMsg = Component.literal(
+                        "§b[Ковчег] §fУдержание зоны высадки: §e" + holdRem + "с §7| §fНа борту: §a" + getPassengers().size() + "/2");
+                for (Entity passenger : getPassengers()) {
+                    if (passenger instanceof Player p) {
+                        p.displayClientMessage(holdMsg, true);
                     }
-                    abortArkEvac();
+                }
+                for (Player nearby : sl.getEntitiesOfClass(Player.class, new AABB(evacBeaconPos).inflate(24.0D),
+                        p -> p.isAlive() && !p.isSpectator() && p.getVehicle() != this
+                                && (homeCore == null || homeCore.isOwnerOrAlly(p.getUUID())))) {
+                    nearby.displayClientMessage(holdMsg, true);
+                }
+            }
+
+            if (getPassengers().size() >= 2 || (evacStateTicks >= 200 && !getPassengers().isEmpty())) {
+                evacPassengers.clear();
+                for (Entity passenger : getPassengers()) {
+                    if (passenger instanceof Player p) {
+                        evacPassengers.add(p.getUUID());
+                        p.displayClientMessage(Component.literal("§b[Дрон «Ковчег»]: §aОтрыв! Тактический подрыв маяка — полёт к Ядру Базы!"), true);
+                    }
+                }
+                sl.playSound(null, blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.NEUTRAL, 1.0F, 1.25F);
+                setEvacPhase(EvacPhase.CARRYING_PLAYER);
+                evacStateTicks = 0;
+            } else if (evacStateTicks >= 200) {
+                if (target != null) {
+                    target.displayClientMessage(Component.literal("§e[Дрон «Ковчег»]: Пилоты не прибыли на точку эвакуации. Отмена эвакуации."), true);
+                }
+                abortArkEvac();
+                if (arkTempSpawned) {
+                    discard();
                 }
             }
             return;
         }
 
         if (phase == EvacPhase.CARRYING_PLAYER) {
-            if (target == null || !target.isAlive() || target.isSpectator()) {
+            // Re-attach any tracked evacuee who dismounted unexpectedly without explicit abort
+            int onlineAliveEvacuees = 0;
+            for (UUID uid : new ArrayList<>(evacPassengers)) {
+                ServerPlayer ep = sl.getServer().getPlayerList().getPlayer(uid);
+                if (ep != null && ep.isAlive() && !ep.isSpectator()) {
+                    onlineAliveEvacuees++;
+                    if (ep.getVehicle() != this && getPassengers().size() < 2) {
+                        ep.startRiding(this, true);
+                    }
+                }
+            }
+            if (getPassengers().isEmpty() && onlineAliveEvacuees == 0) {
                 // Relog safety: hover in place and wait up to 60s for player reconnect
                 setDeltaMovement(getDeltaMovement().scale(0.6D));
                 evacWaitRelogTicks++;
@@ -694,10 +847,6 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
                 return;
             }
             evacWaitRelogTicks = 0;
-            if (target.getVehicle() != this) {
-                // Re-attach if dismounted unexpectedly without explicit abort
-                target.startRiding(this, true);
-            }
             double tx = homeCorePos.getX() + 0.5D + 2.5D;
             double tz = homeCorePos.getZ() + 0.5D + 2.5D;
             double horizDist = Math.hypot(tx - getX(), tz - getZ());
@@ -722,24 +871,73 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
             double tz = homeCorePos.getZ() + 0.5D + 2.5D;
             steerSmoothly(tx, ty, tz, 0.35D);
             if (distanceToSqr(tx, ty, tz) <= 4.5D || evacStateTicks > 200) {
-                ejectPassengers();
-                if (target != null && target.isAlive()) {
-                    target.teleportTo(tx, homeCorePos.getY() + 1.0D, tz);
-                    target.setDeltaMovement(Vec3.ZERO);
-                    target.fallDistance = 0.0F;
-                    target.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 140, 1, false, true));
-                    target.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 1, false, true));
-                    target.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 40, 0, false, false));
-                    sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, tx, homeCorePos.getY() + 1.8D, tz, 24, 0.5, 0.8, 0.5, 0.15);
-                    sl.playSound(null, homeCorePos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.3F);
-                    target.displayClientMessage(Component.literal("§b[Дрон «Ковчег»]: §aВы успешно доставлены на базу!"), true);
+                List<Player> landedPlayers = new ArrayList<>();
+                for (Entity passenger : getPassengers()) {
+                    if (passenger instanceof Player p && p.isAlive()) {
+                        landedPlayers.add(p);
+                    }
                 }
+                for (UUID uid : evacPassengers) {
+                    ServerPlayer ep = sl.getServer().getPlayerList().getPlayer(uid);
+                    if (ep != null && ep.isAlive() && !landedPlayers.contains(ep)) {
+                        landedPlayers.add(ep);
+                    }
+                }
+                ejectPassengers();
+                for (int i = 0; i < landedPlayers.size(); i++) {
+                    Player p = landedPlayers.get(i);
+                    double offset = landedPlayers.size() > 1 ? (i == 0 ? -0.8D : 0.8D) : 0.0D;
+                    p.teleportTo(tx + offset, homeCorePos.getY() + 1.0D, tz);
+                    p.setDeltaMovement(Vec3.ZERO);
+                    p.fallDistance = 0.0F;
+                    p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 140, 1, false, true));
+                    p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 1, false, true));
+                    p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 40, 0, false, false));
+                    p.displayClientMessage(Component.literal("§b[Дрон «Ковчег»]: §aВы успешно доставлены на базу!"), true);
+                }
+                sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, tx, homeCorePos.getY() + 1.8D, tz, 24, 0.5, 0.8, 0.5, 0.15);
+                sl.playSound(null, homeCorePos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.3F);
                 abortArkEvac();
                 if (arkTempSpawned) {
                     discard();
                 }
             }
         }
+    }
+
+    private void tickArkAutocannon(ServerLevel sl) {
+        if (tickCount % 20 != 0) return;
+        AABB scan = getBoundingBox().inflate(18.0D);
+        LivingEntity bestTarget = null;
+        double bestDistSq = 18.0D * 18.0D;
+        for (LivingEntity candidate : sl.getEntitiesOfClass(LivingEntity.class, scan, ModIntegrations::isHostileThreat)) {
+            if (!candidate.isAlive() || this.hasPassenger(candidate)) continue;
+            double dSq = distanceToSqr(candidate);
+            if (dSq <= bestDistSq) {
+                bestDistSq = dSq;
+                bestTarget = candidate;
+            }
+        }
+        if (bestTarget == null) return;
+
+        bestTarget.hurt(sl.damageSources().mobAttack(this), 6.0F);
+        sl.playSound(null, blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.NEUTRAL, 0.75F, 1.4F);
+
+        double sx = getX();
+        double sy = getY() - 0.35D;
+        double sz = getZ();
+        double tx = bestTarget.getX();
+        double ty = bestTarget.getY() + bestTarget.getBbHeight() * 0.5D;
+        double tz = bestTarget.getZ();
+        int steps = 10;
+        for (int i = 1; i <= steps; i++) {
+            double f = i / (double) steps;
+            double px = Mth.lerp(f, sx, tx);
+            double py = Mth.lerp(f, sy, ty);
+            double pz = Mth.lerp(f, sz, tz);
+            sl.sendParticles((i % 2 == 0) ? AUTOCANNON_CYAN : AUTOCANNON_AMBER, px, py, pz, 1, 0.02, 0.02, 0.02, 0.0);
+        }
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, tx, ty, tz, 4, 0.15, 0.15, 0.15, 0.03);
     }
 
     @Override
@@ -787,6 +985,10 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
         if (evacTargetPlayer != null) {
             tag.putUUID("EvacTargetPlayer", evacTargetPlayer);
         }
+        tag.putInt("EvacPassengerCount", evacPassengers.size());
+        for (int i = 0; i < evacPassengers.size(); i++) {
+            tag.putUUID("EvacPassenger_" + i, evacPassengers.get(i));
+        }
         tag.putLong("EvacBeaconPos", evacBeaconPos.asLong());
         tag.putInt("EvacCableTicks", evacCableTicks);
         tag.putInt("EvacStateTicks", evacStateTicks);
@@ -811,6 +1013,13 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
         }
         setEvacCableLength(tag.getFloat("EvacCableLength"));
         evacTargetPlayer = tag.hasUUID("EvacTargetPlayer") ? tag.getUUID("EvacTargetPlayer") : null;
+        evacPassengers.clear();
+        int pCount = tag.getInt("EvacPassengerCount");
+        for (int i = 0; i < pCount; i++) {
+            if (tag.hasUUID("EvacPassenger_" + i)) {
+                evacPassengers.add(tag.getUUID("EvacPassenger_" + i));
+            }
+        }
         evacBeaconPos = tag.contains("EvacBeaconPos") ? BlockPos.of(tag.getLong("EvacBeaconPos")) : BlockPos.ZERO;
         evacCableTicks = tag.getInt("EvacCableTicks");
         evacStateTicks = tag.getInt("EvacStateTicks");

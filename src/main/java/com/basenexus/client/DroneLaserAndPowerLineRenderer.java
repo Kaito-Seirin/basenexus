@@ -1,6 +1,7 @@
 package com.basenexus.client;
 
 import com.basenexus.BaseNexusMod;
+import com.basenexus.block.ConstructionScaffoldBlock;
 import com.basenexus.block.PoleTier;
 import com.basenexus.block.PowerRelayPoleBlockEntity;
 import com.basenexus.block.RelicGeneratorBlockEntity;
@@ -10,6 +11,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
@@ -25,9 +27,11 @@ import software.bernie.geckolib.cache.object.GeoBone;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Рендерит в 3D мире:
@@ -44,6 +48,8 @@ public final class DroneLaserAndPowerLineRenderer {
     private static final float WIRE_HALF_WIDTH = 0.015F;
     private static final PowerRelayPoleModel POLE_MODEL = new PowerRelayPoleModel();
     private static final RelicGeneratorModel RELIC_MODEL = new RelicGeneratorModel();
+    private static final List<BlockPos> CACHED_SCAFFOLDS = new ArrayList<>();
+    private static long lastScaffoldScanTick = -100L;
 
     private DroneLaserAndPowerLineRenderer() {}
 
@@ -58,11 +64,14 @@ public final class DroneLaserAndPowerLineRenderer {
         VertexConsumer vc = buf.getBuffer(BEAM_TYPE);
         boolean drewBeams = false;
         boolean drewWires = false;
+        boolean drewFrames = false;
         float time = (System.currentTimeMillis() % 100000L) / 1000.0F;
 
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
         PoseStack.Pose pose = ps.last();
+
+        Set<BlockPos> frameTargets = new LinkedHashSet<>();
 
         // 1. Real 3D volumetric laser beams from active Nexus Drones to their construction/ammo targets
         AABB droneBox = mc.player.getBoundingBox().inflate(96.0D);
@@ -81,6 +90,9 @@ public final class DroneLaserAndPowerLineRenderer {
             }
             BlockPos target = drone.getBeamTarget();
             if (target == null || target.equals(BlockPos.ZERO)) continue;
+            if (drone.getRole() == NexusDroneEntity.Role.BUILDER) {
+                frameTargets.add(target.immutable());
+            }
             float pt = event.getPartialTick().getGameTimeDeltaPartialTick(true);
             double sx = drone.xo + (drone.getX() - drone.xo) * pt;
             double sy = drone.yo + (drone.getY() - drone.yo) * pt + 0.18D;
@@ -200,12 +212,77 @@ public final class DroneLaserAndPowerLineRenderer {
             drewWires = true;
         }
 
+        // 1b. Technological Construction Frame (glowing cyan wireframe + corner struts) around scaffolds & welded blocks
+        long gameTick = mc.level.getGameTime();
+        if (Math.abs(gameTick - lastScaffoldScanTick) >= 5L) {
+            lastScaffoldScanTick = gameTick;
+            CACHED_SCAFFOLDS.clear();
+            BlockPos center = mc.player.blockPosition();
+            for (BlockPos bp : BlockPos.betweenClosed(center.offset(-18, -8, -18), center.offset(18, 8, 18))) {
+                if (mc.level.isLoaded(bp) && mc.level.getBlockState(bp).getBlock() instanceof ConstructionScaffoldBlock) {
+                    CACHED_SCAFFOLDS.add(bp.immutable());
+                    if (CACHED_SCAFFOLDS.size() >= 256) break;
+                }
+            }
+        }
+        frameTargets.addAll(CACHED_SCAFFOLDS);
+        if (!frameTargets.isEmpty()) {
+            VertexConsumer lineVc = buf.getBuffer(RenderType.lines());
+            for (BlockPos bp : frameTargets) {
+                if (bp.distToCenterSqr(cam.x, cam.y, cam.z) > 64.0D * 64.0D) continue;
+                float phase = time * 4.5F + (bp.getX() * 0.35F + bp.getY() * 0.5F + bp.getZ() * 0.35F);
+                float pulse = 0.58F + 0.34F * (float) Math.sin(phase);
+                LevelRenderer.renderLineBox(ps, lineVc,
+                        bp.getX() - 0.012D, bp.getY() - 0.012D, bp.getZ() - 0.012D,
+                        bp.getX() + 1.012D, bp.getY() + 1.012D, bp.getZ() + 1.012D,
+                        0.05F, 0.90F, 1.0F, pulse);
+                drawTechCornerStruts(vc, pose, bp, pulse, time);
+                drewFrames = true;
+                drewBeams = true;
+            }
+        }
+
         ps.popPose();
         if (drewBeams) {
             buf.endBatch(BEAM_TYPE);
         }
         if (drewWires) {
             buf.endBatch(WIRE_TYPE);
+        }
+        if (drewFrames) {
+            buf.endBatch(RenderType.lines());
+        }
+    }
+
+    private static void drawTechCornerStruts(VertexConsumer vc, PoseStack.Pose pose, BlockPos pos, float pulse, float time) {
+        double x0 = pos.getX() - 0.015D;
+        double y0 = pos.getY() - 0.015D;
+        double z0 = pos.getZ() - 0.015D;
+        double x1 = pos.getX() + 1.015D;
+        double y1 = pos.getY() + 1.015D;
+        double z1 = pos.getZ() + 1.015D;
+        double len = 0.24D;
+        float halfW = 0.014F;
+        float r = 0.08F;
+        float g = 0.95F;
+        float b = 1.0F;
+        float alpha = Math.min(1.0F, pulse + 0.15F);
+        float vOff = time * 1.6F;
+
+        for (int cx = 0; cx <= 1; cx++) {
+            double x = cx == 0 ? x0 : x1;
+            double sx = cx == 0 ? len : -len;
+            for (int cy = 0; cy <= 1; cy++) {
+                double y = cy == 0 ? y0 : y1;
+                double sy = cy == 0 ? len : -len;
+                for (int cz = 0; cz <= 1; cz++) {
+                    double z = cz == 0 ? z0 : z1;
+                    double sz = cz == 0 ? len : -len;
+                    drawBeamQuadPair(vc, pose, x, y, z, x + sx, y, z, halfW, r, g, b, alpha, vOff, 0xF000F0);
+                    drawBeamQuadPair(vc, pose, x, y, z, x, y + sy, z, halfW, r, g, b, alpha, vOff, 0xF000F0);
+                    drawBeamQuadPair(vc, pose, x, y, z, x, y, z + sz, halfW, r, g, b, alpha, vOff, 0xF000F0);
+                }
+            }
         }
     }
 

@@ -31,6 +31,7 @@ public class ControlTerminalScreen extends AbstractContainerScreen<ControlTermin
     private Button btnBreakerB;
     private Button btnSarcophagus;
     private Button btnSilentRunning;
+    private Button btnSiege;
 
     private Button btnTabToggle;
     private Button btnShieldToggle;
@@ -129,25 +130,15 @@ public class ControlTerminalScreen extends AbstractContainerScreen<ControlTermin
             btn.active = false;
             moduleToggleButtons[i] = btn;
         }
-        addRenderableWidget(Button.builder(Component.literal("§bРемонт"),
-                b -> sendAction(15))
-                .bounds(x + 131, y + 140, 53, 20)
-                .tooltip(Tooltip.create(Component.literal("§bАварийный ремонт Ядра за FE (-150 FE/тик, +3.5 HP/тик на 10с).")))
-                .build());
-        addRenderableWidget(Button.builder(Component.literal("§6Осада"),
+        btnSiege = addRenderableWidget(Button.builder(Component.literal("§6Осада"),
                 b -> sendAction(16))
-                .bounds(x + 134, y + 122, 52, 15)
-                .tooltip(Tooltip.create(Component.literal("§6Осадный режим: +50% щит, -35% урон по щиту, +65% расход FE.")))
+                .bounds(x + 134, y + 122, 76, 15)
+                .tooltip(Tooltip.create(Component.translatable("gui.basenexus.siege.tooltip")))
                 .build());
         addRenderableWidget(Button.builder(Component.literal("§bБио-имп."),
                 b -> sendAction(17))
-                .bounds(x + 188, y + 122, 54, 15)
+                .bounds(x + 214, y + 122, 78, 15)
                 .tooltip(Tooltip.create(Component.literal("§bИмпульс Био-зачистки (15k FE): выжигает мицелий/Spore и лечит безумие.")))
-                .build());
-        addRenderableWidget(Button.builder(Component.literal("§dSOS"),
-                b -> sendAction(18))
-                .bounds(x + 244, y + 122, 50, 15)
-                .tooltip(Tooltip.create(Component.literal("§dВызов дрона-Эвакуатора из Ангара T3 для мгновенного возврата к Ядру.")))
                 .build());
         addRenderableWidget(Button.builder(Component.literal("§c⚠ ЛИКВИД."),
                 b -> sendAction(40))
@@ -283,6 +274,11 @@ public class ControlTerminalScreen extends AbstractContainerScreen<ControlTermin
         }
         if (btnSilentRunning != null) {
             btnSilentRunning.setMessage(Component.literal(menu.isSilentRunningActive() ? "§bТИШИНА" : "§7Тишина"));
+        }
+        if (btnSiege != null) {
+            String siegeTxt = menu.isOverdriveSiege() ? "§cОВЕР-ОСАДА"
+                    : (menu.isSiegeActive() ? "§6ОСАДА: ВКЛ" : "§6Осада");
+            btnSiege.setMessage(Component.literal(siegeTxt));
         }
         refreshModuleButtons();
         refreshCircuitAndBreakerButtons();
@@ -517,10 +513,19 @@ public class ControlTerminalScreen extends AbstractContainerScreen<ControlTermin
             g.drawString(font, "§4УНИЧТОЖЕНО", 414, 198, 0xFF2222, false);
         } else if (menu.isBroken()) {
             g.drawString(font, "§cСЛОМАНО", 414, 198, 0xFF4444, false);
+        } else if (menu.isUpgrading()) {
+            int sec = menu.getUpgradeRemainingSec();
+            String timeStr = String.format("%02d:%02d", sec / 60, sec % 60);
+            g.drawString(font, "§bАпгрейд T" + menu.getUpgradingToTier() + ": " + menu.getUpgradeProgressPct() + "%", 414, 198, 0x44DDFF, false);
+            g.drawString(font, "§e[" + timeStr + "]", 414, 208, 0xFFDD44, false);
         } else if (menu.isEmergencyRepairActive()) {
             g.drawString(font, "§aРЕМОНТ АКТ.", 414, 198, 0x44FFAA, false);
         } else if (menu.getOverheatCooldownSec() > 0) {
             g.drawString(font, "§cОХЛАЖД: " + menu.getOverheatCooldownSec() + "с", 414, 198, 0xFF8844, false);
+        } else if (menu.isOverdriveSiege()) {
+            g.drawString(font, "§cОВЕРДРАЙВ-ОСАДА", 414, 198, 0xFF5533, false);
+        } else if (menu.isSiegeActive()) {
+            g.drawString(font, "§6ОСАДНЫЙ РЕЖИМ", 414, 198, 0xFFAA22, false);
         } else if (menu.isOverloaded()) {
             g.drawString(font, "§eПЕРЕГРУЗКА", 414, 198, 0xFFAA22, false);
         } else if (menu.isBackupActive()) {

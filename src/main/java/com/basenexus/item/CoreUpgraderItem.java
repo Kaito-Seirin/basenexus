@@ -47,6 +47,8 @@ public class CoreUpgraderItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Улучшает Ядро с Tier " + (targetTier - 1) + " до Tier " + targetTier).withStyle(ChatFormatting.GOLD));
+        int sec = BaseCoreBlockEntity.getUpgradeDurationTicks(targetTier) / 20;
+        tooltip.add(Component.literal("Улучшает Ядро с Tier " + (targetTier - 1) + " до Tier " + targetTier + " (" + sec + "с)").withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.literal("Shift+ПКМ в Креативе — мгновенное завершение").withStyle(ChatFormatting.GRAY));
     }
 }

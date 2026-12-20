@@ -240,7 +240,7 @@ public final class AutoCableRouter {
         return best;
     }
 
-    private static int chooseSmartMode(ServerLevel sl, BlockPos start, BlockPos corePos, BlockPos targetPos, boolean creative) {
+    public static int chooseSmartMode(ServerLevel sl, BlockPos start, BlockPos corePos, BlockPos targetPos, boolean creative) {
         int dx = targetPos.getX() - start.getX();
         int dz = targetPos.getZ() - start.getZ();
         int dist = Math.max(Math.abs(dx), Math.abs(dz));
