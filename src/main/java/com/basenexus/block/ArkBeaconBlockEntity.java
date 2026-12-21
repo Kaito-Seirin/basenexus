@@ -191,6 +191,7 @@ public class ArkBeaconBlockEntity extends BlockEntity implements GeoBlockEntity 
         this.activeTicks = 0;
         this.cooldownTicks = 100;
         sl.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.2F, 1.1F);
+        SelfDestructSequence.broadcastVoice(sl, worldPosition, 64.0D, "basenexus.sd.voice.ark_inbound");
         sl.sendParticles(ParticleTypes.END_ROD, worldPosition.getX() + 0.5D, worldPosition.getY() + 1.2D, worldPosition.getZ() + 0.5D, 25, 0.4, 0.8, 0.4, 0.06);
         player.displayClientMessage(Component.literal("§b[Маяк «Ковчег»]: §aТурели развёрнуты! Дрон-эвакуатор вылетел с базы."), true);
         markDirtyAndSync();

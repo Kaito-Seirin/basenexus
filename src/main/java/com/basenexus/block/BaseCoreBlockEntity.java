@@ -583,6 +583,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 worldPosition.getX() + 0.5D, worldPosition.getY() + 1.6D, worldPosition.getZ() + 0.5D,
                 16, 0.6D, 0.25D, 0.6D, 0.0D);
         notifyAllies(sl, Component.literal("§4[БЛЭКАУТ] §cЭнергия истощена — все 4 контура отключены! Сбросьте рубильники A и B в Терминале."));
+        SelfDestructSequence.broadcastVoice(sl, worldPosition, Math.max(48.0D, getShieldRadius() + 24.0D), "basenexus.sd.voice.blackout");
         markDirtyAndSync();
     }
 
@@ -672,6 +673,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         notifyAllies(sl, Component.literal(cooperative
                 ? "§a[Два рубильника] §fКооперативный перезапуск выполнен! Все 4 контура в сети."
                 : "§a[Перезапуск] §fПитание Ядра восстановлено. Все 4 контура в сети."));
+        SelfDestructSequence.broadcastVoice(sl, worldPosition, Math.max(48.0D, getShieldRadius() + 24.0D), "basenexus.sd.voice.breakers_restored");
         markDirtyAndSync();
     }
 
@@ -719,6 +721,9 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 sl.playSound(null, worldPosition, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.65F, 0.65F);
                 if (isOverdriveSiege()) {
                     sl.playSound(null, worldPosition, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.1F, 0.75F);
+                    SelfDestructSequence.broadcastVoice(sl, worldPosition, Math.max(48.0D, getShieldRadius() + 24.0D), "basenexus.sd.voice.overdrive_siege");
+                } else {
+                    SelfDestructSequence.broadcastVoice(sl, worldPosition, Math.max(48.0D, getShieldRadius() + 24.0D), "basenexus.sd.voice.siege_engage");
                 }
             }
         }
@@ -928,6 +933,9 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         boolean nowOn = (moduleEnabledMask & bit) != 0;
         if (type == ModuleType.STEALTH) {
             stealthActive = nowOn;
+        }
+        if (type == ModuleType.OVERDRIVE && nowOn && siegeMode && level instanceof ServerLevel sl) {
+            SelfDestructSequence.broadcastVoice(sl, worldPosition, Math.max(48.0D, getShieldRadius() + 24.0D), "basenexus.sd.voice.overdrive_siege");
         }
         String shortName = switch (type) {
             case OVERDRIVE -> "Овердрайв";
@@ -1256,6 +1264,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         this.upgradeTicksRemaining = total;
         markDirtyAndSync();
         sl.playSound(null, worldPosition, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.9F, 1.1F);
+        SelfDestructSequence.broadcastVoice(sl, worldPosition, Math.max(48.0D, getShieldRadius() + 24.0D), "basenexus.sd.voice.core_upgrade_start");
         player.displayClientMessage(Component.literal("§b[Base Nexus] §eНачато улучшение до Tier " + targetTier + " (" + (total / 20) + "с)..."), true);
         return true;
     }
@@ -1318,6 +1327,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 BaseCoreRegistry.register(sl, newMasterPos);
                 newCore.spawnTierUpShockwave(sl, newMasterPos, 1);
                 newCore.markDirtyAndSync();
+                SelfDestructSequence.broadcastVoice(sl, newMasterPos, Math.max(48.0D, newCore.getShieldRadius() + 24.0D), "basenexus.sd.voice.core_upgrade_complete");
             }
             if (actor != null) {
                 actor.displayClientMessage(Component.literal("§b[Base Nexus] §aЯдро поднялось и улучшено до Tier 1 (3x2x3)!"), true);
@@ -1331,6 +1341,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         assembleMultiblock();
         spawnTierUpShockwave(sl, worldPosition, targetTier);
         markDirtyAndSync();
+        SelfDestructSequence.broadcastVoice(sl, worldPosition, Math.max(48.0D, getShieldRadius() + 24.0D), "basenexus.sd.voice.core_upgrade_complete");
         if (actor != null) {
             actor.displayClientMessage(Component.literal("§b[Base Nexus] §aЯдро улучшено до Tier " + targetTier + "!"), true);
         } else {

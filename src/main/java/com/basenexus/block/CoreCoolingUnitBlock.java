@@ -69,6 +69,8 @@ public class CoreCoolingUnitBlock extends HorizontalDirectionalBlock implements 
                 unit.setCorePos(core.getBlockPos());
             }
             unit.assembleMultiblock();
+            level.invalidateCapabilities(pos);
+            level.updateNeighborsAt(pos, state.getBlock());
         }
     }
 

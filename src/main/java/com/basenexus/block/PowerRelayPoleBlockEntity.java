@@ -116,6 +116,28 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
         return PoleTier.MV;
     }
 
+    public int getOverloadPct() {
+        if (trippedCooldownTicks > 0) return 100;
+        return Math.min(100, (overloadTicks * 100) / OVERLOAD_TRIP_TICKS);
+    }
+
+    public int getTrippedCooldownTicks() {
+        return trippedCooldownTicks;
+    }
+
+    public void forceOverloadTrip(ServerLevel sl) {
+        this.trippedCooldownTicks = TRIP_COOLDOWN_TICKS;
+        this.overloadTicks = 0;
+        this.receivedThisTick = 0;
+        this.extractedThisTick = 0;
+        double topY = worldPosition.getY() + getTier().fallbackAnchorY;
+        sl.playSound(null, worldPosition, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 0.7F, 1.5F);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, worldPosition.getX() + 0.5D, topY, worldPosition.getZ() + 0.5D, 25, 0.4, 0.4, 0.4, 0.12);
+        sl.sendParticles(ParticleTypes.LARGE_SMOKE, worldPosition.getX() + 0.5D, topY, worldPosition.getZ() + 0.5D, 12, 0.25, 0.25, 0.25, 0.03);
+        setChanged();
+        sl.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+    }
+
     private PoleEnergyStorage ensureEnergy() {
         if (energy == null) {
             PoleTier tier = getTier();
@@ -279,7 +301,7 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
             if (bp.distSqr(worldPosition) > maxSq) continue;
             BlockEntity nbe = sl.getBlockEntity(bp);
             if (nbe == null || nbe instanceof PowerRelayPoleBlockEntity || nbe instanceof PowerPylonBlockEntity
-                    || nbe instanceof NexusDummyBlockEntity) {
+                    || nbe instanceof NexusDummyBlockEntity || nbe instanceof EnergyCableBlockEntity) {
                 continue;
             }
             if (isConnectableTarget(sl, bp, nbe)) {
@@ -296,6 +318,7 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
     }
 
     private static boolean isConnectableTarget(ServerLevel sl, BlockPos bp, BlockEntity nbe) {
+        if (nbe instanceof EnergyCableBlockEntity) return false;
         if (nbe instanceof BaseCoreBlockEntity
                 || nbe instanceof DroneHangarBlockEntity
                 || nbe instanceof SensorRadarBlockEntity
@@ -304,7 +327,6 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
                 || nbe instanceof HoloTacticalTableBlockEntity
                 || nbe instanceof TelemetryMonitorBlockEntity
                 || nbe instanceof EnergyFloorPlateBlockEntity
-                || nbe instanceof EnergyCableBlockEntity
                 || nbe instanceof NexusCapacitorBlockEntity
                 || nbe instanceof EnergyCollectorBlockEntity
                 || nbe instanceof RelicGeneratorBlockEntity) {

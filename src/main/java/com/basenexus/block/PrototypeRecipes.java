@@ -36,6 +36,7 @@ public final class PrototypeRecipes {
             int count,
             int feCost,
             int minigameType,
+            int stageCount,
             List<IngredientCost> ingredients
     ) {
         public ItemStack createResult() {
@@ -48,63 +49,63 @@ public final class PrototypeRecipes {
 
     static {
         // Tools & Core Equipment
-        reg("nexus_pda", () -> BaseNexusMod.NEXUS_PDA.get(), 1, 15_000, MINIGAME_DECRYPT,
+        reg("nexus_pda", () -> BaseNexusMod.NEXUS_PDA.get(), 1, 15_000, MINIGAME_DECRYPT, 4,
                 cost(() -> Items.DIAMOND, 2), cost(() -> Items.REDSTONE_BLOCK, 2), cost(() -> Items.ENDER_PEARL, 2));
-        reg("core_cooling_unit", () -> BaseNexusMod.CORE_COOLING_UNIT_ITEM.get(), 1, 30_000, MINIGAME_HYDRO,
+        reg("core_cooling_unit", () -> BaseNexusMod.CORE_COOLING_UNIT_ITEM.get(), 1, 30_000, MINIGAME_HYDRO, 2,
                 cost(() -> Items.IRON_BLOCK, 2), cost(() -> Items.BLUE_ICE, 4), cost(() -> Items.COPPER_INGOT, 8), cost(() -> Items.REDSTONE_BLOCK, 1));
-        reg("core_reconstructor", () -> BaseNexusMod.CORE_RECONSTRUCTOR.get(), 1, 80_000, MINIGAME_PHASE,
+        reg("core_reconstructor", () -> BaseNexusMod.CORE_RECONSTRUCTOR.get(), 1, 80_000, MINIGAME_PHASE, 5,
                 cost(() -> Items.NETHERITE_INGOT, 2), cost(() -> Items.DIAMOND_BLOCK, 1), cost(() -> Items.TOTEM_OF_UNDYING, 1));
 
         // Drone Cores
-        reg("drone_core_builder", () -> BaseNexusMod.DRONE_CORE_BUILDER.get(), 1, 20_000, MINIGAME_WIRE,
+        reg("drone_core_builder", () -> BaseNexusMod.DRONE_CORE_BUILDER.get(), 1, 20_000, MINIGAME_WIRE, 1,
                 cost(() -> Items.IRON_BLOCK, 2), cost(() -> Items.REDSTONE_BLOCK, 2), cost(() -> Items.GOLD_INGOT, 4));
-        reg("drone_core_logistics", () -> BaseNexusMod.DRONE_CORE_LOGISTICS.get(), 1, 20_000, MINIGAME_WIRE,
+        reg("drone_core_logistics", () -> BaseNexusMod.DRONE_CORE_LOGISTICS.get(), 1, 20_000, MINIGAME_WIRE, 1,
                 cost(() -> Items.COPPER_BLOCK, 2), cost(() -> Items.REDSTONE_BLOCK, 2), cost(() -> Items.CHEST, 4));
-        reg("drone_core_scout", () -> BaseNexusMod.DRONE_CORE_SCOUT.get(), 1, 20_000, MINIGAME_PHASE,
+        reg("drone_core_scout", () -> BaseNexusMod.DRONE_CORE_SCOUT.get(), 1, 20_000, MINIGAME_PHASE, 1,
                 cost(() -> Items.AMETHYST_SHARD, 6), cost(() -> Items.ENDER_PEARL, 3), cost(() -> Items.GOLD_INGOT, 4));
-        reg("drone_core_evacuator", () -> BaseNexusMod.DRONE_CORE_EVACUATOR.get(), 1, 35_000, MINIGAME_DECRYPT,
+        reg("drone_core_evacuator", () -> BaseNexusMod.DRONE_CORE_EVACUATOR.get(), 1, 35_000, MINIGAME_DECRYPT, 3,
                 cost(() -> Items.DIAMOND, 3), cost(() -> Items.ENDER_EYE, 2), cost(() -> Items.IRON_BLOCK, 2));
 
         // Core Upgraders T1-T5
-        reg("core_upgrader_t1", () -> BaseNexusMod.CORE_UPGRADER_T1.get(), 1, 15_000, MINIGAME_WIRE,
+        reg("core_upgrader_t1", () -> BaseNexusMod.CORE_UPGRADER_T1.get(), 1, 15_000, MINIGAME_WIRE, 1,
                 cost(() -> Items.IRON_BLOCK, 2), cost(() -> Items.GOLD_INGOT, 6), cost(() -> Items.REDSTONE_BLOCK, 2));
-        reg("core_upgrader_t2", () -> BaseNexusMod.CORE_UPGRADER_T2.get(), 1, 30_000, MINIGAME_PHASE,
+        reg("core_upgrader_t2", () -> BaseNexusMod.CORE_UPGRADER_T2.get(), 1, 30_000, MINIGAME_PHASE, 2,
                 cost(() -> Items.DIAMOND, 4), cost(() -> Items.GOLD_BLOCK, 1), cost(() -> Items.REDSTONE_BLOCK, 3));
-        reg("core_upgrader_t3", () -> BaseNexusMod.CORE_UPGRADER_T3.get(), 1, 50_000, MINIGAME_HYDRO,
+        reg("core_upgrader_t3", () -> BaseNexusMod.CORE_UPGRADER_T3.get(), 1, 50_000, MINIGAME_HYDRO, 3,
                 cost(() -> Items.DIAMOND_BLOCK, 1), cost(() -> Items.OBSIDIAN, 8), cost(() -> Items.BLAZE_ROD, 4));
-        reg("core_upgrader_t4", () -> BaseNexusMod.CORE_UPGRADER_T4.get(), 1, 75_000, MINIGAME_DECRYPT,
+        reg("core_upgrader_t4", () -> BaseNexusMod.CORE_UPGRADER_T4.get(), 1, 75_000, MINIGAME_DECRYPT, 4,
                 cost(() -> Items.NETHERITE_INGOT, 2), cost(() -> Items.DIAMOND_BLOCK, 2), cost(() -> Items.AMETHYST_SHARD, 12));
-        reg("core_upgrader_t5", () -> BaseNexusMod.CORE_UPGRADER_T5.get(), 1, 100_000, MINIGAME_PHASE,
+        reg("core_upgrader_t5", () -> BaseNexusMod.CORE_UPGRADER_T5.get(), 1, 100_000, MINIGAME_PHASE, 6,
                 cost(() -> Items.NETHERITE_INGOT, 4), cost(() -> Items.NETHER_STAR, 1), cost(() -> Items.END_CRYSTAL, 2));
 
         // Core Modules
-        reg("module_overdrive", () -> BaseNexusMod.MODULE_OVERDRIVE.get(), 1, 25_000, MINIGAME_PHASE,
+        reg("module_overdrive", () -> BaseNexusMod.MODULE_OVERDRIVE.get(), 1, 25_000, MINIGAME_PHASE, 2,
                 cost(() -> Items.BLAZE_ROD, 4), cost(() -> Items.REDSTONE_BLOCK, 3), cost(() -> Items.DIAMOND, 2));
-        reg("module_cryo", () -> BaseNexusMod.MODULE_CRYO.get(), 1, 25_000, MINIGAME_HYDRO,
+        reg("module_cryo", () -> BaseNexusMod.MODULE_CRYO.get(), 1, 25_000, MINIGAME_HYDRO, 2,
                 cost(() -> Items.BLUE_ICE, 6), cost(() -> Items.QUARTZ_BLOCK, 2), cost(() -> Items.DIAMOND, 2));
-        reg("module_climate", () -> BaseNexusMod.MODULE_CLIMATE.get(), 1, 20_000, MINIGAME_HYDRO,
+        reg("module_climate", () -> BaseNexusMod.MODULE_CLIMATE.get(), 1, 20_000, MINIGAME_HYDRO, 1,
                 cost(() -> Items.MAGMA_BLOCK, 4), cost(() -> Items.PACKED_ICE, 4), cost(() -> Items.GOLD_INGOT, 4));
-        reg("module_range", () -> BaseNexusMod.MODULE_RANGE.get(), 1, 25_000, MINIGAME_WIRE,
+        reg("module_range", () -> BaseNexusMod.MODULE_RANGE.get(), 1, 25_000, MINIGAME_WIRE, 2,
                 cost(() -> Items.ENDER_PEARL, 4), cost(() -> Items.AMETHYST_SHARD, 6), cost(() -> Items.GOLD_INGOT, 4));
-        reg("module_backup_charge", () -> BaseNexusMod.MODULE_BACKUP_CHARGE.get(), 1, 30_000, MINIGAME_WIRE,
+        reg("module_backup_charge", () -> BaseNexusMod.MODULE_BACKUP_CHARGE.get(), 1, 30_000, MINIGAME_WIRE, 2,
                 cost(() -> Items.REDSTONE_BLOCK, 4), cost(() -> Items.COPPER_BLOCK, 2), cost(() -> Items.DIAMOND, 2));
-        reg("module_emergency", () -> BaseNexusMod.MODULE_EMERGENCY.get(), 1, 35_000, MINIGAME_DECRYPT,
+        reg("module_emergency", () -> BaseNexusMod.MODULE_EMERGENCY.get(), 1, 35_000, MINIGAME_DECRYPT, 3,
                 cost(() -> Items.IRON_BLOCK, 2), cost(() -> Items.GOLDEN_APPLE, 2), cost(() -> Items.REDSTONE_BLOCK, 2));
-        reg("module_auto_destruct", () -> BaseNexusMod.MODULE_AUTO_DESTRUCT.get(), 1, 30_000, MINIGAME_DECRYPT,
+        reg("module_auto_destruct", () -> BaseNexusMod.MODULE_AUTO_DESTRUCT.get(), 1, 30_000, MINIGAME_DECRYPT, 2,
                 cost(() -> Items.TNT, 6), cost(() -> Items.REDSTONE_BLOCK, 3), cost(() -> Items.BLAZE_POWDER, 6));
-        reg("module_stealth", () -> BaseNexusMod.MODULE_STEALTH.get(), 1, 35_000, MINIGAME_DECRYPT,
+        reg("module_stealth", () -> BaseNexusMod.MODULE_STEALTH.get(), 1, 35_000, MINIGAME_DECRYPT, 3,
                 cost(() -> Items.ENDER_EYE, 3), cost(() -> Items.AMETHYST_SHARD, 8), cost(() -> Items.OBSIDIAN, 4));
-        reg("module_thorns", () -> BaseNexusMod.MODULE_THORNS.get(), 1, 25_000, MINIGAME_WIRE,
+        reg("module_thorns", () -> BaseNexusMod.MODULE_THORNS.get(), 1, 25_000, MINIGAME_WIRE, 2,
                 cost(() -> Items.PRISMARINE_SHARD, 8), cost(() -> Items.IRON_BLOCK, 2), cost(() -> Items.DIAMOND, 2));
-        reg("module_nanorepair", () -> BaseNexusMod.MODULE_NANOREPAIR.get(), 1, 45_000, MINIGAME_HYDRO,
+        reg("module_nanorepair", () -> BaseNexusMod.MODULE_NANOREPAIR.get(), 1, 45_000, MINIGAME_HYDRO, 3,
                 cost(() -> Items.NETHERITE_SCRAP, 3), cost(() -> Items.GOLDEN_APPLE, 2), cost(() -> Items.REDSTONE_BLOCK, 3));
-        reg("module_drone_bay", () -> BaseNexusMod.MODULE_DRONE_BAY.get(), 1, 30_000, MINIGAME_WIRE,
+        reg("module_drone_bay", () -> BaseNexusMod.MODULE_DRONE_BAY.get(), 1, 30_000, MINIGAME_WIRE, 2,
                 cost(() -> Items.IRON_BLOCK, 3), cost(() -> Items.REDSTONE_BLOCK, 3), cost(() -> Items.COPPER_INGOT, 8));
-        reg("module_shield", () -> BaseNexusMod.MODULE_SHIELD.get(), 1, 30_000, MINIGAME_PHASE,
+        reg("module_shield", () -> BaseNexusMod.MODULE_SHIELD.get(), 1, 30_000, MINIGAME_PHASE, 2,
                 cost(() -> Items.DIAMOND, 4), cost(() -> Items.QUARTZ_BLOCK, 3), cost(() -> Items.OBSIDIAN, 4));
-        reg("module_energy", () -> BaseNexusMod.MODULE_ENERGY.get(), 1, 25_000, MINIGAME_PHASE,
+        reg("module_energy", () -> BaseNexusMod.MODULE_ENERGY.get(), 1, 25_000, MINIGAME_PHASE, 2,
                 cost(() -> Items.GOLD_BLOCK, 2), cost(() -> Items.REDSTONE_BLOCK, 4), cost(() -> Items.QUARTZ, 8));
-        reg("module_wireless_charge", () -> BaseNexusMod.MODULE_WIRELESS_CHARGE.get(), 1, 35_000, MINIGAME_WIRE,
+        reg("module_wireless_charge", () -> BaseNexusMod.MODULE_WIRELESS_CHARGE.get(), 1, 35_000, MINIGAME_WIRE, 3,
                 cost(() -> Items.LIGHTNING_ROD, 4), cost(() -> Items.ENDER_PEARL, 4), cost(() -> Items.DIAMOND, 3));
     }
 
@@ -114,8 +115,8 @@ public final class PrototypeRecipes {
         return new IngredientCost(item, count);
     }
 
-    private static void reg(String id, Supplier<Item> result, int count, int feCost, int minigameType, IngredientCost... costs) {
-        PrototypeRecipe r = new PrototypeRecipe(id, result, count, feCost, minigameType, List.of(costs));
+    private static void reg(String id, Supplier<Item> result, int count, int feCost, int minigameType, int stageCount, IngredientCost... costs) {
+        PrototypeRecipe r = new PrototypeRecipe(id, result, count, feCost, minigameType, stageCount, List.of(costs));
         RECIPES.add(r);
         BY_ID.put(id, r);
     }

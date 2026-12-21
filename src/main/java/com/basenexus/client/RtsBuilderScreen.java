@@ -89,7 +89,10 @@ public class RtsBuilderScreen extends Screen {
     private int blueprintRot = 0;
 
     private final List<DeviceSlot> manualDevices = new ArrayList<>();
+    private final List<DeviceSlot> nearCoreDevices = new ArrayList<>();
     private int selectedDeviceIdx = 0;
+    private int selectedNearCoreIdx = 0;
+    private boolean lastNearCoreTabVisible = false;
     private int selectedTurretIdx = 0;
     private int selectedGunIdx = 0;
 
@@ -146,13 +149,25 @@ public class RtsBuilderScreen extends Screen {
                 manualDevices.add(new DeviceSlot(bi.getBlock(), new ItemStack(item)));
             }
         }
+        nearCoreDevices.clear();
         BuiltInRegistries.BLOCK.getOptional(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "core_cooling_unit"))
                 .ifPresent(b -> {
                     Item it = b.asItem();
                     if (it != net.minecraft.world.item.Items.AIR) {
-                        manualDevices.add(new DeviceSlot(b, new ItemStack(it)));
+                        DeviceSlot slot = new DeviceSlot(b, new ItemStack(it));
+                        manualDevices.add(slot);
+                        nearCoreDevices.add(slot);
                     }
                 });
+    }
+
+    private boolean hasUnlockedNearCoreModules() {
+        if (nearCoreDevices.isEmpty() || corePos == null) return false;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return false;
+        if (!(mc.level.getBlockEntity(corePos) instanceof BaseCoreBlockEntity core)) return false;
+        if (core.isInoperable()) return false;
+        return core.hasModule(com.basenexus.item.BaseModuleItem.ModuleType.CRYO);
     }
 
     private void rebuildDockWidgets() {
@@ -162,13 +177,23 @@ public class RtsBuilderScreen extends Screen {
         dockY = this.height - DOCK_H - 4;
         int gap = 3;
 
-        // Row 1 (y+4): 7 Category Tabs
-        String[] tabNames = {"Ручной", "Оборона", "Турели", "Шлюзы", "База", "Коридоры", "TaCZ"};
-        int tabW = (dockW - 12 - gap * (tabNames.length - 1)) / tabNames.length;
-        for (int i = 0; i < tabNames.length; i++) {
+        boolean hasNearCoreTab = hasUnlockedNearCoreModules();
+        lastNearCoreTabVisible = hasNearCoreTab;
+        if (!hasNearCoreTab && activeTab == 7) {
+            activeTab = 1;
+        }
+
+        // Row 1 (y+4): 7 Category Tabs (+ contextual Core Modules tab when unlocked)
+        String[] baseTabNames = {"Ручной", "Оборона", "Турели", "Шлюзы", "База", "Коридоры", "TaCZ"};
+        int totalTabs = hasNearCoreTab ? baseTabNames.length + 1 : baseTabNames.length;
+        int tabW = (dockW - 12 - gap * (totalTabs - 1)) / totalTabs;
+        for (int i = 0; i < totalTabs; i++) {
             final int ti = i;
             boolean sel = (activeTab == ti);
-            addRenderableWidget(Button.builder(Component.literal((sel ? "§b▶ " : "§7") + tabNames[ti]), b -> {
+            Component label = (ti == 7)
+                    ? Component.literal(sel ? "§b▶ " : "§a★ ").append(Component.translatable("basenexus.rts.tab.core_modules"))
+                    : Component.literal((sel ? "§b▶ " : "§7") + baseTabNames[ti]);
+            addRenderableWidget(Button.builder(label, b -> {
                 activeTab = ti;
                 dragging = false;
                 dragStartPos = null;
@@ -177,6 +202,8 @@ public class RtsBuilderScreen extends Screen {
                     if (!list.isEmpty()) selectedBlueprintId = list.get(0).id();
                 } else if (activeTab == 6) {
                     requestTurretCatalog();
+                } else if (activeTab == 7) {
+                    selectedNearCoreIdx = 0;
                 }
                 rebuildDockWidgets();
                 requestMaterialCheck();
@@ -218,6 +245,22 @@ public class RtsBuilderScreen extends Screen {
             }).bounds(dockX + 8 + halfW, dockY + 23, halfW, 17).build());
             addRenderableWidget(Button.builder(Component.literal("§aОбнов."), b -> requestTurretCatalog())
                     .bounds(dockX + dockW - 76, dockY + 23, 70, 17).build());
+        } else if (activeTab == 7) {
+            int bw = (dockW - 12 - gap * Math.max(0, nearCoreDevices.size() - 1)) / Math.max(1, nearCoreDevices.size());
+            for (int i = 0; i < nearCoreDevices.size(); i++) {
+                final int idx = i;
+                DeviceSlot ds = nearCoreDevices.get(i);
+                boolean sel = (selectedNearCoreIdx == idx);
+                addRenderableWidget(Button.builder(
+                                Component.literal((sel ? "§a● " : "§f") + ds.icon().getHoverName().getString()),
+                                b -> {
+                                    selectedNearCoreIdx = idx;
+                                    rebuildDockWidgets();
+                                })
+                        .bounds(dockX + 6 + i * (bw + gap), dockY + 23, bw, 17)
+                        .tooltip(Tooltip.create(Component.translatable("basenexus.rts.near_core_only")))
+                        .build());
+            }
         } else {
             var bps = RtsBlueprints.byCategory(RtsBlueprints.Category.values()[activeTab - 1]);
             int bw = (dockW - 12 - gap * Math.max(0, bps.size() - 1)) / Math.max(1, bps.size());
@@ -308,6 +351,9 @@ public class RtsBuilderScreen extends Screen {
 
     @Nullable
     public BlockState getSelectedBlockState() {
+        if (activeTab == 7 && !nearCoreDevices.isEmpty()) {
+            return nearCoreDevices.get(Math.min(selectedNearCoreIdx, nearCoreDevices.size() - 1)).block().defaultBlockState();
+        }
         if (activeTab == 0 && manualTool == ManualTool.SINGLE && !manualDevices.isEmpty()) {
             return manualDevices.get(Math.min(selectedDeviceIdx, manualDevices.size() - 1)).block().defaultBlockState();
         }
@@ -315,6 +361,7 @@ public class RtsBuilderScreen extends Screen {
     }
 
     public boolean isNearCoreModuleSelected() {
+        if (activeTab == 7 && !nearCoreDevices.isEmpty()) return true;
         if (activeTab != 0 || manualTool != ManualTool.SINGLE || manualDevices.isEmpty()) return false;
         Block b = manualDevices.get(Math.min(selectedDeviceIdx, manualDevices.size() - 1)).block();
         return isNearCoreModule(b);
@@ -434,6 +481,12 @@ public class RtsBuilderScreen extends Screen {
             }
         } else if (activeTab == 6) {
             previewBlocks.add(hoverPos);
+        } else if (activeTab == 7) {
+            BlockState sel = getSelectedBlockState();
+            if (sel != null) {
+                previewBlocks.add(hoverPos);
+                previewEntries.add(new RtsBlueprints.BlockEntry(hoverPos, sel, false));
+            }
         } else {
             var preset = RtsBlueprints.MaterialPreset.byIdx(selectedPresetIdx);
             var entries = RtsBlueprints.build(selectedBlueprintId, hoverPos, blueprintRot, preset);
@@ -508,7 +561,7 @@ public class RtsBuilderScreen extends Screen {
                     corePos, hoverPos.immutable(), turretId, gun.itemId(), gun.gunId()));
             return;
         }
-        if (activeTab > 0) {
+        if (activeTab >= 1 && activeTab <= 5) {
             if (hasOverlapWithNexus()) {
                 mc.player.displayClientMessage(Component.literal("§c[RTS] Область перекрывает существующую постройку/мультиблок BaseNexus!"), true);
                 return;
@@ -604,8 +657,11 @@ public class RtsBuilderScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        if (lastNearCoreTabVisible != hasUnlockedNearCoreModules()) {
+            rebuildDockWidgets();
+        }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && mc.player.tickCount % 30 == 0 && activeTab > 0) {
+        if (mc.player != null && mc.player.tickCount % 30 == 0 && activeTab >= 1 && activeTab <= 5) {
             requestMaterialCheck();
         }
     }
@@ -634,6 +690,8 @@ public class RtsBuilderScreen extends Screen {
                     ? ("§bТурели TaCZ §7| Турелей: §e" + cachedTurretIds.size() + " §7| Оружия: §a" + cachedGuns.size() + " §8| ЛКМ: дрон поставит турель и зарядит")
                     : "§cМод tacz_turrets не загружен";
             g.drawString(this.font, info, dockX + 8, dockY + 45, 0xDDEEFF, true);
+        } else if (activeTab == 7) {
+            g.drawString(this.font, Component.translatable("basenexus.rts.near_core_only"), dockX + 8, dockY + 45, 0x66FF99, true);
         } else if (activeTab > 0) {
             var def = RtsBlueprints.byId(selectedBlueprintId);
             var preset = RtsBlueprints.MaterialPreset.byIdx(selectedPresetIdx);
@@ -675,8 +733,12 @@ public class RtsBuilderScreen extends Screen {
             for (BlockPos bp : previewBlocks) {
                 if (isValidPlacement(bp)) validCnt++;
             }
-            String modeLbl = activeTab == 0 ? manualTool.label : (activeTab == 6 ? "Турель TaCZ" : RtsBlueprints.byId(selectedBlueprintId).label());
-            boolean overlap = activeTab > 0 && hasOverlapWithNexus();
+            String modeLbl = activeTab == 0 ? manualTool.label
+                    : (activeTab == 6 ? "Турель TaCZ"
+                    : (activeTab == 7 && !nearCoreDevices.isEmpty()
+                    ? nearCoreDevices.get(Math.min(selectedNearCoreIdx, nearCoreDevices.size() - 1)).icon().getHoverName().getString()
+                    : RtsBlueprints.byId(selectedBlueprintId).label()));
+            boolean overlap = activeTab >= 1 && activeTab <= 5 && hasOverlapWithNexus();
             String prefix = overlap ? "§c[ПЕРЕКРЫТИЕ] " : (validCnt > 0 ? "§b" : "§c");
             g.drawString(this.font, prefix + modeLbl + ": " + validCnt + "/" + previewBlocks.size(), mouseX + 12, mouseY + 12, 0xFFFFFF, true);
         }

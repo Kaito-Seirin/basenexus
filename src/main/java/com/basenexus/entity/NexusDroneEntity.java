@@ -4,6 +4,7 @@ import com.basenexus.BaseNexusMod;
 import com.basenexus.block.BaseCoreBlockEntity;
 import com.basenexus.block.DroneBlackBoxBlockEntity;
 import com.basenexus.block.DroneBuildQueue;
+import com.basenexus.block.SelfDestructSequence;
 import com.basenexus.block.SupplyDepotBlockEntity;
 import com.basenexus.compat.ModIntegrations;
 import com.basenexus.compat.TaczTurretsCompat;
@@ -814,6 +815,7 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
                 sl.playSound(null, blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.NEUTRAL, 1.0F, 1.25F);
                 sl.playSound(null, blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.NEUTRAL, 1.1F, 0.65F);
                 sl.playSound(null, blockPosition(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.NEUTRAL, 0.9F, 1.5F);
+                SelfDestructSequence.broadcastVoice(sl, blockPosition(), 64.0D, "basenexus.sd.voice.ark_liftoff");
                 setEvacPhase(EvacPhase.CARRYING_PLAYER);
                 evacStateTicks = 0;
             } else if (evacStateTicks >= 200) {

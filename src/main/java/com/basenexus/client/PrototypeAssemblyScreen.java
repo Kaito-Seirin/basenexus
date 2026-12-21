@@ -25,6 +25,20 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
     private static final int[] WIRE_COLORS = {0xFFFF4444, 0xFF00E5FF, 0xFFFFDD33, 0xFF44FF66};
     private static final String[] DECRYPT_SYMBOLS = {"Δ", "Ω", "Σ", "Φ", "Ψ", "Ξ"};
 
+    public enum MinigameModifier {
+        NORMAL("gui.basenexus.bench.mod.normal"),
+        REVERSE_ORDER("gui.basenexus.bench.mod.reverse_order"),
+        MOVING_TARGET("gui.basenexus.bench.mod.moving_target"),
+        SURGE_PRESSURE("gui.basenexus.bench.mod.surge_pressure"),
+        TIMED_PATCH("gui.basenexus.bench.mod.timed_patch");
+
+        public final String langKey;
+
+        MinigameModifier(String langKey) {
+            this.langKey = langKey;
+        }
+    }
+
     private int scrollOffset = 0;
     private int selectedIndex = 0;
 
@@ -37,6 +51,11 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
 
     // Active minigame state (-1 = none)
     private int activeMinigame = -1;
+    private MinigameModifier activeModifier = MinigameModifier.NORMAL;
+    private int currentStage = 0;
+    private int totalStages = 1;
+    private int prevMinigameType = -1;
+    private MinigameModifier prevModifier = MinigameModifier.NORMAL;
     private final Random rng = new Random();
 
     // (0) Wire Patching
@@ -44,16 +63,22 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
     private final int[] rightColors = new int[4];
     private final int[] wireConn = {-1, -1, -1, -1}; // leftIdx -> rightIdx
     private int selectedLeft = -1;
+    private int wireTicks = 0;
+    private static final int WIRE_TIME_TICKS = 200;
 
     // (1) Phase Calibration
+    private float baseTargetAmp = 1.0F;
+    private float baseTargetFreq = 2.0F;
     private float targetAmp = 1.0F;
     private float targetFreq = 2.0F;
     private float playerAmp = 0.5F;
     private float playerFreq = 1.2F;
+    private int phaseTicks = 0;
     private int draggingSlider = -1; // 0 = amp, 1 = freq
 
     // (2) Hydro Balancing
     private final int[] valves = {20, 85, 30};
+    private int hydroTicks = 0;
 
     // (3) Decryption
     private final int[] targetSeq = new int[4];
@@ -121,7 +146,7 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
 
         btnAbortMinigame = addRenderableWidget(Button.builder(
                 Component.translatable("gui.basenexus.bench.abort"),
-                b -> activeMinigame = -1)
+                b -> abortMinigame())
                 .bounds(x + 276, y + 208, 74, 18).build());
     }
 
@@ -135,18 +160,70 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
         return Math.max(syncedCooldownTicks, menu.getCooldownTicks());
     }
 
+    private void abortMinigame() {
+        activeMinigame = -1;
+        activeModifier = MinigameModifier.NORMAL;
+        currentStage = 0;
+        totalStages = 1;
+        prevMinigameType = -1;
+    }
+
     private void startSelectedMinigame() {
         if (getEffectiveCooldown() > 0) return;
         PrototypeRecipe r = getSelectedRecipe();
         if (r == null) return;
-        activeMinigame = r.minigameType();
+        totalStages = Math.max(1, r.stageCount());
+        currentStage = 0;
+        prevMinigameType = -1;
+        prevModifier = MinigameModifier.NORMAL;
+        startStage(r);
+    }
+
+    private void startStage(PrototypeRecipe r) {
+        int nextType;
+        if (currentStage == 0) {
+            nextType = r.minigameType();
+        } else {
+            List<Integer> candidates = new ArrayList<>();
+            for (int t = 0; t < 4; t++) {
+                if (t != prevMinigameType) candidates.add(t);
+            }
+            nextType = candidates.get(rng.nextInt(candidates.size()));
+        }
+
+        MinigameModifier special = specialModifierFor(nextType);
+        MinigameModifier nextMod;
+        if (totalStages == 1) {
+            nextMod = MinigameModifier.NORMAL;
+        } else if (currentStage == 0) {
+            nextMod = rng.nextBoolean() ? MinigameModifier.NORMAL : special;
+        } else if (prevModifier == MinigameModifier.NORMAL) {
+            nextMod = special;
+        } else {
+            nextMod = rng.nextInt(3) == 0 ? MinigameModifier.NORMAL : special;
+        }
+
+        activeMinigame = nextType;
+        activeModifier = nextMod;
+        prevMinigameType = nextType;
+        prevModifier = nextMod;
         draggingSlider = -1;
+
         switch (activeMinigame) {
             case PrototypeRecipes.MINIGAME_WIRE -> initWireGame();
             case PrototypeRecipes.MINIGAME_PHASE -> initPhaseGame();
             case PrototypeRecipes.MINIGAME_HYDRO -> initHydroGame();
             case PrototypeRecipes.MINIGAME_DECRYPT -> initDecryptGame();
         }
+    }
+
+    private static MinigameModifier specialModifierFor(int type) {
+        return switch (type) {
+            case PrototypeRecipes.MINIGAME_WIRE -> MinigameModifier.TIMED_PATCH;
+            case PrototypeRecipes.MINIGAME_PHASE -> MinigameModifier.MOVING_TARGET;
+            case PrototypeRecipes.MINIGAME_HYDRO -> MinigameModifier.SURGE_PRESSURE;
+            default -> MinigameModifier.REVERSE_ORDER;
+        };
     }
 
     private void initWireGame() {
@@ -160,19 +237,24 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
             wireConn[i] = -1;
         }
         selectedLeft = -1;
+        wireTicks = 0;
     }
 
     private void initPhaseGame() {
-        targetAmp = 0.55F + rng.nextFloat() * 0.95F;
-        targetFreq = 1.4F + rng.nextFloat() * 2.1F;
+        baseTargetAmp = 0.55F + rng.nextFloat() * 0.95F;
+        baseTargetFreq = 1.4F + rng.nextFloat() * 2.1F;
+        targetAmp = baseTargetAmp;
+        targetFreq = baseTargetFreq;
         playerAmp = 0.4F;
         playerFreq = 1.1F;
+        phaseTicks = 0;
     }
 
     private void initHydroGame() {
         valves[0] = 18 + rng.nextInt(18);
         valves[1] = 82 + rng.nextInt(14);
         valves[2] = 20 + rng.nextInt(18);
+        hydroTicks = 0;
     }
 
     private void initDecryptGame() {
@@ -209,15 +291,21 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
 
     private void triggerWin() {
         PrototypeRecipe r = getSelectedRecipe();
-        activeMinigame = -1;
-        playUiSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F);
+        currentStage++;
+        if (r != null && currentStage < totalStages) {
+            playUiSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.95F + currentStage * 0.08F);
+            startStage(r);
+            return;
+        }
+        abortMinigame();
+        playUiSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.3F);
         if (r != null) {
             PacketDistributor.sendToServer(new NexusPackets.PrototypeCraftPayload(menu.getBenchPos(), r.id(), false, true));
         }
     }
 
     private void triggerFail() {
-        activeMinigame = -1;
+        abortMinigame();
         playUiSound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.7F);
         PacketDistributor.sendToServer(new NexusPackets.PrototypeFailPayload(menu.getBenchPos()));
     }
@@ -229,6 +317,22 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
             decryptTicks++;
             if (decryptTicks >= MEMORIZE_TICKS + INPUT_TICKS) {
                 triggerFail();
+            }
+        } else if (activeMinigame == PrototypeRecipes.MINIGAME_WIRE && activeModifier == MinigameModifier.TIMED_PATCH) {
+            wireTicks++;
+            if (wireTicks >= WIRE_TIME_TICKS) {
+                triggerFail();
+            }
+        } else if (activeMinigame == PrototypeRecipes.MINIGAME_PHASE && activeModifier == MinigameModifier.MOVING_TARGET) {
+            phaseTicks++;
+            targetAmp = Math.max(0.40F, Math.min(1.60F, baseTargetAmp + (float) Math.sin(phaseTicks * 0.07D) * 0.18F));
+            targetFreq = Math.max(1.10F, Math.min(3.80F, baseTargetFreq + (float) Math.cos(phaseTicks * 0.055D) * 0.32F));
+        } else if (activeMinigame == PrototypeRecipes.MINIGAME_HYDRO && activeModifier == MinigameModifier.SURGE_PRESSURE) {
+            hydroTicks++;
+            if (hydroTicks % 18 == 0) {
+                int idx = rng.nextInt(3);
+                int delta = rng.nextBoolean() ? 4 : -4;
+                valves[idx] = Math.max(5, Math.min(95, valves[idx] + delta));
             }
         }
         boolean inGame = activeMinigame >= 0;
@@ -329,19 +433,33 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
                         drawThickLine(g, x1, y1, x2, y2, WIRE_COLORS[leftColors[i]]);
                     }
                 }
+                if (activeModifier == MinigameModifier.TIMED_PATCH) {
+                    float frac = Math.max(0.0F, Math.min(1.0F, (WIRE_TIME_TICKS - wireTicks) / (float) WIRE_TIME_TICKS));
+                    int barX = px + 20;
+                    int barY = py + 168;
+                    int barW = 164;
+                    int barH = 6;
+                    g.fill(barX, barY, barX + barW, barY + barH, 0xFF0A1018);
+                    g.renderOutline(barX, barY, barW, barH, 0xFF2E5475);
+                    int fillW = Math.round((barW - 2) * frac);
+                    int barCol = frac < 0.25F ? 0xFFFF4444 : 0xFFFFDD44;
+                    if (fillW > 0) {
+                        g.fill(barX + 1, barY + 1, barX + 1 + fillW, barY + barH - 1, barCol);
+                    }
+                }
             }
             case PrototypeRecipes.MINIGAME_PHASE -> {
                 int ox = px + 14;
-                int oy = py + 34;
+                int oy = py + 40;
                 int ow = 176;
-                int oh = 68;
+                int oh = 62;
                 g.fill(ox, oy, ox + ow, oy + oh, 0xFF090E16);
                 g.renderOutline(ox, oy, ow, oh, 0xFF2E5475);
                 int midY = oy + oh / 2;
                 for (int dx = 0; dx < ow - 2; dx += 2) {
                     double t = (dx / (double) ow) * Math.PI * 2.0D;
-                    int ty = midY - (int) (Math.sin(t * targetFreq) * targetAmp * 18.0F);
-                    int py2 = midY - (int) (Math.sin(t * playerFreq) * playerAmp * 18.0F);
+                    int ty = midY - (int) (Math.sin(t * targetFreq) * targetAmp * 16.0F);
+                    int py2 = midY - (int) (Math.sin(t * playerFreq) * playerAmp * 16.0F);
                     g.fill(ox + 1 + dx, ty, ox + 3 + dx, ty + 2, 0xFF00E5FF);
                     boolean close = Math.abs(playerAmp - targetAmp) <= 0.18F && Math.abs(playerFreq - targetFreq) <= 0.30F;
                     g.fill(ox + 1 + dx, py2, ox + 3 + dx, py2 + 2, close ? 0xFF44FF77 : 0xFFFFAA33);
@@ -353,7 +471,7 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
             case PrototypeRecipes.MINIGAME_HYDRO -> {
                 for (int i = 0; i < 3; i++) {
                     int bx = px + 28 + i * 58;
-                    int by = py + 36;
+                    int by = py + 42;
                     int bw = 30;
                     int bh = 100;
                     g.fill(bx, by, bx + bw, by + bh, 0xFF0A1018);
@@ -376,10 +494,11 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
             }
             case PrototypeRecipes.MINIGAME_DECRYPT -> {
                 // Sequence display
+                boolean rev = activeModifier == MinigameModifier.REVERSE_ORDER;
                 for (int i = 0; i < 4; i++) {
                     int sx = px + 24 + i * 40;
                     int sy = py + 44;
-                    boolean done = i < decryptStep;
+                    boolean done = rev ? ((3 - i) < decryptStep) : (i < decryptStep);
                     g.fill(sx, sy, sx + 32, sy + 28, done ? 0xFF1A4D33 : 0xFF182433);
                     g.renderOutline(sx, sy, 32, 28, done ? 0xFF44FF77 : 0xFF00D8FF);
                 }
@@ -450,7 +569,7 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
             PrototypeRecipe r = getSelectedRecipe();
             if (r != null) {
                 g.drawString(font, r.createResult().getHoverName(), 178, 36, 0xFFFFFF, false);
-                g.drawString(font, "FE: " + r.feCost() + " | " + minigameLabel(r.minigameType()), 158, 56, 0x66D9FF, false);
+                g.drawString(font, "FE: " + r.feCost() + " | " + minigameLabel(r.minigameType()) + " (" + r.stageCount() + ")", 158, 56, 0x66D9FF, false);
                 List<IngredientCost> costs = r.ingredients();
                 for (int i = 0; i < costs.size(); i++) {
                     IngredientCost c = costs.get(i);
@@ -469,10 +588,16 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
                 }
             }
         } else {
-            g.drawString(font, minigameLabel(activeMinigame), 158, 32, 0x00E5FF, false);
+            g.drawString(font, Component.translatable("gui.basenexus.bench.stage_header",
+                    currentStage + 1, totalStages, Component.translatable(activeModifier.langKey)), 156, 28, 0xFFDD55, false);
+            g.drawString(font, minigameLabel(activeMinigame), 156, 39, 0x00E5FF, false);
             switch (activeMinigame) {
-                case PrototypeRecipes.MINIGAME_WIRE ->
-                        g.drawString(font, Component.translatable("gui.basenexus.bench.wire_hint"), 158, 46, 0xAABBCC, false);
+                case PrototypeRecipes.MINIGAME_WIRE -> {
+                    String hintKey = activeModifier == MinigameModifier.TIMED_PATCH
+                            ? "gui.basenexus.bench.wire_hint_timed"
+                            : "gui.basenexus.bench.wire_hint";
+                    g.drawString(font, Component.translatable(hintKey), 156, 51, 0xAABBCC, false);
+                }
                 case PrototypeRecipes.MINIGAME_PHASE -> {
                     g.drawString(font, String.format("Amplitude: %.2f (%.2f)", playerAmp, targetAmp), 166, 132, 0x00D8FF, false);
                     g.drawString(font, String.format("Frequency: %.2f (%.2f)", playerFreq, targetFreq), 166, 164, 0xFFAA33, false);
@@ -480,19 +605,21 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
                 case PrototypeRecipes.MINIGAME_HYDRO -> {
                     for (int i = 0; i < 3; i++) {
                         int bx = 176 + i * 58;
-                        g.drawString(font, valves[i] + "%", bx + 4, 48, 0xFFFFFF, false);
-                        g.drawString(font, "-", bx + 4, 170, 0xFFFFFF, false);
-                        g.drawString(font, "+", bx + 21, 170, 0xFFFFFF, false);
+                        g.drawString(font, valves[i] + "%", bx + 4, 54, 0xFFFFFF, false);
+                        g.drawString(font, "-", bx + 4, 176, 0xFFFFFF, false);
+                        g.drawString(font, "+", bx + 21, 176, 0xFFFFFF, false);
                     }
                 }
                 case PrototypeRecipes.MINIGAME_DECRYPT -> {
                     boolean showTarget = decryptTicks < MEMORIZE_TICKS;
+                    boolean rev = activeModifier == MinigameModifier.REVERSE_ORDER;
                     String status = showTarget
                             ? "MEMORIZE (" + ((MEMORIZE_TICKS - decryptTicks + 19) / 20) + "s)"
-                            : "INPUT (" + ((MEMORIZE_TICKS + INPUT_TICKS - decryptTicks + 19) / 20) + "s)";
-                    g.drawString(font, status, 158, 46, showTarget ? 0xFFDD44 : 0x55FF99, false);
+                            : "INPUT (" + ((MEMORIZE_TICKS + INPUT_TICKS - decryptTicks + 19) / 20) + "s)" + (rev ? " [←]" : "");
+                    g.drawString(font, status, 156, 51, showTarget ? 0xFFDD44 : 0x55FF99, false);
                     for (int i = 0; i < 4; i++) {
-                        String sym = (showTarget || i < decryptStep) ? DECRYPT_SYMBOLS[targetSeq[i]] : "?";
+                        boolean revealed = showTarget || (rev ? ((3 - i) < decryptStep) : (i < decryptStep));
+                        String sym = revealed ? DECRYPT_SYMBOLS[targetSeq[i]] : "?";
                         g.drawString(font, sym, 184 + i * 40, 78, 0xFFFFFF, false);
                     }
                     for (int i = 0; i < 6; i++) {
@@ -566,10 +693,6 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
                                     triggerFail();
                                     return true;
                                 }
-                                if (wouldCrossExisting(selectedLeft, i)) {
-                                    triggerFail();
-                                    return true;
-                                }
                                 wireConn[selectedLeft] = i;
                                 selectedLeft = -1;
                                 playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1.35F);
@@ -608,7 +731,7 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
                 case PrototypeRecipes.MINIGAME_HYDRO -> {
                     for (int i = 0; i < 3; i++) {
                         int bx = px + 28 + i * 58;
-                        int by = py + 36;
+                        int by = py + 42;
                         if (mouseY >= by + 106 && mouseY <= by + 122) {
                             if (mouseX >= bx && mouseX <= bx + 13) {
                                 adjustValve(i, -10);
@@ -625,11 +748,12 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
                 }
                 case PrototypeRecipes.MINIGAME_DECRYPT -> {
                     if (decryptTicks >= MEMORIZE_TICKS) {
+                        int expectedIdx = (activeModifier == MinigameModifier.REVERSE_ORDER) ? (3 - decryptStep) : decryptStep;
                         for (int i = 0; i < 6; i++) {
                             int kx = px + 20 + (i % 3) * 58;
                             int ky = py + 94 + (i / 3) * 34;
                             if (mouseX >= kx && mouseX <= kx + 48 && mouseY >= ky && mouseY <= ky + 26) {
-                                if (i == targetSeq[decryptStep]) {
+                                if (i == targetSeq[expectedIdx]) {
                                     decryptStep++;
                                     playUiSound(SoundEvents.UI_BUTTON_CLICK.value(), 1.15F + decryptStep * 0.1F);
                                     if (decryptStep >= 4) triggerWin();
@@ -682,14 +806,4 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
         }
     }
 
-    private boolean wouldCrossExisting(int newLeft, int newRight) {
-        for (int l = 0; l < 4; l++) {
-            int r = wireConn[l];
-            if (r < 0) continue;
-            if ((l < newLeft && r > newRight) || (l > newLeft && r < newRight)) {
-                return true;
-            }
-        }
-        return false;
-    }
 }

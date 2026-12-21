@@ -199,6 +199,8 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
                     if (sl.getBlockEntity(dp) instanceof NexusDummyBlockEntity dummy) {
                         dummy.setMasterPos(worldPosition);
                     }
+                    sl.invalidateCapabilities(dp);
+                    sl.updateNeighborsAt(dp, BaseNexusMod.NEXUS_DUMMY_BLOCK.get());
                     dummyPositions.add(dp.immutable());
                 }
             }

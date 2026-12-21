@@ -190,6 +190,7 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
         if (level instanceof ServerLevel sl) {
             sl.playSound(null, worldPosition, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 1.2F, 0.8F);
             sl.playSound(null, worldPosition, BaseNexusMod.SIREN_ALARM_SOUND.get(), SoundSource.BLOCKS, 1.4F, 1.1F);
+            SelfDestructSequence.broadcastVoice(sl, worldPosition, 32.0D, "basenexus.sd.voice.decon_start");
         }
         if (player != null) {
             player.displayClientMessage(Component.literal("§e[Дезинфекция] §fЗапущен 15-секундный цикл UV-очистки! Тревога привлекает врагов!"), true);
@@ -262,6 +263,7 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
         fluidTank.drain(FLUID_PER_CYCLE, IFluidHandler.FluidAction.EXECUTE);
         active = false;
         cycleTicks = 0;
+        SelfDestructSequence.broadcastVoice(sl, worldPosition, 32.0D, "basenexus.sd.voice.decon_complete");
 
         int curedPlayers = 0;
         for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, interiorBox)) {

@@ -541,6 +541,7 @@ public class BaseNexusMod {
 
         NeoForge.EVENT_BUS.register(new BaseProtectionEvents());
         NeoForge.EVENT_BUS.register(new TacticalArtifactsAndPhoenixHandler());
+        NeoForge.EVENT_BUS.addListener(com.basenexus.command.BaseNexusCommand::register);
         BaseProtectionEvents.registerModCompat();
 
         modContainer.registerConfig(ModConfig.Type.COMMON, BaseNexusConfig.SPEC);
