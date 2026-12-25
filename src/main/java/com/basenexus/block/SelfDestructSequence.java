@@ -309,13 +309,26 @@ public final class SelfDestructSequence {
             spawnLightning(level, cx + 4, cy, cz - 5);
             spawnLightning(level, cx - 4, cy, cz - 4);
             applyScreenPulse(level, pos, 128.0D, 80, 1);
+        } else if (ticksRemaining == 440) {
+            boolean hasCable = false;
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                for (int dist = 1; dist <= 2; dist++) {
+                    BlockPos check = pos.relative(d, dist);
+                    if (level.isLoaded(check) && level.getBlockEntity(check) instanceof EnergyCableBlockEntity) {
+                        hasCable = true;
+                        break;
+                    }
+                }
+                if (hasCable) break;
+            }
+            if (hasCable) {
+                broadcastVoice(level, pos, 180.0D, "basenexus.sd.voice.diag_conduit_lava");
+            }
         } else if (ticksRemaining == ABORT_LOCK_TICKS) {
             broadcast(level, pos, 200.0D,
                     "§4§l[БЛОКИРОВКА]: §cВНИМАНИЕ! ДО УНИЧТОЖЕНИЯ ЯДРА 15 СЕКУНД. ОТМЕНА ДЕТОНАЦИИ БОЛЬШЕ НЕВОЗМОЖНА!", false);
             broadcastVoice(level, pos, 200.0D, "basenexus.sd.voice.t15");
             applyScreenPulse(level, pos, 140.0D, 100, 1);
-        } else if (ticksRemaining == 245) {
-            broadcastVoice(level, pos, 200.0D, "basenexus.sd.voice.point_of_no_return");
         } else if (ticksRemaining == SHIELD_SHATTER_TICKS) {
             // Structural total collapse of the shield dome at T-10s (physical glass shatter!)
             double r = core.getShieldRadius();
@@ -323,7 +336,7 @@ public final class SelfDestructSequence {
             core.setShieldFlicker(false);
             broadcast(level, pos, 200.0D,
                     "§4§l[РАЗРУШЕНИЕ ЩИТА]: §c10 СЕКУНД! ЗАЩИТНЫЙ КУПОЛ ПОЛНОСТЬЮ РАЗРУШЕН!", false);
-            broadcastVoice(level, pos, 200.0D, "basenexus.sd.voice.shield_collapse");
+            broadcastVoice(level, pos, 200.0D, "basenexus.sd.voice.final_countdown");
             if (sfx > 0.01F) {
                 level.playSound(null, pos, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 3.0F * sfx, 0.55F);
                 level.playSound(null, pos, BaseNexusMod.SHIELD_DISABLE_SOUND.get(), SoundSource.BLOCKS, 2.5F * sfx, 0.72F);
@@ -336,14 +349,6 @@ public final class SelfDestructSequence {
                 level.sendParticles(ParticleTypes.FLAME, sx, cy + 1.0D, sz, 6, 0.5, 1.5, 0.5, 0.08);
             }
             syncNow = true;
-        } else if (ticksRemaining == 100) {
-            broadcastVoice(level, pos, 200.0D, "basenexus.sd.voice.t5");
-        } else if (ticksRemaining == 60) {
-            broadcastVoice(level, pos, 200.0D, "basenexus.sd.voice.t3");
-        } else if (ticksRemaining == 40) {
-            broadcastVoice(level, pos, 200.0D, "basenexus.sd.voice.t2");
-        } else if (ticksRemaining == 20) {
-            broadcastVoice(level, pos, 200.0D, "basenexus.sd.voice.t1");
         }
 
         // Extreme Thermal Overload Wave (Cold Sweat heatwave + snow/ice melting around core)

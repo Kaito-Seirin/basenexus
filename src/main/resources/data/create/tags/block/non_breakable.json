@@ -13,6 +13,25 @@
     "basenexus:sensor_radar",
     "basenexus:holo_tactical_table",
     "basenexus:energy_cable",
-    "basenexus:power_pylon"
+    "basenexus:underground_energy_cable",
+    "basenexus:power_pylon",
+    "basenexus:infected_core",
+    "basenexus:drone_hangar",
+    "basenexus:power_pole_wooden",
+    "basenexus:power_relay_pole",
+    "basenexus:hv_transmission_tower",
+    "basenexus:core_cooling_unit",
+    "basenexus:decon_chamber_controller",
+    "basenexus:spore_vivarium",
+    "basenexus:prototype_assembly_bench",
+    "basenexus:sky_gate_controller",
+    "basenexus:diesel_ats_controller",
+    "basenexus:relic_solar_array",
+    "basenexus:relic_rtg_core",
+    "basenexus:quantum_core_tap",
+    "basenexus:ark_beacon",
+    "basenexus:outpost_node",
+    "basenexus:orbital_supply_pod",
+    "basenexus:drone_black_box"
   ]
 }

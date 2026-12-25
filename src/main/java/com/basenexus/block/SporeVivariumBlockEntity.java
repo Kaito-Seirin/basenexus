@@ -425,6 +425,7 @@ public class SporeVivariumBlockEntity extends BlockEntity implements GeoBlockEnt
 
         notifyNearby(sl, Component.translatable("message.basenexus.vivarium.breach", name)
                 .withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD));
+        SelfDestructSequence.broadcastVoice(sl, worldPosition, 64.0D, "basenexus.sd.voice.anom_vivarium_breach");
     }
 
     private BlockPos findBreachSpawnPos(ServerLevel sl) {

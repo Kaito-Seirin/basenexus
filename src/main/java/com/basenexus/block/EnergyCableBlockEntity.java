@@ -411,6 +411,7 @@ public class EnergyCableBlockEntity extends BlockEntity {
         }
         if (sporeHazard && sl.random.nextFloat() < 0.12F) {
             be.setMyceliumInfected(true);
+            SelfDestructSequence.broadcastVoice(sl, pos, 48.0D, "basenexus.sd.voice.err_mycelium_cable");
         }
     }
 

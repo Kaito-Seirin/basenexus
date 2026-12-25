@@ -16,7 +16,7 @@ public class ShieldGateMenu extends AbstractContainerMenu {
     private final ContainerData data;
 
     public ShieldGateMenu(int id, Inventory inv, FriendlyByteBuf buf) {
-        this(id, inv, buf.readBlockPos(), new SimpleContainerData(8));
+        this(id, inv, buf.readBlockPos(), new SimpleContainerData(10));
     }
 
     public ShieldGateMenu(int id, Inventory inv, ShieldGateBlockEntity gate) {
@@ -36,8 +36,8 @@ public class ShieldGateMenu extends AbstractContainerMenu {
     public boolean isAutoMode() { return data.get(2) != 0; }
     public boolean isOpen() { return data.get(3) != 0; }
     public int getPlacedRadius() { return data.get(4); }
-    public int getShieldHp() { return data.get(5); }
-    public int getMaxShieldHp() { return Math.max(1, data.get(6)); }
+    public int getShieldHp() { return (data.get(5) & 0xFFFF) | ((data.get(8) & 0xFFFF) << 16); }
+    public int getMaxShieldHp() { return Math.max(1, (data.get(6) & 0xFFFF) | ((data.get(9) & 0xFFFF) << 16)); }
     public int getGateStyle() { return data.get(7); }
 
     @Override

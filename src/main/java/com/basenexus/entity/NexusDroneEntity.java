@@ -967,6 +967,7 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
                     box.populateDefaultLoot(getRole(), sl.random);
                 }
                 sl.sendParticles(ParticleTypes.EXPLOSION, dropPos.getX() + 0.5, dropPos.getY() + 0.5, dropPos.getZ() + 0.5, 2, 0.2, 0.2, 0.2, 0.02);
+                com.basenexus.block.SelfDestructSequence.broadcastVoice(sl, dropPos, 96.0D, "basenexus.sd.voice.diag_drone_down");
             }
         }
     }

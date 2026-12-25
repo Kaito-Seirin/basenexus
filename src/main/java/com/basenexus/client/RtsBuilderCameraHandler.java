@@ -288,11 +288,15 @@ public final class RtsBuilderCameraHandler {
     public static void onScreenOpen(ScreenEvent.Opening event) {
         if (!rtsActive || event.getNewScreen() == null) return;
         Screen screen = event.getNewScreen();
+        if (screen instanceof DeathScreen || screen instanceof DisconnectedScreen) {
+            rtsActive = false;
+            queuedPositions.clear();
+            activeCorePos = null;
+            return;
+        }
         if (screen instanceof RtsBuilderScreen
                 || screen instanceof PauseScreen
-                || screen instanceof ChatScreen
-                || screen instanceof DeathScreen
-                || screen instanceof DisconnectedScreen) {
+                || screen instanceof ChatScreen) {
             return;
         }
         event.setCanceled(true);
@@ -330,6 +334,10 @@ public final class RtsBuilderCameraHandler {
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (!rtsActive || mc.player == null) return;
+        if (mc.player.isDeadOrDying()) {
+            exitRts();
+            return;
+        }
 
         prevPanX = panX;
         prevPanZ = panZ;

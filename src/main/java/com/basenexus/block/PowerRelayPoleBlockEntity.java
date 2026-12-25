@@ -134,6 +134,7 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
         sl.playSound(null, worldPosition, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 0.7F, 1.5F);
         sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, worldPosition.getX() + 0.5D, topY, worldPosition.getZ() + 0.5D, 25, 0.4, 0.4, 0.4, 0.12);
         sl.sendParticles(ParticleTypes.LARGE_SMOKE, worldPosition.getX() + 0.5D, topY, worldPosition.getZ() + 0.5D, 12, 0.25, 0.25, 0.25, 0.03);
+        SelfDestructSequence.broadcastVoice(sl, worldPosition, 64.0D, "basenexus.sd.voice.err_pole_overload");
         setChanged();
         sl.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
@@ -473,6 +474,7 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
                 sl.playSound(null, pos, BaseNexusMod.SHIELD_DISABLE_SOUND.get(), SoundSource.BLOCKS, 0.4F, 0.9F);
                 be.lastOverloadWarnTick = sl.getGameTime();
                 be.warnNearbyAllies(sl, pos, "§cПерегрузка опоры ЛЭП — передача отключена на 10с! Замените на СН/ВН!");
+                SelfDestructSequence.broadcastVoice(sl, pos, 64.0D, "basenexus.sd.voice.err_pole_overload");
                 be.setChanged();
             }
         } else if (be.overloadTicks > 0) {

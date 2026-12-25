@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -28,6 +29,9 @@ import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import javax.annotation.Nullable;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Логика контроллера АВР (Diesel Auto-Start ATS).
@@ -41,6 +45,7 @@ public class DieselAtsControllerBlockEntity extends BlockEntity implements GeoBl
     }
 
     private static final int[] THRESHOLD_PRESETS = {10, 15, 25, 40, 50};
+    private static final Map<ResourceKey<Level>, Set<BlockPos>> ACTIVE_CONTROLLERS = new ConcurrentHashMap<>();
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("animation.diesel_ats_controller.idle");
     private static final RawAnimation ANIM_ACTIVE = RawAnimation.begin().thenLoop("animation.diesel_ats_controller.active");
 
@@ -53,6 +58,51 @@ public class DieselAtsControllerBlockEntity extends BlockEntity implements GeoBl
 
     public DieselAtsControllerBlockEntity(BlockPos pos, BlockState state) {
         super(BaseNexusMod.DIESEL_ATS_BE.get(), pos, state);
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && !level.isClientSide) {
+            ACTIVE_CONTROLLERS.computeIfAbsent(level.dimension(), k -> ConcurrentHashMap.newKeySet())
+                    .add(worldPosition.immutable());
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level != null && !level.isClientSide) {
+            Set<BlockPos> set = ACTIVE_CONTROLLERS.get(level.dimension());
+            if (set != null) {
+                set.remove(worldPosition);
+                if (set.isEmpty()) {
+                    ACTIVE_CONTROLLERS.remove(level.dimension(), set);
+                }
+            }
+        }
+        super.setRemoved();
+    }
+
+    public static void wakeForBlackout(ServerLevel sl, BlockPos corePos) {
+        Set<BlockPos> set = ACTIVE_CONTROLLERS.get(sl.dimension());
+        if (set == null || set.isEmpty()) return;
+        double maxDistSq = 64.0D * 64.0D;
+        for (BlockPos pos : set) {
+            if (pos.distSqr(corePos) > maxDistSq || !sl.isLoaded(pos)) continue;
+            BlockEntity be = sl.getBlockEntity(pos);
+            if (be instanceof DieselAtsControllerBlockEntity ats && !ats.isRemoved()) {
+                ats.lastMeasuredPct = ats.measureGridEnergyPct(sl);
+                if (!ats.emergencyActive) {
+                    ats.emergencyActive = true;
+                    ats.markDirtyAndSync();
+                    sl.playSound(null, pos, SoundEvents.COMPARATOR_CLICK, SoundSource.BLOCKS, 0.7F, 1.3F);
+                    sl.playSound(null, pos, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.95F, 0.65F);
+                    sl.playSound(null, pos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.45F, 0.55F);
+                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5D, pos.getY() + 0.6D, pos.getZ() + 0.5D, 14, 0.3D, 0.25D, 0.3D, 0.08D);
+                }
+                ats.updateRedstoneState(sl);
+            }
+        }
     }
 
     public boolean isEmergencyActive() {

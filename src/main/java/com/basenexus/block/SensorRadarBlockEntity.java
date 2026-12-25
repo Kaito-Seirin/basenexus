@@ -468,7 +468,7 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
         // Strike up to 3 nearby hostiles around the injured player
         int struck = 0;
         for (LivingEntity enemy : sl.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(8.0D))) {
-            if ((enemy instanceof Enemy || ModIntegrations.isSporeEntity(enemy)) && enemy.isAlive()) {
+            if (ModIntegrations.isHostileThreat(enemy) && enemy.isAlive()) {
                 enemy.hurt(sl.damageSources().magic(), 6.0F);
                 sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, enemy.getX(), enemy.getY() + 1.0, enemy.getZ(), 10, 0.3, 0.4, 0.3, 0.05);
                 if (++struck >= 3) break;

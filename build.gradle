@@ -18,6 +18,13 @@ repositories {
         }
     }
     maven { url = 'https://maven.createmod.net' }
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content {
+            includeGroup 'maven.modrinth'
+        }
+    }
 }
 
 dependencies {
@@ -26,6 +33,7 @@ dependencies {
     compileOnly("com.simibubi.create:create-${minecraft_version}:6.0.10-280:slim") { transitive = false }
     compileOnly("net.createmod.ponder:ponder-neoforge:1.0.82+mc1.21.1") { transitive = false }
     compileOnly("dev.engine-room.flywheel:flywheel-neoforge-api-${minecraft_version}:1.0.6")
+    compileOnly("maven.modrinth:jade:15.11.0+neoforge") { transitive = false }
 }
 
 neoForge {

@@ -5,10 +5,28 @@ import com.basenexus.block.ArkBeaconBlockEntity;
 import com.basenexus.block.BaseCoreBlockEntity;
 import com.basenexus.block.BaseCoreRegistry;
 import com.basenexus.block.DroneBlackBoxBlockEntity;
+import com.basenexus.block.HoloTacticalTableBlockEntity;
+import com.basenexus.block.IMultiblockMaster;
 import com.basenexus.block.InfectedCoreBlockEntity;
+import com.basenexus.block.NexusDummyBlockEntity;
 import com.basenexus.block.PowerRelayPoleBlockEntity;
+import com.basenexus.block.SensorRadarBlockEntity;
+import com.basenexus.block.ShieldGateBlockEntity;
+import com.basenexus.block.CoreCoolingUnitBlockEntity;
 import com.basenexus.block.SporeVivariumBlockEntity;
 import com.basenexus.entity.NexusDroneEntity;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
@@ -68,7 +86,159 @@ public final class BaseNexusCommand {
                                 .then(Commands.argument("event", StringArgumentType.word())
                                         .suggests(EVENT_SUGGESTIONS)
                                         .executes(BaseNexusCommand::executeTest)))
+                        .then(Commands.literal("dump")
+                                .executes(ctx -> executeDump(ctx, "all"))
+                                .then(Commands.argument("target", StringArgumentType.word())
+                                        .suggests(DUMP_SUGGESTIONS)
+                                        .executes(ctx -> executeDump(ctx, StringArgumentType.getString(ctx, "target")))))
         );
+    }
+
+    private static final List<String> DUMP_TARGETS = List.of(
+            "all",
+            "base_core",
+            "shield_gate",
+            "sensor_radar",
+            "holo_tactical_table",
+            "core_cooling_unit",
+            "energy_collector",
+            "nexus_capacitor"
+    );
+
+    private static final SuggestionProvider<CommandSourceStack> DUMP_SUGGESTIONS =
+            (ctx, builder) -> SharedSuggestionProvider.suggest(DUMP_TARGETS, builder);
+
+    private static int executeDump(CommandContext<CommandSourceStack> ctx, String target) {
+        CommandSourceStack src = ctx.getSource();
+        ServerLevel sl = src.getLevel();
+        BlockPos origin = BlockPos.containing(src.getPosition());
+        String filter = target == null ? "all" : target.toLowerCase();
+
+        record DumpSpec(String id, Block block, String geoPath, String texturePath, Class<? extends BlockEntity> beClass) {}
+        List<DumpSpec> specs = List.of(
+                new DumpSpec("base_core", BaseNexusMod.BASE_CORE_BLOCK.get(), "geo/block/base_core_t0.geo.json", "textures/block/base_core_t0.png", BaseCoreBlockEntity.class),
+                new DumpSpec("shield_gate", BaseNexusMod.SHIELD_GATE_BLOCK.get(), "geo/block/shield_gate.geo.json", "textures/block/shield_gate.png", ShieldGateBlockEntity.class),
+                new DumpSpec("sensor_radar", BaseNexusMod.SENSOR_RADAR_BLOCK.get(), "geo/block/sensor_radar.geo.json", "textures/block/sensor_radar.png", SensorRadarBlockEntity.class),
+                new DumpSpec("holo_tactical_table", BaseNexusMod.HOLO_TABLE_BLOCK.get(), "geo/block/holo_tactical_table.geo.json", "textures/block/holo_tactical_table.png", HoloTacticalTableBlockEntity.class),
+                new DumpSpec("core_cooling_unit", BaseNexusMod.CORE_COOLING_UNIT_BLOCK.get(), "geo/block/core_cooling_unit.geo.json", "textures/block/core_cooling_unit.png", CoreCoolingUnitBlockEntity.class),
+                new DumpSpec("energy_collector", BaseNexusMod.ENERGY_COLLECTOR_BLOCK.get(), "", "textures/block/energy_collector.png", com.basenexus.block.EnergyCollectorBlockEntity.class),
+                new DumpSpec("nexus_capacitor", BaseNexusMod.NEXUS_CAPACITOR_BLOCK.get(), "", "textures/block/nexus_capacitor.png", com.basenexus.block.NexusCapacitorBlockEntity.class)
+        );
+
+        JsonObject root = new JsonObject();
+        root.addProperty("schemaVersion", 1);
+        root.addProperty("dimension", sl.dimension().location().toString());
+        JsonObject blocksJson = new JsonObject();
+
+        int exported = 0;
+        for (DumpSpec spec : specs) {
+            if (!"all".equals(filter) && !spec.id().equals(filter)) continue;
+
+            BlockEntity liveBe = findNearestBlockEntity(sl, origin, 6, spec.beClass());
+            BlockPos samplePos = liveBe != null ? liveBe.getBlockPos() : origin;
+            var state = liveBe != null ? liveBe.getBlockState() : spec.block().defaultBlockState();
+
+            JsonObject entry = new JsonObject();
+            entry.addProperty("id", spec.id());
+            entry.addProperty("foundLive", liveBe != null);
+            if (liveBe != null) {
+                entry.addProperty("samplePos", samplePos.getX() + "," + samplePos.getY() + "," + samplePos.getZ());
+                if (liveBe instanceof BaseCoreBlockEntity core) {
+                    int t = core.getTier();
+                    entry.addProperty("tier", t);
+                    entry.addProperty("geoPath", "geo/block/base_core_t" + t + ".geo.json");
+                    entry.addProperty("texturePath", "textures/block/base_core_t" + t + ".png");
+                } else {
+                    entry.addProperty("geoPath", spec.geoPath());
+                    entry.addProperty("texturePath", spec.texturePath());
+                }
+            } else {
+                entry.addProperty("geoPath", spec.geoPath());
+                entry.addProperty("texturePath", spec.texturePath());
+            }
+
+            entry.add("shapeBoxes", toBoxesJson(state.getShape(sl, samplePos, CollisionContext.empty())));
+            entry.add("collisionBoxes", toBoxesJson(state.getCollisionShape(sl, samplePos, CollisionContext.empty())));
+
+            JsonArray mbParts = new JsonArray();
+            if (liveBe != null) {
+                int mcx = samplePos.getX() >> 4;
+                int mcz = samplePos.getZ() >> 4;
+                IMultiblockMaster master = liveBe instanceof IMultiblockMaster m ? m : null;
+                for (int cx = mcx - 1; cx <= mcx + 1; cx++) {
+                    for (int cz = mcz - 1; cz <= mcz + 1; cz++) {
+                        if (!sl.hasChunk(cx, cz)) continue;
+                        LevelChunk chunk = sl.getChunk(cx, cz);
+                        for (BlockEntity candidate : chunk.getBlockEntities().values()) {
+                            if (candidate instanceof NexusDummyBlockEntity dummy
+                                    && samplePos.equals(dummy.getMasterPos())) {
+                                BlockPos dp = dummy.getBlockPos();
+                                JsonObject part = new JsonObject();
+                                part.addProperty("dx", dp.getX() - samplePos.getX());
+                                part.addProperty("dy", dp.getY() - samplePos.getY());
+                                part.addProperty("dz", dp.getZ() - samplePos.getZ());
+                                VoxelShape ds = master != null
+                                        ? master.getDummyShape(dp, dummy.getBlockState(), sl, CollisionContext.empty())
+                                        : dummy.getBlockState().getShape(sl, dp, CollisionContext.empty());
+                                part.add("shapeBoxes", toBoxesJson(ds));
+                                mbParts.add(part);
+                            }
+                        }
+                    }
+                }
+            }
+            entry.add("multiblockParts", mbParts);
+            blocksJson.add(spec.id(), entry);
+            exported++;
+        }
+
+        if (exported == 0) {
+            src.sendFailure(Component.literal("§c[BaseNexus Dump] Неизвестный блок: " + target));
+            return 0;
+        }
+        root.add("blocks", blocksJson);
+
+        Path preferredDir = Path.of("E:\\Инет-мусорка\\basenexus\\tools\\preview");
+        Path outPath;
+        if (Files.isDirectory(preferredDir)) {
+            outPath = preferredDir.resolve("mc_dump.json");
+        } else {
+            outPath = sl.getServer().getServerDirectory().resolve("basenexus_dump").resolve("mc_dump.json");
+        }
+        try {
+            if (outPath.getParent() != null) {
+                Files.createDirectories(outPath.getParent());
+            }
+            Gson gson = new GsonBuilder().setPrettyPrinting().create();
+            Files.writeString(outPath, gson.toJson(root), StandardCharsets.UTF_8);
+            final Path finalOut = outPath;
+            final int count = exported;
+            src.sendSuccess(() -> Component.literal("§a[BaseNexus Dump] §fВыгружено блоков: §e" + count + " §7-> §b" + finalOut), true);
+            return count;
+        } catch (Exception ex) {
+            src.sendFailure(Component.literal("§c[BaseNexus Dump] Ошибка записи: " + ex.getMessage()));
+            return 0;
+        }
+    }
+
+    private static JsonArray toBoxesJson(VoxelShape shape) {
+        JsonArray arr = new JsonArray();
+        if (shape == null || shape.isEmpty()) return arr;
+        for (AABB box : shape.toAabbs()) {
+            JsonArray b = new JsonArray();
+            b.add(round3(box.minX));
+            b.add(round3(box.minY));
+            b.add(round3(box.minZ));
+            b.add(round3(box.maxX));
+            b.add(round3(box.maxY));
+            b.add(round3(box.maxZ));
+            arr.add(b);
+        }
+        return arr;
+    }
+
+    private static double round3(double v) {
+        return Math.round(v * 1000.0D) / 1000.0D;
     }
 
     private static int executeStatus(CommandContext<CommandSourceStack> ctx) {
@@ -224,6 +394,7 @@ public final class BaseNexusCommand {
                     box.populateDefaultLoot(NexusDroneEntity.Role.SCOUT, sl.random);
                 }
                 sl.sendParticles(ParticleTypes.EXPLOSION, dropPos.getX() + 0.5D, dropPos.getY() + 0.5D, dropPos.getZ() + 0.5D, 2, 0.2D, 0.2D, 0.2D, 0.02D);
+                com.basenexus.block.SelfDestructSequence.broadcastVoice(sl, dropPos, 64.0D, "basenexus.sd.voice.diag_drone_down");
                 src.sendSuccess(() -> Component.translatable("command.basenexus.test.ok", ev), true);
                 return 1;
             }

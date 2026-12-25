@@ -427,6 +427,7 @@ public class InfectedCoreBlockEntity extends BlockEntity implements GeoBlockEnti
         sl.sendParticles(ParticleTypes.CRIMSON_SPORE, bx, by, bz, 35, 2.0D, 2.0D, 2.0D, 0.08D);
         sl.playSound(null, breachPos, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.4F, 0.9F);
         sl.playSound(null, breachPos, BaseNexusMod.SHIELD_DISABLE_SOUND.get(), SoundSource.HOSTILE, 1.4F, 0.8F);
+        broadcastSporeVoice(sl, "anom_hive_surge", 128.0D);
         notifyNearbyPlayers(sl, "§a[Взлом завершён]: §fСектор багрового щита прорван на " + (ticks / 20) + " сек!", 64.0D);
     }
 

@@ -48,6 +48,7 @@ public class EnergyCollectorBlockEntity extends BlockEntity {
     private final CollectorEnergyStorage storage = new CollectorEnergyStorage();
     private int lastFe = 0;
     private int lastClusterSize = 1;
+    private int clusterRefreshCooldown = 0;
     private String lastTarget = "Ожидание";
 
     public EnergyCollectorBlockEntity(BlockPos pos, BlockState state) {
@@ -93,8 +94,13 @@ public class EnergyCollectorBlockEntity extends BlockEntity {
     public static void tickServer(Level level, BlockPos pos, BlockState state, EnergyCollectorBlockEntity be) {
         if (!(level instanceof ServerLevel sl)) return;
 
-        int clusterSize = be.getCluster().size();
-        be.lastClusterSize = clusterSize;
+        if (be.clusterRefreshCooldown <= 0) {
+            be.clusterRefreshCooldown = 20 + Math.floorMod(pos.hashCode(), 5);
+            be.lastClusterSize = Math.max(1, be.getCluster().size());
+        } else {
+            be.clusterRefreshCooldown--;
+        }
+        int clusterSize = be.lastClusterSize;
         double mult = be.getSynergyMultiplier(clusterSize);
 
         boolean sky = sl.canSeeSky(pos.above());

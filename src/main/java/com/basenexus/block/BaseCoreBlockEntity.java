@@ -40,6 +40,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -171,9 +172,13 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     private int moduleEnabledMask = ~0;
     private int shieldColorRgb = 0x00E5FF;
     private int shieldShapeMode = 0; // 0=Sphere, 1=Cube, 2=Contour
+    private transient long lastDiagShieldLowTick = -2400L;
+    private transient long lastDiagCrystalCritTick = -2400L;
+    private transient long lastDiagTurretsOfflineTick = -2400L;
 
     private int circuitEnabledMask = 0b1111; // SHIELD, DEFENSE, CLIMATE, INDUSTRY
     private boolean blackoutActive = false;
+    private boolean orpheusDropped = false;
     private boolean hadPowerOnce = false;
     private boolean breaker1Flipped = false;
     private boolean breaker2Flipped = false;
@@ -186,6 +191,23 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     private UUID ownerUuid;
     private final Set<UUID> allies = new HashSet<>();
     private final SimpleContainer modules = new SimpleContainer(9) {
+        @Override
+        public boolean canPlaceItem(int slot, ItemStack stack) {
+            if (!(stack.getItem() instanceof BaseModuleItem bm)) {
+                return false;
+            }
+            ModuleType candidate = bm.getModuleType();
+            for (int i = 0; i < getContainerSize(); i++) {
+                if (i == slot) continue;
+                ItemStack existing = getItem(i);
+                if (!existing.isEmpty() && existing.getItem() instanceof BaseModuleItem ebm
+                        && areModulesIncompatible(candidate, ebm.getModuleType())) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         @Override
         public void setChanged() {
             super.setChanged();
@@ -483,6 +505,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         this.shieldHp = 0.0F;
         this.coreHp = 0.0F;
         this.coreState = CoreState.BROKEN;
+        SelfDestructSequence.broadcastVoice(sl, worldPosition, 128.0D, "basenexus.sd.voice.art_phoenix");
         notifyAllies(sl, Component.translatable("message.basenexus.phoenix.detonated", actor.getName()));
         markDirtyAndSync();
     }
@@ -508,6 +531,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         activeCore.coreState = CoreState.OPERATIONAL;
         activeCore.coreHp = activeCore.getMaxCoreHp();
         activeCore.shieldHp = activeCore.getMaxShieldHp();
+        activeCore.orpheusDropped = false;
         activeCore.assembleMultiblock();
         double cx = activeCore.getBlockPos().getX() + 0.5D;
         double cy = activeCore.getBlockPos().getY() + 1.2D;
@@ -569,6 +593,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         breakerWindowTicks = 0;
         breaker1Player = null;
         soloRestartTicks = 0;
+        DieselAtsControllerBlockEntity.wakeForBlackout(sl, worldPosition);
         float sfx = BaseNexusConfig.NEXUS_SFX_VOLUME.get().floatValue();
         if (sfx > 0.01F) {
             sl.playSound(null, worldPosition, BaseNexusMod.SHIELD_DISABLE_SOUND.get(), SoundSource.BLOCKS, 1.0F * sfx, 0.85F);
@@ -923,21 +948,8 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         return mask;
     }
 
-    public void toggleModule(ModuleType type, ServerPlayer player) {
-        if (!hasInstalledModule(type)) {
-            player.displayClientMessage(Component.literal("§eМодуль не установлен в активный слот Ядра."), true);
-            return;
-        }
-        int bit = 1 << type.ordinal();
-        moduleEnabledMask ^= bit;
-        boolean nowOn = (moduleEnabledMask & bit) != 0;
-        if (type == ModuleType.STEALTH) {
-            stealthActive = nowOn;
-        }
-        if (type == ModuleType.OVERDRIVE && nowOn && siegeMode && level instanceof ServerLevel sl) {
-            SelfDestructSequence.broadcastVoice(sl, worldPosition, Math.max(48.0D, getShieldRadius() + 24.0D), "basenexus.sd.voice.overdrive_siege");
-        }
-        String shortName = switch (type) {
+    private static String getModuleShortName(ModuleType type) {
+        return switch (type) {
             case OVERDRIVE -> "Овердрайв";
             case CRYO -> "Крио-контур";
             case CLIMATE -> "Климат-контроль";
@@ -953,6 +965,34 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             case ENERGY_OPT -> "Оптимизатор энергии";
             case WIRELESS_CHARGE -> "Беспроводная зарядка";
         };
+    }
+
+    public void toggleModule(ModuleType type, ServerPlayer player) {
+        if (!hasInstalledModule(type)) {
+            player.displayClientMessage(Component.literal("§eМодуль не установлен в активный слот Ядра."), true);
+            return;
+        }
+        String shortName = getModuleShortName(type);
+        if (!isModuleEnabled(type)) {
+            for (ModuleType other : ModuleType.values()) {
+                if (other != type && areModulesIncompatible(type, other)
+                        && hasInstalledModule(other) && isModuleEnabled(other)) {
+                    player.displayClientMessage(Component.literal(
+                            "§c[Конфликт модулей] Нельзя включить §e" + shortName
+                                    + "§c, пока активен §e" + getModuleShortName(other) + "§c!"), true);
+                    return;
+                }
+            }
+        }
+        int bit = 1 << type.ordinal();
+        moduleEnabledMask ^= bit;
+        boolean nowOn = (moduleEnabledMask & bit) != 0;
+        if (type == ModuleType.STEALTH) {
+            stealthActive = nowOn;
+        }
+        if (type == ModuleType.OVERDRIVE && nowOn && siegeMode && level instanceof ServerLevel sl) {
+            SelfDestructSequence.broadcastVoice(sl, worldPosition, Math.max(48.0D, getShieldRadius() + 24.0D), "basenexus.sd.voice.overdrive_siege");
+        }
         player.displayClientMessage(Component.literal("§b[Модуль] §f" + shortName + ": " + (nowOn ? "§aВКЛ" : "§cВЫКЛ")), true);
         markDirtyAndSync();
     }
@@ -1108,6 +1148,9 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         if (wasBroken && coreHp > 0.0F) {
             coreState = CoreState.OPERATIONAL;
         }
+        if (coreHp >= getMaxCoreHp()) {
+            orpheusDropped = false;
+        }
         sl.sendParticles(coop ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.ELECTRIC_SPARK,
                 worldPosition.getX() + 0.5, worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5,
                 coop ? 16 : 8, 0.7, 0.7, 0.7, 0.05);
@@ -1140,6 +1183,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         this.overheatProgress = 0.0F;
         this.overheatCooldownTicks = 0;
         this.emergencyRepairTicks = 0;
+        this.orpheusDropped = false;
         this.selfDestruct.reset();
         assembleMultiblock();
         triggerNaniteReconstructionWave(sl);
@@ -1583,6 +1627,11 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 effectiveDmg *= 0.50F;
             }
             shieldHp -= effectiveDmg;
+            if (shieldHp > 0.0F && shieldHp < getMaxShieldHp() * 0.25F
+                    && sl.getGameTime() - lastDiagShieldLowTick >= 1200L) {
+                lastDiagShieldLowTick = sl.getGameTime();
+                SelfDestructSequence.broadcastVoice(sl, worldPosition, 128.0D, "basenexus.sd.voice.diag_shield_low");
+            }
             if (shieldHp <= 0) {
                 shieldHp = 0;
                 shieldActive = false;
@@ -1601,10 +1650,20 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             if (invulnerableTicks > 0) return;
             float incoming = postAbortCooldownTicks > 0 ? amount * 2.5F : amount;
             coreHp -= incoming;
+            if (coreHp > 0.0F && coreHp < getMaxCoreHp() * 0.35F
+                    && sl.getGameTime() - lastDiagCrystalCritTick >= 1200L) {
+                lastDiagCrystalCritTick = sl.getGameTime();
+                SelfDestructSequence.broadcastVoice(sl, worldPosition, 128.0D, "basenexus.sd.voice.diag_crystal_critical");
+            }
 
             // Emergency Protocol module trigger (< 15% Core HP)
             if (coreHp > 0 && coreHp < getMaxCoreHp() * 0.15F && hasModule(ModuleType.EMERGENCY)) {
                 triggerEmergencyProtocol(sl);
+            }
+
+            // Stage 4: Orpheus Emergency Drop Pod (1x per core life, tier >= 1, <= 12% HP)
+            if (tier >= 1 && !orpheusDropped && coreHp > 0.0F && coreHp <= getMaxCoreHp() * 0.12F) {
+                triggerOrpheusDropPod(sl);
             }
 
             // Auto-Destruct module trigger (shield down & 0 < HP < 1%, disabled on T0 or during post-abort cooldown)
@@ -1624,6 +1683,11 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 }
                 notifyAllies(sl, Component.literal("§c[КРИТИЧНО] Ядро Базы сломано (BROKEN)! Требуется ремкомплект или Аварийный ремонт."));
             }
+        }
+        if (amount >= 2.0F && (!isCircuitEnabled(PowerCircuit.DEFENSE) || energyStored < 200)
+                && !isInoperable() && sl.getGameTime() - lastDiagTurretsOfflineTick >= 1200L) {
+            lastDiagTurretsOfflineTick = sl.getGameTime();
+            SelfDestructSequence.broadcastVoice(sl, worldPosition, 128.0D, "basenexus.sd.voice.diag_turrets_offline");
         }
         markDirtyAndSync();
     }
@@ -1661,6 +1725,81 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         sl.sendParticles(ParticleTypes.SNOWFLAKE, center.x, center.y + 1.0D, center.z, 80, 4.0, 2.0, 4.0, 0.15);
         sl.playSound(null, worldPosition, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 1.8F, 0.65F);
         notifyAllies(sl, Component.literal("§b[АВАРИЙНЫЙ ПРОТОКОЛ] §eКрио-волна выпущена! Ядро неуязвимо 5с (Перегрузка: реген -50% до ремонта)."));
+    }
+
+    private void triggerOrpheusDropPod(ServerLevel sl) {
+        BlockPos dropPos = findOrpheusDropPos(sl);
+        if (dropPos == null) return;
+
+        orpheusDropped = true;
+        sl.setBlock(dropPos, BaseNexusMod.ORBITAL_SUPPLY_POD_BLOCK.get().defaultBlockState(), Block.UPDATE_ALL);
+
+        double px = dropPos.getX() + 0.5D;
+        double py = dropPos.getY() + 0.5D;
+        double pz = dropPos.getZ() + 0.5D;
+
+        sl.playSound(null, dropPos, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.BLOCKS, 1.8F, 0.75F);
+        sl.playSound(null, dropPos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.6F, 1.2F);
+        sl.playSound(null, worldPosition, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.2F, 0.85F);
+
+        for (int y = 0; y <= 24; y += 2) {
+            sl.sendParticles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, px, py + y, pz, 2, 0.2D, 0.4D, 0.2D, 0.02D);
+            sl.sendParticles(ParticleTypes.FIREWORK, px, py + y, pz, 3, 0.25D, 0.3D, 0.25D, 0.05D);
+        }
+        sl.sendParticles(ParticleTypes.CLOUD, px, py + 0.5D, pz, 28, 1.1D, 0.35D, 1.1D, 0.08D);
+        sl.sendParticles(ParticleTypes.FIREWORK, px, py + 1.2D, pz, 30, 0.8D, 0.8D, 0.8D, 0.16D);
+
+        notifyAllies(sl, Component.literal(
+                "§b[ОРФЕЙ] §eАварийная спасательная капсула сброшена! Координаты: §f"
+                        + dropPos.getX() + ", " + dropPos.getY() + ", " + dropPos.getZ() + " §7(заберите припасы!)"));
+    }
+
+    @Nullable
+    private BlockPos findOrpheusDropPos(ServerLevel sl) {
+        for (int i = 0; i < 24; i++) {
+            double angle = sl.random.nextDouble() * Math.PI * 2.0D;
+            double dist = 12.0D + sl.random.nextDouble() * 10.0D;
+            int tx = worldPosition.getX() + (int) Math.round(Math.cos(angle) * dist);
+            int tz = worldPosition.getZ() + (int) Math.round(Math.sin(angle) * dist);
+            BlockPos pos = checkOrpheusCandidate(sl, tx, tz, true);
+            if (pos != null) return pos;
+        }
+        int[] radii = {16, 12, 20};
+        for (int r : radii) {
+            for (int deg = 0; deg < 360; deg += 45) {
+                double rad = Math.toRadians(deg);
+                int tx = worldPosition.getX() + (int) Math.round(Math.cos(rad) * r);
+                int tz = worldPosition.getZ() + (int) Math.round(Math.sin(rad) * r);
+                BlockPos pos = checkOrpheusCandidate(sl, tx, tz, false);
+                if (pos != null) return pos;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private BlockPos checkOrpheusCandidate(ServerLevel sl, int tx, int tz, boolean strict) {
+        if (!sl.hasChunk(tx >> 4, tz >> 4)) return null;
+        int dx = tx - worldPosition.getX();
+        int dz = tz - worldPosition.getZ();
+        int distSq = dx * dx + dz * dz;
+        if (distSq < 12 * 12 || distSq > 22 * 22) return null;
+
+        int ty = sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz);
+        BlockPos candidate = new BlockPos(tx, ty, tz);
+        if (sl.isOutsideBuildHeight(candidate) || sl.isOutsideBuildHeight(candidate.below())) return null;
+
+        BlockState atPos = sl.getBlockState(candidate);
+        if (!atPos.isAir() && !atPos.canBeReplaced()) return null;
+        if (!atPos.getFluidState().isEmpty()) return null;
+
+        if (strict) {
+            BlockPos ground = candidate.below();
+            BlockState below = sl.getBlockState(ground);
+            if (!below.getFluidState().isEmpty() || !below.blocksMotion()) return null;
+            if (below.is(Blocks.MAGMA_BLOCK) || below.is(Blocks.CACTUS) || below.is(Blocks.FIRE)) return null;
+        }
+        return candidate;
     }
 
     private void notifyAllies(ServerLevel sl, Component msg) {
@@ -1761,6 +1900,9 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 core.energyStored -= EMERGENCY_REPAIR_FE_PER_TICK;
                 boolean wasBroken = core.isBroken();
                 core.coreHp = Math.min(core.getMaxCoreHp(), core.coreHp + EMERGENCY_REPAIR_HP_PER_TICK);
+                if (core.coreHp >= core.getMaxCoreHp()) {
+                    core.orpheusDropped = false;
+                }
                 if (core.stabilizerDamage > 0.0F) {
                     core.stabilizerDamage = Math.max(0.0F, core.stabilizerDamage - 0.002F);
                 }
@@ -2186,17 +2328,26 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         if (now - lastTurretScanTick >= 200L) {
             lastTurretScanTick = now;
             cachedTurretPositions.clear();
-            double r = getShieldRadius() + 4.0D;
-            int ir = (int) Math.min(36, Math.ceil(r));
-            BlockPos min = worldPosition.offset(-ir, -6, -ir);
-            BlockPos max = worldPosition.offset(ir, 8, ir);
-            for (BlockPos bp : BlockPos.betweenClosed(min, max)) {
-                if (!sl.isLoaded(bp) || bp.equals(worldPosition)) continue;
-                BlockEntity be = sl.getBlockEntity(bp);
-                if (be == null) continue;
-                String cls = be.getClass().getName().toLowerCase();
-                if (cls.contains("turret")) {
-                    cachedTurretPositions.add(bp.immutable());
+            double r = Math.min(36.0D, getShieldRadius() + 4.0D);
+            double rSq = r * r;
+            int minCx = (worldPosition.getX() - (int) Math.ceil(r)) >> 4;
+            int maxCx = (worldPosition.getX() + (int) Math.ceil(r)) >> 4;
+            int minCz = (worldPosition.getZ() - (int) Math.ceil(r)) >> 4;
+            int maxCz = (worldPosition.getZ() + (int) Math.ceil(r)) >> 4;
+            for (int cx = minCx; cx <= maxCx; cx++) {
+                for (int cz = minCz; cz <= maxCz; cz++) {
+                    if (!sl.hasChunk(cx, cz)) continue;
+                    net.minecraft.world.level.chunk.LevelChunk chunk = sl.getChunk(cx, cz);
+                    for (BlockEntity be : chunk.getBlockEntities().values()) {
+                        if (be.isRemoved()) continue;
+                        BlockPos bp = be.getBlockPos();
+                        if (bp.equals(worldPosition)) continue;
+                        if (Math.abs(bp.getY() - worldPosition.getY()) > 8) continue;
+                        if (bp.distSqr(worldPosition) > rSq) continue;
+                        if (be.getClass().getName().toLowerCase().contains("turret")) {
+                            cachedTurretPositions.add(bp.immutable());
+                        }
+                    }
                 }
             }
         }
@@ -2313,6 +2464,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         tag.putInt("ShieldShape", shieldShapeMode);
         tag.putInt("CircuitMask", circuitEnabledMask);
         tag.putBoolean("Blackout", blackoutActive);
+        tag.putBoolean("OrpheusDropped", orpheusDropped);
         tag.putBoolean("HadPowerOnce", hadPowerOnce);
         tag.putUUID("CoreId", coreId);
         tag.putInt("MicroBreachTicks", microBreachTicks);
@@ -2375,6 +2527,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         shieldShapeMode = tag.getInt("ShieldShape");
         circuitEnabledMask = tag.contains("CircuitMask") ? (tag.getInt("CircuitMask") & 0xF) : 0b1111;
         blackoutActive = tag.getBoolean("Blackout");
+        orpheusDropped = tag.getBoolean("OrpheusDropped");
         hadPowerOnce = tag.getBoolean("HadPowerOnce");
         if (tag.hasUUID("Owner")) ownerUuid = tag.getUUID("Owner");
 

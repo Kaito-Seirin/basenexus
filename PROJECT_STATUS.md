@@ -1,37 +1,28 @@
 # Статус проекта BaseNexus
 
-**Дата последнего аудита:** 20.12.2026  
-**Режим:** Подготовка к управляемой AI-разработке (код и ресурсы не изменялись).
+**Дата последнего обновления:** 25.12.2026  
+**Версия:** `6.0.0` (Minecraft `1.21.1`, NeoForge `21.1.77`, Java `21`, GeckoLib `4.9.6`)
 
-## 1. Общие сведения (Подтверждённые факты)
-- **Мод:** `basenexus` (`Base Nexus`), версия `6.0.0`, лицензия `MIT` (`gradle.properties`).
-- **Целевая платформа:** Minecraft `1.21.1`, NeoForge `21.1.77`, Java `21`, Gradle `8.10.2` (`.toolchain/`).
-- **Объём кодовой базы:** 82 `.java` файла, 403 файла ресурсов.
-- **Git:** репозиторий **не инициализирован** (`.git` отсутствует).
-- **Сборка:** в корне и в `build/libs/` присутствует `basenexus-6.0.0.jar` (`8 370 065` байт, дата сборки `20.12.2026 10:04:53`, позже последних правок исходников от `20.12.2026 08:02:52`). Текущая компиляция повторно не запускалась (read-only аудит).
+## 1. Общие сведения (подтверждённые факты)
+- **Кодовая база:** `203` Java-файла (`src/main/java/com/basenexus/`, включая `GridSabotageHandler` и опциональный `BaseNexusJadePlugin`).
+- **Репозиторий:** Git (`https://github.com/Kaito-Seirin/basenexus.git`, ветка `main`).
+- **Серверная безопасность:** `tools/check_server_safety.py` — `0` нарушений (клиентские импорты изолированы в `com.basenexus.client` и клиентском `RtsCameraMixin`).
+- **Инструменты проверки:** добавлена команда `/basenexus dump [target]` и оффлайн веб-стенд `tools/preview/` (Three.js + хитбоксы + мультиблок + GUI + аудио-таймлайн).
 
-## 2. Статус существующих систем
+## 2. Статус систем
 
-| Система | Статус | Подтверждённые факты из кода |
+| Система | Статус | Примечания |
 |---|---|---|
-| Ядро базы (`BaseCoreBlockEntity`) | Работает (с багами) | Тиры T0–T3 (`MAX_TIER = 3`), мультиблок T1–T3, автоподъём T0→T1, FE-буфер и апкип, перегрев/охлаждение, перегрузка, ремонт с кооп-бонусом x2, союзники + FTB Teams. `isStealthActive()` и `isMiniDomeActive()` всегда `false`. |
-| Защитный купол (`BaseProtectionEvents`) | Частично | Блокирует мобов, спавн (вкл. Hordes), взрывы, ванильные и модовые снаряды (TaCZ, CBC, CreateDefensive, RitchiesProjectileLib). **Всегда** работает как сфера: `shieldShapeMode` (Куб/Контур) не реализован ни в физике, ни в рендере. |
-| Ворота щита (`ShieldGateBlockEntity`) | Работает (с багом выгрузки) | 4 пресета (1×2, 2×3, 4×4, 6×5), арка/квадрат, авто-режим, био-карантин и дезинфекция (2000 FE). `setRemoved()` разбирает рамку при выгрузке чанка; `gateDummies` не сохраняются в NBT. |
-| Терминал и КПК (`ControlTerminal*`, `NexusPdaItem`) | Работает (с багом синхронизации) | Управление щитом, шлюзами, модулями, союзниками, радаром, самоликвидацией. Значения энергии в `ContainerData` обрезаются до 16-bit `short`. |
-| Модули (7 шт.) | Частично | Эффекты `OVERDRIVE`, `CRYO`, `CLIMATE`, `RANGE`, `BACKUP_CHARGE`, `EMERGENCY`, `AUTO_DESTRUCT` реализованы. `areModulesIncompatible(CLIMATE, CRYO)` не вызывается; `AUTO_DESTRUCT` выключен по умолчанию (маска 6 бит вместо 7); нет рецепта для `module_emergency`. |
-| Самоликвидация (`SelfDestructSequence`) | Работает | 2-шаговое подтверждение, 2656 тиков (132.8 с под `self_destruct.ogg`), отмена до T-15 с, перевод ядра в `BROKEN`. Финальный взрыв не ломает блоки (`ExplosionInteraction.NONE`). |
-| Дроны (`NexusDroneEntity`) | Почти заглушка / не подключено | Сущность, модель и анимация `idle` есть; логика есть только для `SCOUT` и `EVACUATOR`, `BUILDER` пустой. Ничто в моде не спавнит `NexusDroneEntity` (радар спавнит ванильных `Allay`). |
-| Очередь строительства (`DroneBuildQueue`) | Не подключено | Класс тикается ядром, но `.enqueue(...)` имеет 0 вызовов в проекте. Очередь не сохраняется в NBT. |
-| RTS-режим (`RtsBuilderToolItem`, `RtsBuilderCameraHandler`, `RtsCameraMixin`) | Частично (только камера) | Работает только клиентская обзорная камера. Нет выбора/размещения блоков и привязки ядра в NBT. Опасный импорт клиента в `RtsBuilderToolItem`. |
-| Сенсорный радар (`SensorRadarBlockEntity`) | Работает (с багами) | Сканирует мобов/игроков/Spore, сирена, подсветка (500 FE), аварийный вызов Allay. POI-сигнал случайный; подсветка и `RadarScreen` пропускают Spore/Hordes без интерфейса `Enemy`; нет проверки прав при открытии меню. |
-| Тактический стол (`HoloTacticalTableBlockEntity`) | Сломаны действия | 3D-голограмма и меню есть, но кнопки 4, 8, 9 вызывают неверные ID в `BaseCoreBlockEntity.handleAction()`. Нет проверки прав при открытии меню. |
-| Энергоинфраструктура и Create | Частично / баги | `CreateKineticInputBlockEntity` (RPM→FE), коллектор, конденсатор, кабель, столб, плита. У 4 блоков отсутствуют `blockstates/*.json` (broken model в мире); нет рецептов; потеря FE при загрузке чанка; тяжёлый BFS каждый тик. |
-| Интеграция Cold Sweat | Подтверждено | `ColdSweatCompat` успешно связывается с API (`latest.log`: `comfort=0.88 MC units`). |
-| Прочие интеграции | Неполно / не проверено | TaCZ хуки регистрируются (`latest.log`). `hasDefenseTurrets()` не распознаёт `tacz_turrets`. `EnhancedAI`, `Jade`, `PlayerAnimator`, `CreateAddition` не имеют активной логики. |
-| Конфиг (`BaseNexusConfig`) | Частично | Из 9 опций работают 4 (`RENDER_SHIELD_DOME`, `SHIELD_MULT`, `GATE_SOUND_VOLUME`, `SHIELD_HUM_VOLUME`). Остальные 5 не читаются. |
+| Ядро базы (`BaseCoreBlockEntity`) | Обновлено | T0–T5, модули с проверкой несовместимости (`CLIMATE` ↔ `CRYO`), одноразовая капсула «Орфей» (`<= 12%` HP, `T1+`), протокол «Феникс», `powerNearbyTurrets` через `LevelChunk.getBlockEntities()`. |
+| Защитный купол и ворота (`BaseProtectionEvents`, `ShieldGateBlockEntity`) | Обновлено | `ShieldShapeHelper` учитывает `shieldShapeMode`; `ShieldGateMenu` переведён на 32-bit `ContainerData` (10 слотов); `setRemoved()` не разбирает мультиблок. |
+| Энергосеть и `ATS` | Обновлено | Троттлинг BFS в `EnergyCollector`/`NexusCapacitor`, кеш `cachedCorePos`, мгновенное пробуждение `DieselAtsController.wakeForBlackout(...)`, `GridSabotageHandler` (`Spore`/`The Hordes`). |
+| Озвучка интеркома (`ClientSelfDestructVoice`) | Обновлено | По умолчанию **EN**, переключение **`EN` / `RU` (заглушки) / `ВЫКЛ`** в `BaseNexusConfigScreen`. Строгая неперебиваемая FIFO-очередь; `41` RU + `41` EN `.wav` на месте. |
+| Дроны, ангар и чёрный ящик | Обновлено | 3D-рендер `drone_hangar` в руке (`BaseNexusClient` + `builtin/entity`); доработаны `drone_hangar.geo.json`, `ark_cargo_drone.geo.json`; мини-событие чёрного ящика со спавном патруля `14–22` блока и бонусным редким лутом. |
+| 3D-модели и предметы | Обновлено | Исправлены `.geo.json` (`infected_core`, `core_cooling_unit`, `drone_hangar`, `ark_cargo_drone`, `hacking_device`, `liquidation_code`) и `models/item/*.json`. Процедурная генерация `.png`/`.ogg` запрещена. |
+| Интеграции сборки | Обновлено | `create:non_breakable` (`32` блока), `carryon:block_blacklist` (`25` блоков), `tacz_turrets` в `ModIntegrations`, опциональный `BaseNexusJadePlugin` (`Jade 15.11.0+neoforge`). |
+| Радар, тактический стол, RTS | Обновлено | Права `isOwnerOrAlly` проверены; `RadarScreen` кеширует `RadarBlip` (`250ms`); `RtsBuilderCameraHandler` выходит из RTS при смерти/отключении. |
 
-## 3. Предположения и неизвестные моменты
-- **Неизвестно:** статус работы мода на реальном Dedicated Server (проверка не проводилась; в коде есть прямые клиентские импорты в серверных/общих классах).
-- **Неизвестно:** являются ли ассеты/константы для T4–T5 и неиспользуемых текстур модулей заделом на будущее или устаревшим мусором.
-- **Неизвестно:** целевой дизайн систем дронов (`NexusDroneEntity`) и RTS-строительства (`DroneBuildQueue`, `RtsBuilderToolItem`).
-- **Непроверено:** актуальность скриптов валидации в `tools/` для версии `6.0.0`.
+## 3. Остаётся проверить вручную / доработать
+- **Рантайм-тестирование в игре и на Dedicated Server:** визуальный рендер 6 обновлённых `.geo.json`, 3D `drone_hangar`, работа `EN`/`RU` очереди голоса, `Jade`-плашки, `Orpheus`, `GridSabotageHandler` и чёрного ящика.
+- **Замена заглушечных `.png` / `.ogg` (внешними инструментами):** см. список в ТЗ (`bio_containment_capsule.png`, `core_upgrader_t1..t5.png`, тактические 2D-иконки, `mob_teleport.ogg`, `shield_hum.ogg`).
+- **Опционально:** `BaseNexusConfig.ALLOW_CRAFT_RELIC_GENERATORS` (пока без рецепта в `data/basenexus/recipe/` — ждёт решения владельца) и локализация хардкодной строки `[САБОТАЖ]` в `GridSabotageHandler.java`.

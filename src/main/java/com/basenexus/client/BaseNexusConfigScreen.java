@@ -51,9 +51,16 @@ public class BaseNexusConfigScreen extends Screen {
         addVolumeButton(cx, y + 138, "Громкость ворот", BaseNexusConfig.GATE_SOUND_VOLUME);
         addVolumeButton(cx, y + 160, "Громкость эффектов", BaseNexusConfig.NEXUS_SFX_VOLUME);
 
-        addRenderableWidget(Button.builder(label("Голос оповещений (RU/EN)", BaseNexusConfig.VOICE_ANNOUNCEMENTS.get()), b -> {
-            BaseNexusConfig.VOICE_ANNOUNCEMENTS.set(!BaseNexusConfig.VOICE_ANNOUNCEMENTS.get());
-            b.setMessage(label("Голос оповещений (RU/EN)", BaseNexusConfig.VOICE_ANNOUNCEMENTS.get()));
+        addRenderableWidget(Button.builder(voiceLabel(), b -> {
+            if (!BaseNexusConfig.VOICE_ANNOUNCEMENTS.get()) {
+                BaseNexusConfig.VOICE_ANNOUNCEMENTS.set(true);
+                BaseNexusConfig.VOICE_LANGUAGE.set("en");
+            } else if ("en".equalsIgnoreCase(BaseNexusConfig.VOICE_LANGUAGE.get())) {
+                BaseNexusConfig.VOICE_LANGUAGE.set("ru");
+            } else {
+                BaseNexusConfig.VOICE_ANNOUNCEMENTS.set(false);
+            }
+            b.setMessage(voiceLabel());
         }).bounds(cx, y + 182, 220, 20).build());
 
         addRenderableWidget(Button.builder(Component.literal("Сохранить и назад"), b -> onClose())
@@ -72,6 +79,14 @@ public class BaseNexusConfigScreen extends Screen {
     private Component volLabel(String title, double v) {
         int pct = (int) Math.round(v * 100.0);
         return Component.literal(title + ": " + (pct == 0 ? "§cВЫКЛ (0%)" : "§e" + pct + "%"));
+    }
+
+    private Component voiceLabel() {
+        if (!BaseNexusConfig.VOICE_ANNOUNCEMENTS.get()) {
+            return Component.literal("Голос оповещений: §cВЫКЛ");
+        }
+        String lang = BaseNexusConfig.VOICE_LANGUAGE.get();
+        return Component.literal("Голос оповещений: §a" + ("ru".equalsIgnoreCase(lang) ? "RU (заглушки)" : "EN"));
     }
 
     private Component label(String name, boolean state) {

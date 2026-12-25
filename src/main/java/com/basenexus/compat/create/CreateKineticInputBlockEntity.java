@@ -81,6 +81,8 @@ public class CreateKineticInputBlockEntity extends KineticBlockEntity implements
     private BlockPos corePos;
     private float lastRpm = 0.0F;
     private int lastFePerTick = 0;
+    private transient boolean hadActiveRpm = false;
+    private transient long lastStallWarnTick = -2400L;
 
     public CreateKineticInputBlockEntity(BlockEntityType<?> typeIn, BlockPos pos, BlockState state) {
         super(typeIn, pos, state);
@@ -182,6 +184,14 @@ public class CreateKineticInputBlockEntity extends KineticBlockEntity implements
 
         if (fe > 0) {
             energyStorage.addGeneratedEnergy(fe);
+            hadActiveRpm = true;
+        } else if (hadActiveRpm) {
+            hadActiveRpm = false;
+            BaseCoreBlockEntity core = getLinkedCore();
+            if (core != null && !core.isInoperable() && sl.getGameTime() - lastStallWarnTick >= 1200L) {
+                lastStallWarnTick = sl.getGameTime();
+                com.basenexus.block.SelfDestructSequence.broadcastVoice(sl, worldPosition, 64.0D, "basenexus.sd.voice.diag_kinetic_stall");
+            }
         }
 
         // #3 Create Encased Fan active cooling for linked Core overheat

@@ -55,6 +55,9 @@ import java.util.UUID;
  */
 public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEntity {
     public static final int EXTRACTION_DURATION = 300; // 15 seconds
+    private static final double PATROL_MIN_DIST = 14.0D;
+    private static final double PATROL_MAX_DIST = 22.0D;
+    private static final double MIN_PLAYER_CLEARANCE_SQ = 10.0D * 10.0D;
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("animation.drone_black_box.idle");
     private static final RawAnimation ANIM_EXTRACT = RawAnimation.begin().thenLoop("animation.drone_black_box.extract");
 
@@ -114,7 +117,11 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
 
         if (level instanceof ServerLevel sl) {
             sl.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.25F);
-            alertNearbyHostiles(sl, player, 32.0D);
+            emitDistressFlare(sl, true);
+            int alerted = alertNearbyHostiles(sl, player, 32.0D);
+            String extra = alerted > 0 ? " (§f+" + alerted + " §eпоблизости)" : "";
+            player.displayClientMessage(Component.literal(
+                    "§c[Сигнал бедствия] §eШум и дымовая ракета привлекли ближайший отряд врагов" + extra + " — обороняйте периметр!"), false);
             spawnDefenseWave(sl, player, 2 + sl.random.nextInt(2));
         }
         player.displayClientMessage(Component.literal("§6[Чёрный ящик] §eЗапущена расшифровка (15с)! Защищайте точку!"), true);
@@ -149,6 +156,10 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
                 int sec = (box.extractionTicks + 19) / 20;
                 float pitch = 0.85F + (1.0F - (box.extractionTicks / (float) EXTRACTION_DURATION)) * 0.75F;
                 sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.BLOCKS, 0.75F, pitch);
+                box.emitDistressFlare(sl, false);
+                if (box.extractionTicks % 60 == 0) {
+                    sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.BLOCKS, 0.7F, 1.75F);
+                }
                 for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, new AABB(pos).inflate(16.0D))) {
                     sp.displayClientMessage(Component.literal("§e[Чёрный ящик] Расшифровка: §f" + sec + "с"), true);
                 }
@@ -172,43 +183,89 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
         return near.isEmpty() ? null : near.get(0);
     }
 
-    private void alertNearbyHostiles(ServerLevel sl, @Nullable ServerPlayer target, double radius) {
-        if (target == null) return;
+    private void emitDistressFlare(ServerLevel sl, boolean initialBurst) {
+        double cx = worldPosition.getX() + 0.5;
+        double cy = worldPosition.getY() + 0.75;
+        double cz = worldPosition.getZ() + 0.5;
+        if (initialBurst) {
+            sl.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.BLOCKS, 1.3F, 1.8F);
+            sl.playSound(null, worldPosition, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.BLOCKS, 0.9F, 1.35F);
+            sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, cx, cy + 0.4, cz, 12, 0.2, 0.8, 0.2, 0.04);
+            sl.sendParticles(ParticleTypes.LARGE_SMOKE, cx, cy + 0.2, cz, 10, 0.25, 0.5, 0.25, 0.03);
+            sl.sendParticles(ParticleTypes.FLAME, cx, cy + 0.15, cz, 8, 0.15, 0.35, 0.15, 0.03);
+        } else {
+            sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, cx, cy + 0.35, cz, 2, 0.1, 0.25, 0.1, 0.03);
+            sl.sendParticles(ParticleTypes.FLAME, cx, cy + 0.1, cz, 1, 0.08, 0.1, 0.08, 0.01);
+        }
+    }
+
+    private int alertNearbyHostiles(ServerLevel sl, @Nullable ServerPlayer target, double radius) {
+        if (target == null) return 0;
+        int alerted = 0;
         for (Mob mob : sl.getEntitiesOfClass(Mob.class, new AABB(worldPosition).inflate(radius))) {
             if (mob instanceof Monster || ModIntegrations.isHostileThreat(mob)) {
                 mob.setTarget(target);
                 mob.getNavigation().moveTo(worldPosition.getX() + 0.5, worldPosition.getY(), worldPosition.getZ() + 0.5, 1.2D);
+                alerted++;
             }
         }
+        return alerted;
     }
 
     private void spawnDefenseWave(ServerLevel sl, @Nullable ServerPlayer target, int count) {
         double baseAngle = sl.random.nextDouble() * Math.PI * 2.0D;
+        int spawned = 0;
         for (int i = 0; i < count; i++) {
-            double angle = baseAngle + (i - (count - 1) * 0.5D) * 0.35D + (sl.random.nextDouble() - 0.5D) * 0.25D;
-            double dist = 20.0D + sl.random.nextDouble() * 10.0D;
-            int sx = (int) Math.round(worldPosition.getX() + Math.cos(angle) * dist);
-            int sz = (int) Math.round(worldPosition.getZ() + Math.sin(angle) * dist);
-            int sy = sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sx, sz);
-            BlockPos spawnPos = new BlockPos(sx, sy, sz);
+            BlockPos spawnPos = findSafePerimeterSpawn(sl, target, baseAngle + (i - (count - 1) * 0.5D) * 0.35D);
+            if (spawnPos == null) continue;
 
             // Form a small Spore/mycelium mound at the emergence site with ground-break particles
             spawnEmergenceMound(sl, spawnPos);
 
             Mob mob = createThreatMob(sl);
             if (mob != null) {
-                mob.moveTo(sx + 0.5, sy + 0.1, sz + 0.5, sl.random.nextFloat() * 360.0F, 0.0F);
+                mob.moveTo(spawnPos.getX() + 0.5, spawnPos.getY() + 0.1, spawnPos.getZ() + 0.5, sl.random.nextFloat() * 360.0F, 0.0F);
                 mob.finalizeSpawn(sl, sl.getCurrentDifficultyAt(mob.blockPosition()), MobSpawnType.EVENT, null);
                 if (target != null) mob.setTarget(target);
                 mob.getNavigation().moveTo(worldPosition.getX() + 0.5, worldPosition.getY(), worldPosition.getZ() + 0.5, 1.25D);
-                sl.addFreshEntity(mob);
+                if (sl.addFreshEntity(mob)) {
+                    spawned++;
+                }
             }
         }
-        if (count > 0) {
+        if (spawned > 0) {
             for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, new AABB(worldPosition).inflate(32.0D))) {
-                sp.displayClientMessage(Component.literal("§c[Тревога] §eИз спорового бугра прорываются враги (" + count + ")!"), false);
+                sp.displayClientMessage(Component.literal("§c[Тревога] §eИз спорового бугра по периметру прорываются враги (" + spawned + ")!"), false);
             }
         }
+    }
+
+    @Nullable
+    private BlockPos findSafePerimeterSpawn(ServerLevel sl, @Nullable ServerPlayer target, double preferredAngle) {
+        BlockPos fallback = null;
+        for (int attempt = 0; attempt < 6; attempt++) {
+            double angle = preferredAngle + (attempt == 0 ? 0.0D : (sl.random.nextDouble() - 0.5D) * Math.PI);
+            double dist = PATROL_MIN_DIST + sl.random.nextDouble() * (PATROL_MAX_DIST - PATROL_MIN_DIST);
+            int sx = (int) Math.round(worldPosition.getX() + Math.cos(angle) * dist);
+            int sz = (int) Math.round(worldPosition.getZ() + Math.sin(angle) * dist);
+            BlockPos probe = new BlockPos(sx, worldPosition.getY(), sz);
+            if (!sl.isLoaded(probe)) continue;
+
+            int sy = sl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sx, sz);
+            BlockPos candidate = new BlockPos(sx, sy, sz);
+            if (sl.isOutsideBuildHeight(candidate)) continue;
+
+            if (target != null) {
+                double dx = (sx + 0.5) - target.getX();
+                double dz = (sz + 0.5) - target.getZ();
+                if (dx * dx + dz * dz < MIN_PLAYER_CLEARANCE_SQ) {
+                    if (fallback == null) fallback = candidate;
+                    continue;
+                }
+            }
+            return candidate;
+        }
+        return fallback;
     }
 
     private static void spawnEmergenceMound(ServerLevel sl, BlockPos spawnPos) {
@@ -281,9 +338,15 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
         decrypted = true;
 
         boolean anyLoot = false;
+        boolean hasBonusRare = false;
         for (int i = 0; i < salvageLoot.size(); i++) {
             ItemStack st = salvageLoot.get(i);
             if (!st.isEmpty()) {
+                if (st.is(BaseNexusMod.PDA_BLUEPRINT.get())
+                        || st.is(BaseNexusMod.CORE_REPAIR_KIT.get())
+                        || st.is(BaseNexusMod.EMERGENCY_SPARK_CAPACITOR.get())) {
+                    hasBonusRare = true;
+                }
                 Containers.dropItemStack(sl, worldPosition.getX() + 0.5, worldPosition.getY() + 0.6, worldPosition.getZ() + 0.5, st.copy());
                 salvageLoot.set(i, ItemStack.EMPTY);
                 anyLoot = true;
@@ -292,6 +355,18 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
         if (!anyLoot) {
             Containers.dropItemStack(sl, worldPosition.getX() + 0.5, worldPosition.getY() + 0.6, worldPosition.getZ() + 0.5,
                     new ItemStack(Items.IRON_INGOT, 4));
+        }
+        ItemStack bonusDrop = ItemStack.EMPTY;
+        if (!hasBonusRare) {
+            float roll = sl.random.nextFloat();
+            if (roll < 0.40F) {
+                bonusDrop = new ItemStack(BaseNexusMod.CORE_REPAIR_KIT.get());
+            } else if (roll < 0.75F) {
+                bonusDrop = new ItemStack(BaseNexusMod.PDA_BLUEPRINT.get());
+            } else {
+                bonusDrop = new ItemStack(BaseNexusMod.EMERGENCY_SPARK_CAPACITOR.get());
+            }
+            Containers.dropItemStack(sl, worldPosition.getX() + 0.5, worldPosition.getY() + 0.6, worldPosition.getZ() + 0.5, bonusDrop);
         }
 
         sl.playSound(null, worldPosition, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.95F, 1.2F);
@@ -302,9 +377,16 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
 
         int nearbyThreats = sl.getEntitiesOfClass(Mob.class, new AABB(worldPosition).inflate(48.0D),
                 m -> m.isAlive() && (m instanceof Monster || ModIntegrations.isHostileThreat(m))).size();
+        Component doneMsg = Component.literal("§a[Чёрный ящик] Расшифровка завершена! Груз извлечён.");
+        if (!bonusDrop.isEmpty()) {
+            doneMsg = doneMsg.copy()
+                    .append(Component.literal(" §6Бонус: §e"))
+                    .append(bonusDrop.getHoverName())
+                    .append(Component.literal("§7."));
+        }
+        doneMsg = doneMsg.copy().append(Component.literal(" §bРазведка: §e" + nearbyThreats + " §7врагов в радиусе 48м."));
         for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, new AABB(worldPosition).inflate(24.0D))) {
-            sp.displayClientMessage(Component.literal(
-                    "§a[Чёрный ящик] Расшифровка завершена! Груз извлечён. §bРазведка: §e" + nearbyThreats + " §7врагов в радиусе 48м."), false);
+            sp.displayClientMessage(doneMsg, false);
         }
         sl.removeBlock(worldPosition, false);
     }

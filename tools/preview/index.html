@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BaseNexus Preview Workbench</title>
+  <style>
+    :root {
+      --bg: #0f1318;
+      --panel: #161c24;
+      --panel-2: #1d2530;
+      --border: #2b3646;
+      --text: #e6edf5;
+      --muted: #8ea0b5;
+      --accent: #38bdf8;
+      --danger: #f43f5e;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, Segoe UI, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      height: 52px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .brand { font-weight: 700; letter-spacing: 0.3px; display: flex; align-items: center; gap: 10px; }
+    .brand .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    .tabs { display: flex; gap: 6px; }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .tab-btn:hover { background: var(--panel-2); color: var(--text); }
+    .tab-btn.active { background: #183247; color: var(--accent); border-color: #265678; }
+    .save-btn {
+      background: var(--ok);
+      color: #052010;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .save-btn:hover { filter: brightness(1.08); }
+    main { flex: 1; min-height: 0; display: flex; }
+    .tab-panel { display: none; width: 100%; height: 100%; }
+    .tab-panel.active { display: flex; }
+    .sidebar {
+      width: 320px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      gap: 10px;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    .rightbar {
+      width: 320px;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      gap: 10px;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    .viewport-wrap {
+      flex: 1;
+      position: relative;
+      background: radial-gradient(circle at 50% 35%, #1c2430 0%, #0d1117 75%);
+      overflow: hidden;
+    }
+    #gl-container, #markup-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #markup-canvas { pointer-events: none; }
+    #markup-canvas.drawing { pointer-events: auto; cursor: crosshair; }
+    .hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(15, 19, 24, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .toolbar {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(22, 28, 36, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+    }
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn.active { background: #3b1725; border-color: var(--danger); color: #ff99ad; }
+    label.section { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: 700; margin-top: 4px; }
+    select, input[type="text"], textarea {
+      width: 100%;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    textarea { min-height: 90px; resize: vertical; }
+    .checks { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+    .checks label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    .swatch { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+    .list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-height: 100%; }
+    .list-item {
+      padding: 7px 9px;
+      border-radius: 6px;
+      background: var(--panel-2);
+      border: 1px solid transparent;
+      font-size: 12px;
+      cursor: pointer;
+      word-break: break-all;
+    }
+    .list-item:hover { border-color: var(--border); }
+    .list-item.active { border-color: var(--accent); background: #183247; color: #fff; }
+    .badge { font-size: 10px; padding: 1px 6px; border-radius: 99px; background: #263242; color: var(--muted); margin-left: 6px; }
+    .badge.ok { background: #113822; color: #4ade80; }
+    .badge.warn { background: #3b2a0e; color: #fbbf24; }
+    .content-pane { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+    .gui-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+    .gui-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .gui-card.active { border-color: var(--accent); }
+    .gui-thumb {
+      height: 110px;
+      background: repeating-conic-gradient(#1f2733 0% 25%, #161c24 0% 50%) 50% / 14px 14px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+    }
+    .gui-thumb img { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+    .timeline-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .timeline-bar {
+      position: relative;
+      height: 44px;
+      background: #0d1218;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .timeline-progress {
+      position: absolute;
+      top: 0; bottom: 0; left: 0;
+      width: 0%;
+      background: rgba(56, 189, 248, 0.25);
+      border-right: 2px solid var(--accent);
+    }
+    .timeline-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      font-family: ui-monospace, Consolas, monospace;
+    }
+    .toast {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      background: #132c1d;
+      border: 1px solid var(--ok);
+      color: #86efac;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+      z-index: 999;
+    }
+    .meta { font-size: 12px; color: var(--muted); line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="dot"></span>BaseNexus Preview Workbench</div>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tab-3d">3D + Хитбокс + Мультиблок</button>
+      <button class="tab-btn" data-tab="tab-gui">GUI и JEI</button>
+      <button class="tab-btn" data-tab="tab-audio">Звук и Голос</button>
+    </div>
+    <button class="save-btn" id="btn-save">Сохранить для Antigravity</button>
+  </header>
+
+  <main>
+    <!-- TAB 1: 3D -->
+    <section class="tab-panel active" id="tab-3d">
+      <aside class="sidebar">
+        <label class="section">Статус mc_dump.json</label>
+        <div class="meta" id="dump-status">Загрузка...</div>
+
+        <label class="section">Ключевые блоки (из NeoForge)</label>
+        <div class="list" id="dump-list" style="max-height: 220px;"></div>
+
+        <label class="section">Ручной выбор .geo.json</label>
+        <select id="geo-select"></select>
+
+        <label class="section">Текстура (.png)</label>
+        <select id="tex-select"></select>
+
+        <label class="section">Слои</label>
+        <div class="checks">
+          <label><input type="checkbox" id="chk-model" checked /><span class="swatch" style="background:#cbd5e1"></span>3D Модель (.geo.json)</label>
+          <label><input type="checkbox" id="chk-shape" checked /><span class="swatch" style="background:#f43f5e"></span>Хитбокс / getShape (красный)</label>
+          <label><input type="checkbox" id="chk-collision" checked /><span class="swatch" style="background:#fb7185"></span>Коллизия / getCollisionShape</label>
+          <label><input type="checkbox" id="chk-multiblock" checked /><span class="swatch" style="background:#38bdf8"></span>Сетка мультиблока (синий)</label>
+          <label><input type="checkbox" id="chk-grid" checked /><span class="swatch" style="background:#334155"></span>Сетка пола (1 блок = 1м)</label>
+        </div>
+
+        <label class="section">Сводка геометрии</label>
+        <div class="meta" id="geom-summary">—</div>
+      </aside>
+
+      <div class="viewport-wrap">
+        <div id="gl-container"></div>
+        <canvas id="markup-canvas"></canvas>
+        <div class="hud">ЛКМ: вращение • ПКМ: сдвиг • Колесо: зум • 1 блок = 1×1×1</div>
+        <div class="toolbar">
+          <button class="btn" id="btn-draw">✎ Маркер / Обводка</button>
+          <input type="color" id="draw-color" value="#ff3b5c" title="Цвет маркера" style="width:30px;height:26px;border:none;background:none;padding:0;cursor:pointer;" />
+          <button class="btn" id="btn-clear-draw">Очистить</button>
+          <button class="btn" id="btn-reset-cam">Сброс камеры</button>
+        </div>
+      </div>
+
+      <aside class="rightbar">
+        <label class="section">Комментарий по текущему блоку</label>
+        <div class="meta" id="comment-target">—</div>
+        <textarea id="block-comment" placeholder="Например: хитбокс не совпадает с моделью, не хватает dummy-блоков сбоку..."></textarea>
+        <label class="section">Быстрые шаблоны</label>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button class="btn quick-note" data-text="Хитбокс не совпадает с 3D-моделью">Хитбокс ≠ модель</button>
+          <button class="btn quick-note" data-text="Не хватает dummy-блоков мультиблока">Нет dummy-блоков</button>
+          <button class="btn quick-note" data-text="Модель смещена относительно центра блока">Смещение центра</button>
+          <button class="btn quick-note" data-text="Проблемы с UV / текстурой">UV / текстура</button>
+        </div>
+        <label class="section">Все сохранённые заметки (3D)</label>
+        <div class="list" id="all-comments"></div>
+      </aside>
+    </section>
+
+    <!-- TAB 2: GUI & JEI -->
+    <section class="tab-panel" id="tab-gui">
+      <aside class="sidebar">
+        <label class="section">Фильтр</label>
+        <input type="text" id="gui-search" placeholder="Поиск текстуры..." />
+        <label class="section">Комментарий к выбранной текстуре</label>
+        <div class="meta" id="gui-selected-path">Выберите карточку справа</div>
+        <textarea id="gui-comment" placeholder="Пометки по контрасту, читаемости, иконке..."></textarea>
+      </aside>
+      <div class="content-pane">
+        <div class="gui-grid" id="gui-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: AUDIO & VOICE -->
+    <section class="tab-panel" id="tab-audio">
+      <aside class="sidebar">
+        <label class="section">Категория</label>
+        <select id="audio-cat">
+          <option value="all">Все (.ogg и .wav)</option>
+          <option value="sounds">SFX / Музыка (sounds/)</option>
+          <option value="voicesEn">Голос EN (voice/en/)</option>
+          <option value="voicesRu">Голос RU (voice/ru/)</option>
+        </select>
+        <input type="text" id="audio-search" placeholder="Поиск файла..." />
+        <div class="list" id="audio-list"></div>
+      </aside>
+      <div class="content-pane">
+        <div class="timeline-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong id="audio-title">Выберите аудиофайл</strong>
+            <span class="meta" id="audio-stats">0.00 с / 0 тиков</span>
+          </div>
+          <audio id="audio-player" controls style="width:100%;"></audio>
+          <div class="timeline-bar" id="timeline-bar">
+            <div class="timeline-progress" id="timeline-progress"></div>
+          </div>
+          <div class="timeline-ticks" id="timeline-ticks">
+            <span>0.0с (0t)</span><span>—</span><span>—</span><span>—</span>
+          </div>
+        </div>
+        <div class="timeline-box">
+          <label class="section">Заметка по таймингу / звуку</label>
+          <textarea id="audio-comment" placeholder="Например: на 10.0с (200t) должен начаться отсчёт, слишком тихо..."></textarea>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast">Сохранено!</div>
+
+  <script src="/three.min.js"></script>
+  <script>
+    const state = {
+      selectedBlock: "",
+      comments: {},
+      guiNotes: {},
+      audioNotes: {},
+      updatedAt: null
+    };
+    let dumpData = { blocks: {}, missing: true };
+    let assets = { geos: [], blockTextures: [], entityTextures: [], guiTextures: [], itemTextures: [], sounds: [], voicesEn: [], voicesRu: [] };
+    let selectedGui = "";
+    let selectedAudio = "";
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 2600);
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab === "tab-3d") resizeViewport();
+      });
+    });
+
+    // Three.js scene
+    const glWrap = document.getElementById("gl-container");
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 200);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    glWrap.appendChild(renderer.domElement);
+
+    const amb = new THREE.AmbientLight(0xffffff, 0.78);
+    scene.add(amb);
+    const dir = new THREE.DirectionalLight(0xffffff, 0.85);
+    dir.position.set(5, 10, 6);
+    scene.add(dir);
+
+    const floorGrid = new THREE.GridHelper(12, 12, 0x3b82f6, 0x263242);
+    floorGrid.position.set(0.5, 0, 0.5);
+    scene.add(floorGrid);
+
+    const unitOrigin = new THREE.AxesHelper(0.9);
+    scene.add(unitOrigin);
+
+    const modelGroup = new THREE.Group();
+    const shapeGroup = new THREE.Group();
+    const colGroup = new THREE.Group();
+    const mbGroup = new THREE.Group();
+    scene.add(modelGroup, shapeGroup, colGroup, mbGroup);
+
+    // Lightweight offline OrbitControls
+    let orbitTarget = new THREE.Vector3(0.5, 0.7, 0.5);
+    let sph = { r: 4.5, theta: Math.PI * 0.25, phi: Math.PI * 0.36 };
+    let dragging = null;
+    let lastPt = { x: 0, y: 0 };
+
+    function updateCamera() {
+      const sinPhi = Math.sin(sph.phi);
+      camera.position.set(
+        orbitTarget.x + sph.r * sinPhi * Math.cos(sph.theta),
+        orbitTarget.y + sph.r * Math.cos(sph.phi),
+        orbitTarget.z + sph.r * sinPhi * Math.sin(sph.theta)
+      );
+      camera.lookAt(orbitTarget);
+    }
+    updateCamera();
+
+    renderer.domElement.addEventListener("contextmenu", e => e.preventDefault());
+    renderer.domElement.addEventListener("mousedown", e => {
+      if (markupCanvas.classList.contains("drawing")) return;
+      dragging = e.button === 2 ? "pan" : "orbit";
+      lastPt = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener("mouseup", () => { dragging = null; });
+    window.addEventListener("mousemove", e => {
+      if (!dragging) return;
+      const dx = e.clientX - lastPt.x;
+      const dy = e.clientY - lastPt.y;
+      lastPt = { x: e.clientX, y: e.clientY };
+      if (dragging === "orbit") {
+        sph.theta += dx * 0.008;
+        sph.phi = Math.max(0.08, Math.min(Math.PI - 0.08, sph.phi - dy * 0.008));
+      } else {
+        const right = new THREE.Vector3().subVectors(camera.position, orbitTarget).cross(new THREE.Vector3(0, 1, 0)).normalize();
+        const up = new THREE.Vector3(0, 1, 0);
+        orbitTarget.addScaledVector(right, dx * 0.005 * sph.r * 0.5);
+        orbitTarget.addScaledVector(up, dy * 0.005 * sph.r * 0.5);
+      }
+      updateCamera();
+    });
+    renderer.domElement.addEventListener("wheel", e => {
+      e.preventDefault();
+      sph.r = Math.max(0.8, Math.min(35, sph.r * (e.deltaY > 0 ? 1.12 : 0.89)));
+      updateCamera();
+    }, { passive: false });
+
+    document.getElementById("btn-reset-cam").addEventListener("click", () => {
+      orbitTarget.set(0.5, 0.7, 0.5);
+      sph = { r: 4.5, theta: Math.PI * 0.25, phi: Math.PI * 0.36 };
+      updateCamera();
+    });
+
+    // Markup Canvas
+    const markupCanvas = document.getElementById("markup-canvas");
+    const mctx = markupCanvas.getContext("2d");
+    let drawing = false;
+    let drawEnabled = false;
+
+    document.getElementById("btn-draw").addEventListener("click", () => {
+      drawEnabled = !drawEnabled;
+      markupCanvas.classList.toggle("drawing", drawEnabled);
+      document.getElementById("btn-draw").classList.toggle("active", drawEnabled);
+    });
+    document.getElementById("btn-clear-draw").addEventListener("click", () => {
+      mctx.clearRect(0, 0, markupCanvas.width, markupCanvas.height);
+    });
+    markupCanvas.addEventListener("mousedown", e => {
+      if (!drawEnabled) return;
+      drawing = true;
+      const r = markupCanvas.getBoundingClientRect();
+      mctx.strokeStyle = document.getElementById("draw-color").value;
+      mctx.lineWidth = 3.5;
+      mctx.lineCap = "round";
+      mctx.lineJoin = "round";
+      mctx.beginPath();
+      mctx.moveTo(e.clientX - r.left, e.clientY - r.top);
+    });
+    markupCanvas.addEventListener("mousemove", e => {
+      if (!drawing) return;
+      const r = markupCanvas.getBoundingClientRect();
+      mctx.lineTo(e.clientX - r.left, e.clientY - r.top);
+      mctx.stroke();
+    });
+    window.addEventListener("mouseup", () => { drawing = false; });
+
+    function resizeViewport() {
+      const rect = glWrap.getBoundingClientRect();
+      const w = Math.max(1, Math.floor(rect.width));
+      const h = Math.max(1, Math.floor(rect.height));
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      if (markupCanvas.width !== w || markupCanvas.height !== h) {
+        const snap = markupCanvas.width > 0 && markupCanvas.height > 0 ? markupCanvas.toDataURL() : null;
+        markupCanvas.width = w;
+        markupCanvas.height = h;
+        if (snap) {
+          const img = new Image();
+          img.onload = () => mctx.drawImage(img, 0, 0, w, h);
+          img.src = snap;
+        }
+      }
+    }
+    window.addEventListener("resize", resizeViewport);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      renderer.render(scene, camera);
+    }
+    resizeViewport();
+    animate();
+
+    function clearGroup(g) {
+      while (g.children.length > 0) {
+        const c = g.children.pop();
+        if (c.geometry) c.geometry.dispose();
+        if (c.material) {
+          if (Array.isArray(c.material)) c.material.forEach(m => m.dispose());
+          else c.material.dispose();
+        }
+      }
+    }
+
+    function addWireBox(group, minX, minY, minZ, maxX, maxY, maxZ, colorHex, fillOpacity = 0.08) {
+      const sx = Math.max(0.005, maxX - minX);
+      const sy = Math.max(0.005, maxY - minY);
+      const sz = Math.max(0.005, maxZ - minZ);
+      const box = new THREE.BoxGeometry(sx, sy, sz);
+      const cx = (minX + maxX) / 2;
+      const cy = (minY + maxY) / 2;
+      const cz = (minZ + maxZ) / 2;
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(box),
+        new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 })
+      );
+      edges.position.set(cx, cy, cz);
+      group.add(edges);
+      if (fillOpacity > 0) {
+        const mesh = new THREE.Mesh(box, new THREE.MeshBasicMaterial({
+          color: colorHex, transparent: true, opacity: fillOpacity, depthWrite: false
+        }));
+        mesh.position.set(cx, cy, cz);
+        group.add(mesh);
+      } else {
+        box.dispose();
+      }
+    }
+
+    function applyFaceUV(geom, faceName, u, v, w, h, d, tw, th) {
+      // Bedrock box UV layout simplified per face (order in Three BoxGeometry: +x, -x, +y, -y, +z, -z)
+      const map = {
+        "+x": [u + d + w, v + d, d, h],
+        "-x": [u, v + d, d, h],
+        "+y": [u + d, v, w, d],
+        "-y": [u + d + w, v, w, d],
+        "+z": [u + d, v + d, w, h],
+        "-z": [u + d + w + d, v + d, w, h],
+      };
+      const uvAttr = geom.attributes.uv;
+      const order = ["+x", "-x", "+y", "-y", "+z", "-z"];
+      order.forEach((f, idx) => {
+        const [fu, fv, fw, fh] = map[f];
+        const u0 = fu / tw, u1 = (fu + fw) / tw;
+        const v1 = 1 - fv / th, v0 = 1 - (fv + fh) / th;
+        const off = idx * 4;
+        uvAttr.setXY(off + 0, u0, v1);
+        uvAttr.setXY(off + 1, u1, v1);
+        uvAttr.setXY(off + 2, u0, v0);
+        uvAttr.setXY(off + 3, u1, v0);
+      });
+      uvAttr.needsUpdate = true;
+    }
+
+    async function loadGeoModel(geoRel, texRel) {
+      clearGroup(modelGroup);
+      if (!geoRel) return;
+      try {
+        const resp = await fetch("/assets/" + geoRel);
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const geo = (data["minecraft:geometry"] && data["minecraft:geometry"][0]) || data;
+        const desc = geo.description || {};
+        const tw = desc.texture_width || 64;
+        const th = desc.texture_height || 64;
+
+        let mat;
+        if (texRel) {
+          const tex = await new THREE.TextureLoader().loadAsync("/assets/" + texRel);
+          tex.magFilter = THREE.NearestFilter;
+          tex.minFilter = THREE.NearestFilter;
+          tex.generateMipmaps = false;
+          mat = new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.05 });
+        } else {
+          mat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+        }
+
+        const boneGroups = {};
+        const bones = geo.bones || [];
+        for (const b of bones) {
+          const bg = new THREE.Group();
+          const piv = b.pivot || [0, 0, 0];
+          bg.position.set(piv[0] / 16, piv[1] / 16, piv[2] / 16);
+          if (b.rotation) {
+            bg.rotation.order = "ZYX";
+            bg.rotation.set(
+              THREE.MathUtils.degToRad(-b.rotation[0]),
+              THREE.MathUtils.degToRad(-b.rotation[1]),
+              THREE.MathUtils.degToRad(b.rotation[2])
+            );
+          }
+          boneGroups[b.name] = { group: bg, parent: b.parent, pivot: piv };
+
+          for (const c of (b.cubes || [])) {
+            const sz = c.size || [0, 0, 0];
+            const ori = c.origin || [0, 0, 0];
+            const inf = (c.inflate || 0) * 2;
+            const w = Math.max(0.01, sz[0] + inf);
+            const h = Math.max(0.01, sz[1] + inf);
+            const d = Math.max(0.01, sz[2] + inf);
+            const cg = new THREE.BoxGeometry(w / 16, h / 16, d / 16);
+            if (Array.isArray(c.uv)) {
+              applyFaceUV(cg, "", c.uv[0], c.uv[1], sz[0], sz[1], sz[2], tw, th);
+            }
+            const mesh = new THREE.Mesh(cg, mat);
+            mesh.position.set(
+              (ori[0] + sz[0] / 2 - piv[0]) / 16,
+              (ori[1] + sz[1] / 2 - piv[1]) / 16,
+              (ori[2] + sz[2] / 2 - piv[2]) / 16
+            );
+            bg.add(mesh);
+          }
+        }
+
+        const root = new THREE.Group();
+        // Shift Bedrock origin (0,0,0 center) to match Minecraft block space [0..1]
+        root.position.set(0.5, 0, 0.5);
+        for (const info of Object.values(boneGroups)) {
+          if (info.parent && boneGroups[info.parent]) {
+            const p = boneGroups[info.parent];
+            info.group.position.set(
+              (info.pivot[0] - p.pivot[0]) / 16,
+              (info.pivot[1] - p.pivot[1]) / 16,
+              (info.pivot[2] - p.pivot[2]) / 16
+            );
+            p.group.add(info.group);
+          } else {
+            root.add(info.group);
+          }
+        }
+        modelGroup.add(root);
+      } catch (err) {
+        console.error("Geo load error:", err);
+      }
+    }
+
+    function applyOverlays(entry) {
+      clearGroup(shapeGroup);
+      clearGroup(colGroup);
+      clearGroup(mbGroup);
+      if (!entry) {
+        document.getElementById("geom-summary").textContent = "Нет данных mc_dump.json для выбранной модели";
+        return;
+      }
+      const sBoxes = entry.shapeBoxes || [];
+      const cBoxes = entry.collisionBoxes || [];
+      const parts = entry.multiblockParts || [];
+
+      for (const b of sBoxes) addWireBox(shapeGroup, b[0], b[1], b[2], b[3], b[4], b[5], 0xf43f5e, 0.06);
+      for (const b of cBoxes) addWireBox(colGroup, b[0], b[1], b[2], b[3], b[4], b[5], 0xfb7185, 0.03);
+      for (const p of parts) {
+        const pb = (p.shapeBoxes && p.shapeBoxes.length) ? p.shapeBoxes : [[0, 0, 0, 1, 1, 1]];
+        for (const b of pb) {
+          addWireBox(mbGroup, p.dx + b[0], p.dy + b[1], p.dz + b[2], p.dx + b[3], p.dy + b[4], p.dz + b[5], 0x38bdf8, 0.08);
+        }
+      }
+      document.getElementById("geom-summary").textContent =
+        `shapeBoxes: ${sBoxes.length} | collisionBoxes: ${cBoxes.length} | multiblockParts: ${parts.length}` +
+        (entry.foundLive ? ` | pos: ${entry.samplePos}` : " | default state (не найден в мире)");
+    }
+
+    function syncVisibility() {
+      modelGroup.visible = document.getElementById("chk-model").checked;
+      shapeGroup.visible = document.getElementById("chk-shape").checked;
+      colGroup.visible = document.getElementById("chk-collision").checked;
+      mbGroup.visible = document.getElementById("chk-multiblock").checked;
+      floorGrid.visible = document.getElementById("chk-grid").checked;
+    }
+    ["chk-model", "chk-shape", "chk-collision", "chk-multiblock", "chk-grid"].forEach(id => {
+      document.getElementById(id).addEventListener("change", syncVisibility);
+    });
+
+    function selectBlock(id) {
+      state.selectedBlock = id;
+      document.querySelectorAll("#dump-list .list-item").forEach(el => {
+        el.classList.toggle("active", el.dataset.id === id);
+      });
+      const entry = (dumpData.blocks || {})[id];
+      document.getElementById("comment-target").textContent = id;
+      document.getElementById("block-comment").value = state.comments[id] || "";
+      if (entry) {
+        document.getElementById("geo-select").value = entry.geoPath || "";
+        document.getElementById("tex-select").value = entry.texturePath || "";
+        loadGeoModel(entry.geoPath, entry.texturePath);
+        applyOverlays(entry);
+      }
+    }
+
+    document.getElementById("geo-select").addEventListener("change", e => {
+      const g = e.target.value;
+      const t = document.getElementById("tex-select").value;
+      loadGeoModel(g, t);
+    });
+    document.getElementById("tex-select").addEventListener("change", e => {
+      loadGeoModel(document.getElementById("geo-select").value, e.target.value);
+    });
+    document.getElementById("block-comment").addEventListener("input", e => {
+      if (!state.selectedBlock) return;
+      state.comments[state.selectedBlock] = e.target.value;
+      renderAllComments();
+    });
+    document.querySelectorAll(".quick-note").forEach(b => {
+      b.addEventListener("click", () => {
+        const ta = document.getElementById("block-comment");
+        ta.value = ta.value ? (ta.value + "; " + b.dataset.text) : b.dataset.text;
+        ta.dispatchEvent(new Event("input"));
+      });
+    });
+
+    function renderAllComments() {
+      const box = document.getElementById("all-comments");
+      box.innerHTML = "";
+      for (const [k, v] of Object.entries(state.comments)) {
+        if (!v || !v.trim()) continue;
+        const d = document.createElement("div");
+        d.className = "list-item";
+        d.textContent = `[${k}] ${v}`;
+        d.addEventListener("click", () => selectBlock(k));
+        box.appendChild(d);
+      }
+    }
+
+    // GUI tab
+    function renderGuiGrid() {
+      const q = document.getElementById("gui-search").value.toLowerCase();
+      const grid = document.getElementById("gui-grid");
+      grid.innerHTML = "";
+      const list = [...assets.guiTextures, ...assets.itemTextures].filter(p => p.toLowerCase().includes(q));
+      for (const p of list) {
+        const card = document.createElement("div");
+        card.className = "gui-card" + (p === selectedGui ? " active" : "");
+        card.innerHTML = `<div class="gui-thumb"><img src="/assets/${p}" loading="lazy"/></div><div style="font-size:11px;word-break:break-all;color:${state.guiNotes[p] ? "#4ade80" : "#cbd5e1"}">${p.split("/").pop()}</div>`;
+        card.addEventListener("click", () => {
+          selectedGui = p;
+          document.getElementById("gui-selected-path").textContent = p;
+          document.getElementById("gui-comment").value = state.guiNotes[p] || "";
+          renderGuiGrid();
+        });
+        grid.appendChild(card);
+      }
+    }
+    document.getElementById("gui-search").addEventListener("input", renderGuiGrid);
+    document.getElementById("gui-comment").addEventListener("input", e => {
+      if (!selectedGui) return;
+      state.guiNotes[selectedGui] = e.target.value;
+    });
+
+    // Audio tab
+    const player = document.getElementById("audio-player");
+    const tlBar = document.getElementById("timeline-bar");
+    const tlProg = document.getElementById("timeline-progress");
+    const tlTicks = document.getElementById("timeline-ticks");
+
+    function updateAudioStats() {
+      const cur = player.currentTime || 0;
+      const dur = isFinite(player.duration) ? player.duration : 0;
+      document.getElementById("audio-stats").textContent =
+        `${cur.toFixed(2)}с (${Math.round(cur * 20)}t) / ${dur.toFixed(2)}с (${Math.round(dur * 20)}t)`;
+      tlProg.style.width = dur > 0 ? `${(cur / dur) * 100}%` : "0%";
+      if (dur > 0) {
+        tlTicks.innerHTML = [0, 0.25, 0.5, 0.75, 1].map(f => {
+          const s = dur * f;
+          return `<span>${s.toFixed(1)}с (${Math.round(s * 20)}t)</span>`;
+        }).join("");
+      }
+    }
+    player.addEventListener("timeupdate", updateAudioStats);
+    player.addEventListener("loadedmetadata", updateAudioStats);
+    tlBar.addEventListener("click", e => {
+      if (!isFinite(player.duration) || player.duration <= 0) return;
+      const r = tlBar.getBoundingClientRect();
+      player.currentTime = ((e.clientX - r.left) / r.width) * player.duration;
+    });
+
+    function renderAudioList() {
+      const cat = document.getElementById("audio-cat").value;
+      const q = document.getElementById("audio-search").value.toLowerCase();
+      let list = [];
+      if (cat === "all" || cat === "sounds") list = list.concat(assets.sounds);
+      if (cat === "all" || cat === "voicesEn") list = list.concat(assets.voicesEn);
+      if (cat === "all" || cat === "voicesRu") list = list.concat(assets.voicesRu);
+      list = list.filter(p => p.toLowerCase().includes(q));
+      const box = document.getElementById("audio-list");
+      box.innerHTML = "";
+      for (const p of list) {
+        const d = document.createElement("div");
+        d.className = "list-item" + (p === selectedAudio ? " active" : "");
+        d.textContent = p + (state.audioNotes[p] ? " ★" : "");
+        d.addEventListener("click", () => {
+          selectedAudio = p;
+          document.getElementById("audio-title").textContent = p;
+          document.getElementById("audio-comment").value = state.audioNotes[p] || "";
+          player.src = "/assets/" + p;
+          renderAudioList();
+        });
+        box.appendChild(d);
+      }
+    }
+    document.getElementById("audio-cat").addEventListener("change", renderAudioList);
+    document.getElementById("audio-search").addEventListener("input", renderAudioList);
+    document.getElementById("audio-comment").addEventListener("input", e => {
+      if (!selectedAudio) return;
+      state.audioNotes[selectedAudio] = e.target.value;
+    });
+
+    // Save button
+    document.getElementById("btn-save").addEventListener("click", async () => {
+      state.updatedAt = new Date().toISOString();
+      // Composite 3D frame + markup layer into markup.png
+      const comp = document.createElement("canvas");
+      comp.width = markupCanvas.width;
+      comp.height = markupCanvas.height;
+      const cctx = comp.getContext("2d");
+      cctx.fillStyle = "#0d1117";
+      cctx.fillRect(0, 0, comp.width, comp.height);
+      cctx.drawImage(renderer.domElement, 0, 0, comp.width, comp.height);
+      cctx.drawImage(markupCanvas, 0, 0, comp.width, comp.height);
+
+      const resp = await fetch("/api/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state, markupPng: comp.toDataURL("image/png") })
+      });
+      const res = await resp.json();
+      if (res.ok) showToast("Сохранено: state.json + markup.png");
+      else showToast("Ошибка: " + (res.error || "unknown"));
+    });
+
+    // Init
+    async function init() {
+      const [aResp, dResp, sResp] = await Promise.all([
+        fetch("/api/assets"),
+        fetch("/api/dump"),
+        fetch("/api/state")
+      ]);
+      assets = await aResp.json();
+      dumpData = await dResp.json();
+      const loadedState = await sResp.json();
+      Object.assign(state, loadedState);
+      state.comments = state.comments || {};
+      state.guiNotes = state.guiNotes || {};
+      state.audioNotes = state.audioNotes || {};
+
+      const geoSel = document.getElementById("geo-select");
+      geoSel.innerHTML = `<option value="">— без модели —</option>` + assets.geos.map(g => `<option value="${g}">${g}</option>`).join("");
+      const texSel = document.getElementById("tex-select");
+      texSel.innerHTML = `<option value="">— без текстуры —</option>` + [...assets.blockTextures, ...assets.entityTextures].map(t => `<option value="${t}">${t}</option>`).join("");
+
+      const dumpStatus = document.getElementById("dump-status");
+      const dumpList = document.getElementById("dump-list");
+      const blocks = dumpData.blocks || {};
+      const ids = Object.keys(blocks);
+      if (dumpData.missing || ids.length === 0) {
+        dumpStatus.innerHTML = `Файл <code>mc_dump.json</code> пока не создан.<br/>В игре выполни: <code>/basenexus dump</code>`;
+      } else {
+        dumpStatus.textContent = `Загружено блоков: ${ids.length} (${dumpData.dimension || ""})`;
+      }
+      dumpList.innerHTML = "";
+      for (const id of ids) {
+        const entry = blocks[id];
+        const el = document.createElement("div");
+        el.className = "list-item";
+        el.dataset.id = id;
+        const badge = entry.foundLive
+          ? `<span class="badge ok">live</span>`
+          : `<span class="badge warn">default</span>`;
+        el.innerHTML = `${id}${badge}`;
+        el.addEventListener("click", () => selectBlock(id));
+        dumpList.appendChild(el);
+      }
+
+      if (state.selectedBlock && blocks[state.selectedBlock]) {
+        selectBlock(state.selectedBlock);
+      } else if (ids.length > 0) {
+        selectBlock(ids[0]);
+      } else if (assets.geos.length > 0) {
+        const firstGeo = assets.geos.find(g => g.includes("base_core_t0")) || assets.geos[0];
+        geoSel.value = firstGeo;
+        const matchTex = assets.blockTextures.find(t => t.includes("base_core_t0")) || "";
+        texSel.value = matchTex;
+        loadGeoModel(firstGeo, matchTex);
+      }
+
+      renderAllComments();
+      renderGuiGrid();
+      renderAudioList();
+      syncVisibility();
+    }
+    init();
+  </script>
+</body>
+</html>

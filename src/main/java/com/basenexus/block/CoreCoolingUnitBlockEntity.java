@@ -114,6 +114,8 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
         }
     };
 
+    private transient long lastDryWarnTick = -2400L;
+
     public CoreCoolingUnitBlockEntity(BlockPos pos, BlockState state) {
         super(BaseNexusMod.CORE_COOLING_UNIT_BE.get(), pos, state);
     }
@@ -324,6 +326,14 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
             boolean shouldCool = core != null && !core.isInoperable()
                     && (core.getOverheatProgress() > 0.0F || core.getOverheatCooldownTicks() > 0)
                     && unit.fluidTank.getFluidAmount() >= 5;
+
+            if (core != null && !core.isInoperable()
+                    && (core.getOverheatProgress() > 15.0F || core.getOverheatCooldownTicks() > 0)
+                    && unit.fluidTank.getFluidAmount() < 5
+                    && sl.getGameTime() - unit.lastDryWarnTick >= 1200L) {
+                unit.lastDryWarnTick = sl.getGameTime();
+                SelfDestructSequence.broadcastVoice(sl, pos, 64.0D, "basenexus.sd.voice.diag_coolant_dry");
+            }
 
             if (shouldCool) {
                 activeNow = true;

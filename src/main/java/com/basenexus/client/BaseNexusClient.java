@@ -133,6 +133,8 @@ public final class BaseNexusClient {
                 "geo/block/sensor_radar.geo.json", "textures/block/sensor_radar.png", "animations/block/sensor_radar.animation.json");
         registerGeoItemClient(e, BaseNexusMod.HOLO_TABLE_ITEM.get(),
                 "geo/block/holo_tactical_table.geo.json", "textures/block/holo_tactical_table.png", "animations/block/holo_tactical_table.animation.json");
+        registerGeoItemClient(e, BaseNexusMod.DRONE_HANGAR_ITEM.get(),
+                "geo/block/drone_hangar.geo.json", "textures/block/drone_hangar.png", "animations/block/drone_hangar.animation.json");
         registerGeoItemClient(e, BaseNexusMod.POWER_PYLON_ITEM.get(),
                 "geo/block/power_pylon.geo.json", "textures/block/power_pylon.png", "animations/block/power_pylon.animation.json");
         registerGeoItemClient(e, BaseNexusMod.RELIC_RTG_CORE_ITEM.get(),

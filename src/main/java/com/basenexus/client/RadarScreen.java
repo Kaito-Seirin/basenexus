@@ -26,11 +26,59 @@ public class RadarScreen extends AbstractContainerScreen<RadarMenu> {
     private Button filterBtn;
     private Button sirenBtn;
 
+    private record RadarBlip(double x, double z, int blockX, int blockZ, double distSq, boolean isPlayer, String name) {}
+
     private int[] cachedTerrainColors = null;
     private BlockPos cachedRadarPos = null;
     private int cachedScanRadius = -1;
     private ResourceLocation cachedDim = null;
     private long lastTerrainScanTime = 0L;
+
+    private final List<RadarBlip> cachedBlips = new ArrayList<>();
+    private BlockPos cachedBlipRadarPos = null;
+    private int cachedBlipScanRadius = -1;
+    private int cachedBlipFilter = -1;
+    private ResourceLocation cachedBlipDim = null;
+    private long lastBlipScanTime = 0L;
+
+    private void refreshBlipCache(Minecraft mc, BlockPos rp, int scanR, int filter) {
+        if (mc.level == null || scanR <= 0) {
+            cachedBlips.clear();
+            return;
+        }
+        ResourceLocation dim = mc.level.dimension().location();
+        long now = System.currentTimeMillis();
+        if (rp.equals(cachedBlipRadarPos)
+                && scanR == cachedBlipScanRadius
+                && filter == cachedBlipFilter
+                && dim.equals(cachedBlipDim)
+                && now - lastBlipScanTime < 250L) {
+            return;
+        }
+        cachedBlips.clear();
+        cachedBlipRadarPos = rp.immutable();
+        cachedBlipScanRadius = scanR;
+        cachedBlipFilter = filter;
+        cachedBlipDim = dim;
+        lastBlipScanTime = now;
+
+        double rcx = rp.getX() + 0.5;
+        double rcy = rp.getY() + 0.5;
+        double rcz = rp.getZ() + 0.5;
+        AABB box = new AABB(rp).inflate(scanR);
+        for (Entity e : mc.level.getEntities(null, box)) {
+            boolean isPlayer = e instanceof Player;
+            boolean isEnemy = ModIntegrations.isHostileThreat(e);
+            if (!isPlayer && !isEnemy) continue;
+            if (filter == 1 && !isPlayer) continue;
+            if (filter == 2 && !isEnemy) continue;
+            String name = e.getName().getString();
+            if (name.length() > 11) name = name.substring(0, 11);
+            cachedBlips.add(new RadarBlip(e.getX(), e.getZ(), e.getBlockX(), e.getBlockZ(),
+                    e.distanceToSqr(rcx, rcy, rcz), isPlayer, name));
+        }
+        cachedBlips.sort(Comparator.comparingDouble(RadarBlip::distSq));
+    }
 
     public RadarScreen(RadarMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
@@ -107,6 +155,7 @@ public class RadarScreen extends AbstractContainerScreen<RadarMenu> {
                 lastTerrainScanTime = now;
 
                 int baseY = rp.getY();
+                BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
                 int idx = 0;
                 for (int dy = -scopeR; dy < scopeR; dy += cell) {
                     for (int dx = -scopeR; dx < scopeR; dx += cell) {
@@ -115,7 +164,8 @@ public class RadarScreen extends AbstractContainerScreen<RadarMenu> {
                             int wx = rp.getX() + Math.round((float) dx / scopeR * scanR);
                             int wz = rp.getZ() + Math.round((float) dy / scopeR * scanR);
                             col = 0x330B2230;
-                            if (mc.level.isLoaded(new BlockPos(wx, baseY, wz))) {
+                            mp.set(wx, baseY, wz);
+                            if (mc.level.isLoaded(mp)) {
                                 int surfY = mc.level.getHeight(Heightmap.Types.WORLD_SURFACE, wx, wz);
                                 int diff = surfY - baseY;
                                 if (surfY <= mc.level.getSeaLevel()) {
@@ -164,22 +214,15 @@ public class RadarScreen extends AbstractContainerScreen<RadarMenu> {
         g.fill(x + 154, y + 28, x + 348, y + 130, 0xFF071018);
         g.renderOutline(x + 154, y + 28, 194, 102, 0xFF1A4B5C);
 
-        if (mc.level != null) {
-            int filter = menu.getFilterMode();
-            AABB box = new AABB(rp).inflate(scanR);
-            for (Entity e : mc.level.getEntities(null, box)) {
-                boolean isPlayer = e instanceof Player;
-                boolean isEnemy = ModIntegrations.isHostileThreat(e);
-                if (!isPlayer && !isEnemy) continue;
-                if (filter == 1 && !isPlayer) continue;
-                if (filter == 2 && !isEnemy) continue;
-
-                double dx = (e.getX() - (rp.getX() + 0.5)) / scanR;
-                double dz = (e.getZ() - (rp.getZ() + 0.5)) / scanR;
+        if (mc.level != null && scanR > 0) {
+            refreshBlipCache(mc, rp, scanR, menu.getFilterMode());
+            for (RadarBlip b : cachedBlips) {
+                double dx = (b.x() - (rp.getX() + 0.5)) / scanR;
+                double dz = (b.z() - (rp.getZ() + 0.5)) / scanR;
                 if (dx * dx + dz * dz > 1.0) continue;
                 int bx = cx + (int) Math.round(dx * (scopeR - 4));
                 int by = cy + (int) Math.round(dz * (scopeR - 4));
-                int col = isPlayer ? 0xFF00E5FF : 0xFFFF3344;
+                int col = b.isPlayer() ? 0xFF00E5FF : 0xFFFF3344;
                 g.fill(bx - 2, by - 2, bx + 2, by + 2, col);
             }
         }
@@ -223,31 +266,16 @@ public class RadarScreen extends AbstractContainerScreen<RadarMenu> {
         g.drawString(font, "§bБлижайшие цели:", 160, 32, 0x00E5FF, false);
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null) {
-            BlockPos rp = menu.getRadarPos();
-            int scanR = menu.getScanRadius();
-            int filter = menu.getFilterMode();
-            AABB box = new AABB(rp).inflate(scanR);
-            List<Entity> targets = new ArrayList<>();
-            for (Entity e : mc.level.getEntities(null, box)) {
-                boolean isPlayer = e instanceof Player;
-                boolean isEnemy = ModIntegrations.isHostileThreat(e);
-                if (!isPlayer && !isEnemy) continue;
-                if (filter == 1 && !isPlayer) continue;
-                if (filter == 2 && !isEnemy) continue;
-                targets.add(e);
-            }
-            targets.sort(Comparator.comparingDouble(e -> e.distanceToSqr(rp.getX() + 0.5, rp.getY() + 0.5, rp.getZ() + 0.5)));
+            refreshBlipCache(mc, menu.getRadarPos(), menu.getScanRadius(), menu.getFilterMode());
             int rowY = 46;
-            for (int i = 0; i < Math.min(6, targets.size()); i++) {
-                Entity e = targets.get(i);
-                int dist = (int) Math.round(Math.sqrt(e.distanceToSqr(rp.getX() + 0.5, rp.getY() + 0.5, rp.getZ() + 0.5)));
-                String name = e.getName().getString();
-                if (name.length() > 11) name = name.substring(0, 11);
-                String prefix = (e instanceof Player) ? "§b" : "§c";
-                g.drawString(font, prefix + name + " §7[" + e.getBlockX() + "," + e.getBlockZ() + "] §e" + dist + "м", 160, rowY, 0xFFFFFF, false);
+            for (int i = 0; i < Math.min(6, cachedBlips.size()); i++) {
+                RadarBlip b = cachedBlips.get(i);
+                int dist = (int) Math.round(Math.sqrt(b.distSq()));
+                String prefix = b.isPlayer() ? "§b" : "§c";
+                g.drawString(font, prefix + b.name() + " §7[" + b.blockX() + "," + b.blockZ() + "] §e" + dist + "м", 160, rowY, 0xFFFFFF, false);
                 rowY += 13;
             }
-            if (targets.isEmpty()) {
+            if (cachedBlips.isEmpty()) {
                 g.drawString(font, "§aСектор чист", 160, 52, 0x66FF99, false);
             }
         }

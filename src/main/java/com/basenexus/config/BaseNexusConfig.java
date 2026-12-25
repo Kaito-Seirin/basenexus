@@ -22,6 +22,7 @@ public class BaseNexusConfig {
     public static final ModConfigSpec.DoubleValue SHIELD_HUM_VOLUME;
     public static final ModConfigSpec.DoubleValue NEXUS_SFX_VOLUME;
     public static final ModConfigSpec.BooleanValue VOICE_ANNOUNCEMENTS;
+    public static final ModConfigSpec.ConfigValue<String> VOICE_LANGUAGE;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -50,6 +51,8 @@ public class BaseNexusConfig {
         SHIELD_HUM_VOLUME = b.defineInRange("shieldHumVolume", 0.35, 0.0, 1.0);
         NEXUS_SFX_VOLUME = b.defineInRange("nexusSfxVolume", 0.75, 0.0, 1.0);
         VOICE_ANNOUNCEMENTS = b.define("voiceAnnouncements", true);
+        VOICE_LANGUAGE = b.comment("Voice announcer language: 'en' (default) or 'ru'")
+                .define("voiceLanguage", "en", o -> o instanceof String s && (s.equalsIgnoreCase("en") || s.equalsIgnoreCase("ru")));
         b.pop();
 
         SPEC = b.build();

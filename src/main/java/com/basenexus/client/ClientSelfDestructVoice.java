@@ -12,14 +12,30 @@ import javax.sound.sampled.*;
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Client-side localized RU/EN PA voice announcer for Base Core self-destruct.
- * Plays pre-rendered studio radio-filtered RU (Irina) / EN (Zira) WAV clips bundled inside the mod JAR
- * via Java Sound AudioSystem — 100% audible regardless of Minecraft's Narrator setting!
+ * Client-side localized EN/RU PA voice announcer for Base Core self-destruct & live diagnostics.
+ * Defaults to English ('en') and supports switching to Russian ('ru') in mod config.
+ * Uses a strict non-interrupting FIFO queue: a new voice clip will NOT start until the previous one finishes.
  */
 public final class ClientSelfDestructVoice {
+    private record QueuedVoice(String clipId, byte[] wavBytes, float vol) {}
+
+    private static final int MAX_WAITING = 8;
+    private static final LinkedBlockingDeque<QueuedVoice> QUEUE = new LinkedBlockingDeque<>(MAX_WAITING);
+
     private static volatile Clip activeClip;
+    private static volatile String activeClipId;
+    private static volatile CountDownLatch activeLatch;
+
+    static {
+        Thread worker = new Thread(ClientSelfDestructVoice::runWorker, "BaseNexus-VoicePA-Worker");
+        worker.setDaemon(true);
+        worker.start();
+    }
 
     private ClientSelfDestructVoice() {}
 
@@ -34,20 +50,25 @@ public final class ClientSelfDestructVoice {
         float vol = Math.max(0.0F, Math.min(1.0F, sfx * master * Math.max(0.35F, records)));
         if (vol <= 0.01F) return;
 
-        // Extract clip key: "basenexus.sd.voice.t15" -> "t15"
         String key = payload.langKey();
         if ("stop".equals(key)) {
+            QUEUE.clear();
             stopVoice();
             return;
         }
         int dot = key.lastIndexOf('.');
         String clipId = (dot >= 0 && dot + 1 < key.length()) ? key.substring(dot + 1) : key;
 
-        String langCode = mc.options.languageCode != null ? mc.options.languageCode.toLowerCase() : "en_us";
-        String folder = (langCode.startsWith("ru") || langCode.startsWith("uk") || langCode.startsWith("be")) ? "ru" : "en";
+        String configuredLang = BaseNexusConfig.VOICE_LANGUAGE.get();
+        String folder = "ru".equalsIgnoreCase(configuredLang) ? "ru" : "en";
         ResourceLocation resLoc = ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "voice/" + folder + "/" + clipId + ".wav");
 
         Optional<Resource> opt = mc.getResourceManager().getResource(resLoc);
+        if (opt.isEmpty() && !"en".equals(folder)) {
+            // Fallback to English if a Russian placeholder clip is missing
+            resLoc = ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "voice/en/" + clipId + ".wav");
+            opt = mc.getResourceManager().getResource(resLoc);
+        }
         if (opt.isEmpty()) return;
 
         byte[] wavBytes;
@@ -57,43 +78,75 @@ public final class ClientSelfDestructVoice {
             return;
         }
 
-        Thread t = new Thread(() -> playClip(wavBytes, vol), "BaseNexus-VoicePA");
-        t.setDaemon(true);
-        t.start();
-    }
-
-    public static synchronized void stopVoice() {
-        if (activeClip != null) {
-            try {
-                activeClip.stop();
-                activeClip.close();
-            } catch (Throwable ignored) {}
-            activeClip = null;
+        // Strict FIFO: never interrupt the currently playing clip.
+        if (clipId.equals(activeClipId)) return;
+        for (QueuedVoice qv : QUEUE) {
+            if (clipId.equals(qv.clipId())) return;
+        }
+        QueuedVoice item = new QueuedVoice(clipId, wavBytes, vol);
+        while (!QUEUE.offerLast(item)) {
+            QUEUE.pollFirst();
         }
     }
 
-    private static synchronized void playClip(byte[] wavBytes, float vol) {
-        try {
-            stopVoice();
-            try (AudioInputStream ais = AudioSystem.getAudioInputStream(new BufferedInputStream(new ByteArrayInputStream(wavBytes)))) {
-                Clip clip = AudioSystem.getClip();
-                clip.open(ais);
-                if (clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
-                    FloatControl gain = (FloatControl) clip.getControl(FloatControl.Type.MASTER_GAIN);
-                    float dB = (float) (20.0D * Math.log10(Math.max(0.001F, vol)));
-                    if (vol > 0.5F) dB += 4.0F;
-                    gain.setValue(Math.max(gain.getMinimum(), Math.min(gain.getMaximum(), dB)));
+    public static void stopVoice() {
+        Clip clip = activeClip;
+        activeClip = null;
+        activeClipId = null;
+        if (clip != null) {
+            try {
+                clip.stop();
+                clip.close();
+            } catch (Throwable ignored) {}
+        }
+        CountDownLatch latch = activeLatch;
+        if (latch != null) {
+            latch.countDown();
+        }
+    }
+
+    private static void runWorker() {
+        while (true) {
+            try {
+                QueuedVoice next = QUEUE.take();
+                playBlocking(next);
+                if (!QUEUE.isEmpty()) {
+                    Thread.sleep(150L);
                 }
-                clip.addLineListener(ev -> {
-                    if (ev.getType() == LineEvent.Type.STOP) {
-                        clip.close();
-                    }
-                });
-                activeClip = clip;
-                clip.start();
+            } catch (InterruptedException ignored) {
+            } catch (Throwable ignored) {
             }
+        }
+    }
+
+    private static void playBlocking(QueuedVoice item) {
+        CountDownLatch latch = new CountDownLatch(1);
+        activeLatch = latch;
+        activeClipId = item.clipId();
+        try (AudioInputStream ais = AudioSystem.getAudioInputStream(new BufferedInputStream(new ByteArrayInputStream(item.wavBytes())))) {
+            Clip clip = AudioSystem.getClip();
+            clip.open(ais);
+            if (clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
+                FloatControl gain = (FloatControl) clip.getControl(FloatControl.Type.MASTER_GAIN);
+                float dB = (float) (20.0D * Math.log10(Math.max(0.001F, item.vol())));
+                if (item.vol() > 0.5F) dB += 4.0F;
+                gain.setValue(Math.max(gain.getMinimum(), Math.min(gain.getMaximum(), dB)));
+            }
+            clip.addLineListener(ev -> {
+                if (ev.getType() == LineEvent.Type.STOP || ev.getType() == LineEvent.Type.CLOSE) {
+                    latch.countDown();
+                }
+            });
+            activeClip = clip;
+            clip.start();
+            latch.await(30L, TimeUnit.SECONDS);
+            clip.close();
         } catch (Throwable ignored) {
             // Gracefully ignore if audio device is unavailable
+        } finally {
+            activeClip = null;
+            activeClipId = null;
+            activeLatch = null;
         }
     }
 }

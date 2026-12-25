@@ -90,13 +90,21 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
                 case 4 -> placedRadius;
                 case 5 -> {
                     BaseCoreBlockEntity core = getLinkedCore();
-                    yield core != null ? Math.round(core.getShieldHp()) : 0;
+                    yield core != null ? Math.round(core.getShieldHp()) & 0xFFFF : 0;
                 }
                 case 6 -> {
                     BaseCoreBlockEntity core = getLinkedCore();
-                    yield core != null ? Math.round(core.getMaxShieldHp()) : 0;
+                    yield core != null ? Math.round(core.getMaxShieldHp()) & 0xFFFF : 0;
                 }
                 case 7 -> gateStyle;
+                case 8 -> {
+                    BaseCoreBlockEntity core = getLinkedCore();
+                    yield core != null ? Math.round(core.getShieldHp()) >>> 16 : 0;
+                }
+                case 9 -> {
+                    BaseCoreBlockEntity core = getLinkedCore();
+                    yield core != null ? Math.round(core.getMaxShieldHp()) >>> 16 : 0;
+                }
                 default -> 0;
             };
         }
@@ -106,7 +114,7 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
 
         @Override
         public int getCount() {
-            return 8;
+            return 10;
         }
     };
 

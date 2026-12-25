@@ -71,6 +71,7 @@ public class EmergencySparkCapacitorItem extends Item {
 
         sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5D, pos.getY() + 0.8D, pos.getZ() + 0.5D, 30, 0.5, 0.5, 0.5, 0.12);
         sl.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.6F);
+        com.basenexus.block.SelfDestructSequence.broadcastVoice(sl, pos, 48.0D, "basenexus.sd.voice.art_emergency_fe");
         if (player != null) {
             player.displayClientMessage(Component.translatable("message.basenexus.spark_capacitor.injected", injected), true);
             if (!player.isCreative()) ctx.getItemInHand().shrink(1);

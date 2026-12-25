@@ -2,12 +2,29 @@
   "replace": false,
   "values": [
     "basenexus:base_core",
+    "basenexus:infected_core",
     "basenexus:nexus_dummy",
     "basenexus:shield_gate",
     "basenexus:sensor_radar",
     "basenexus:drone_hangar",
     "basenexus:holo_tactical_table",
     "basenexus:power_pylon",
-    "basenexus:control_terminal"
+    "basenexus:power_pole_wooden",
+    "basenexus:power_relay_pole",
+    "basenexus:hv_transmission_tower",
+    "basenexus:control_terminal",
+    "basenexus:core_cooling_unit",
+    "basenexus:decon_chamber_controller",
+    "basenexus:spore_vivarium",
+    "basenexus:prototype_assembly_bench",
+    "basenexus:sky_gate_controller",
+    "basenexus:diesel_ats_controller",
+    "basenexus:relic_solar_array",
+    "basenexus:relic_rtg_core",
+    "basenexus:quantum_core_tap",
+    "basenexus:ark_beacon",
+    "basenexus:outpost_node",
+    "basenexus:orbital_supply_pod",
+    "basenexus:drone_black_box"
   ]
 }

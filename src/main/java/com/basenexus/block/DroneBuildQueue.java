@@ -145,6 +145,7 @@ public final class DroneBuildQueue {
             tt.putBoolean("Rep", task.replaceSolid);
             tt.putInt("Prog", task.progress);
             tt.putInt("Req", task.required);
+            tt.putInt("Retries", task.stallRetries);
             list.add(tt);
         }
         tag.put("DroneBuildQueue", list);
@@ -163,6 +164,7 @@ public final class DroneBuildQueue {
             BlockState st = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), tt.getCompound("State"));
             BuildTask task = new BuildTask(p, st, tt.getInt("Req"), tt.getBoolean("Rep"));
             task.progress = tt.getInt("Prog");
+            task.stallRetries = tt.getInt("Retries");
             queue.addLast(task);
         }
     }
