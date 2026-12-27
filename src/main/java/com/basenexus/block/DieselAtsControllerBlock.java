@@ -36,7 +36,7 @@ import javax.annotation.Nullable;
 public class DieselAtsControllerBlock extends Block implements EntityBlock {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-    private static final VoxelShape SHAPE = Block.box(1.0, 0.0, 1.0, 15.0, 14.0, 15.0);
+    private static final VoxelShape SHAPE = Block.box(0.0, 0.0, 1.0, 16.0, 16.0, 15.0);
 
     public DieselAtsControllerBlock() {
         super(BlockBehaviour.Properties.of()

@@ -44,5 +44,146 @@
         "stream": true
       }
     ]
+  },
+  "prologue_cryo_wake": {
+    "sounds": [
+      {
+        "name": "basenexus:prologue/prologue_cryo_wake",
+        "stream": true
+      }
+    ]
+  },
+  "prologue_breach_alert": {
+    "sounds": [
+      {
+        "name": "basenexus:prologue/prologue_breach_alert",
+        "stream": true
+      }
+    ]
+  },
+  "prologue_glass_bulkhead": {
+    "sounds": [
+      {
+        "name": "basenexus:prologue/prologue_glass_bulkhead",
+        "stream": true
+      }
+    ]
+  },
+  "prologue_decon_glitch": {
+    "sounds": [
+      {
+        "name": "basenexus:prologue/prologue_decon_glitch",
+        "stream": true
+      }
+    ]
+  },
+  "prologue_lift_warning": {
+    "sounds": [
+      {
+        "name": "basenexus:prologue/prologue_lift_warning",
+        "stream": true
+      }
+    ]
+  },
+  "prologue_final_10s": {
+    "sounds": [
+      {
+        "name": "basenexus:prologue/prologue_final_10s",
+        "stream": true
+      }
+    ]
+  },
+  "prologue_meltdown_escape": {
+    "sounds": [
+      {
+        "name": "basenexus:music/prologue_meltdown_escape",
+        "stream": true
+      }
+    ]
+  },
+  "cryo_unseal": {
+    "sounds": [
+      "basenexus:prologue/cryo_unseal"
+    ]
+  },
+  "locker_open": {
+    "sounds": [
+      "basenexus:prologue/locker_open"
+    ]
+  },
+  "cutter_weld": {
+    "sounds": [
+      "basenexus:prologue/cutter_weld"
+    ]
+  },
+  "shockwave_boom": {
+    "sounds": [
+      "basenexus:prologue/shockwave_boom"
+    ]
+  },
+  "name_kaito": {
+    "sounds": [
+      "basenexus:prologue/name_kaito"
+    ]
+  },
+  "name_nikita": {
+    "sounds": [
+      "basenexus:prologue/name_nikita"
+    ]
+  },
+  "name_kaito_nikita": {
+    "sounds": [
+      "basenexus:prologue/name_kaito_nikita"
+    ]
+  },
+  "name_specialist": {
+    "sounds": [
+      "basenexus:prologue/name_specialist"
+    ]
+  },
+  "name_specialists": {
+    "sounds": [
+      "basenexus:prologue/name_specialists"
+    ]
+  },
+  "aria_immunity_wake": {
+    "sounds": [
+      {
+        "name": "basenexus:prologue/aria_immunity_wake",
+        "stream": true
+      }
+    ]
+  },
+  "aria_locker_dressed": {
+    "sounds": [
+      {
+        "name": "basenexus:prologue/aria_locker_dressed",
+        "stream": true
+      }
+    ]
+  },
+  "aria_seed_zero_pickup": {
+    "sounds": [
+      {
+        "name": "basenexus:prologue/aria_seed_zero_pickup",
+        "stream": true
+      }
+    ]
+  },
+  "aria_t5_breach": {
+    "sounds": [
+      {
+        "name": "basenexus:prologue/aria_t5_breach",
+        "stream": true
+      }
+    ]
+  },
+  "aria_core_t0_transfer": {
+    "sounds": [
+      {
+        "name": "basenexus:prologue/aria_core_t0_transfer",
+        "stream": true
+      }
+    ]
   }
 }

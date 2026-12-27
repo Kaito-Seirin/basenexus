@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,has_case=true": {
+      "model": "basenexus:block/seed_zero_pedestal"
+    },
+    "facing=north,has_case=false": {
+      "model": "basenexus:block/seed_zero_pedestal"
+    },
+    "facing=south,has_case=true": {
+      "model": "basenexus:block/seed_zero_pedestal",
+      "y": 180
+    },
+    "facing=south,has_case=false": {
+      "model": "basenexus:block/seed_zero_pedestal",
+      "y": 180
+    },
+    "facing=west,has_case=true": {
+      "model": "basenexus:block/seed_zero_pedestal",
+      "y": 270
+    },
+    "facing=west,has_case=false": {
+      "model": "basenexus:block/seed_zero_pedestal",
+      "y": 270
+    },
+    "facing=east,has_case=true": {
+      "model": "basenexus:block/seed_zero_pedestal",
+      "y": 90
+    },
+    "facing=east,has_case=false": {
+      "model": "basenexus:block/seed_zero_pedestal",
+      "y": 90
+    }
+  }
+}

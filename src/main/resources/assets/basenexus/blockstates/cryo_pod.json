@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "basenexus:block/cryo_pod"
+    },
+    "facing=south": {
+      "model": "basenexus:block/cryo_pod",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "basenexus:block/cryo_pod",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "basenexus:block/cryo_pod",
+      "y": 90
+    }
+  }
+}

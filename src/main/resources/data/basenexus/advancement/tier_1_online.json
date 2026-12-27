@@ -1,0 +1,14 @@
+{
+  "parent": "basenexus:root",
+  "display": {
+    "icon": { "id": "basenexus:core_upgrader_t1" },
+    "title": { "translate": "advancement.basenexus.tier_1_online.title" },
+    "description": { "translate": "advancement.basenexus.tier_1_online.desc" },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -23,7 +23,7 @@ import java.util.function.IntConsumer;
  * Использует клиентский callback (zero client imports!).
  */
 public class LoreDataPadItem extends Item {
-    public static final int MAX_ENTRIES = 8;
+    public static final int MAX_ENTRIES = 12;
     private static IntConsumer clientOpenHandler = idx -> {};
 
     public LoreDataPadItem() {
@@ -70,6 +70,6 @@ public class LoreDataPadItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tooltip, TooltipFlag flag) {
         int idx = getEntryIndex(stack);
         tooltip.add(Component.translatable("basenexus.lore." + idx + ".title").withStyle(net.minecraft.ChatFormatting.AQUA));
-        tooltip.add(Component.literal("§7ПКМ — открыть расшифрованную запись архива Нексуса."));
+        tooltip.add(Component.translatable("tooltip.basenexus.lore_data_pad"));
     }
 }

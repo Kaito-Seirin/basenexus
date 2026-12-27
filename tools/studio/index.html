@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BaseNexus Web Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="studio-shell" id="studio-shell" data-mode="3d">
+    <!-- ================================================================
+         TOP BAR
+         ================================================================ -->
+    <header class="topbar">
+      <div class="topbar-group">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true"></div>
+          <div class="brand-text">
+            <span class="brand-title">BaseNexus Web Studio</span>
+            <span class="brand-sub">Industrial 3D / UV / Audio</span>
+          </div>
+        </div>
+
+        <!-- Studio Mode Switcher + Extensible Custom Tool Tabs -->
+        <div class="mode-switch-bar" id="studio-mode-switch" role="tablist" aria-label="Режим студии">
+          <button type="button" class="mode-btn active" role="tab" aria-selected="true" data-studio-mode="3d">3D &amp; Текстуры</button>
+          <button type="button" class="mode-btn" role="tab" aria-selected="false" data-studio-mode="audio">Звук и Голос</button>
+          <div class="custom-tools-tabs" id="custom-tools-tabs"></div>
+        </div>
+
+        <!-- Tier Evolution T0..T5 -->
+        <div class="control-strip mode-3d-only" title="Эволюция уровня модели (T0–T5)">
+          <span class="strip-label">Уровень</span>
+          <div class="tier-buttons" id="tier-buttons">
+            <button type="button" class="tier-btn active" data-tier="0">T0</button>
+            <button type="button" class="tier-btn" data-tier="1">T1</button>
+            <button type="button" class="tier-btn" data-tier="2">T2</button>
+            <button type="button" class="tier-btn" data-tier="3">T3</button>
+            <button type="button" class="tier-btn" data-tier="4">T4</button>
+            <button type="button" class="tier-btn" data-tier="5">T5</button>
+          </div>
+          <div class="tier-slider-wrap">
+            <span class="strip-label">T0→Tn</span>
+            <input type="range" id="tier-slider" min="0" max="5" step="1" value="0" aria-label="Слайдер эволюции T0-T5" />
+            <span class="tier-readout" id="tier-readout">T0</span>
+          </div>
+        </div>
+
+        <!-- Grid Switch -->
+        <div class="control-strip mode-3d-only" title="Сетка мультиблока">
+          <span class="strip-label">Сетка</span>
+          <div class="grid-buttons" id="grid-buttons">
+            <button type="button" class="grid-btn active" data-grid="1">1×1×1</button>
+            <button type="button" class="grid-btn" data-grid="3">3×3×3</button>
+            <button type="button" class="grid-btn" data-grid="5">5×5×5</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Import / Export + Persistence Actions -->
+      <div class="topbar-group">
+        <div class="topbar-group mode-3d-only">
+          <input type="file" id="import-geo-file" class="sr-only" accept=".json,.geo.json" />
+          <button type="button" class="btn" id="btn-import-geo">Импорт .geo.json</button>
+          <label class="stitch-toggle" title="Склеить все текстурные слоты в один атлас при экспорте .geo.json + PNG"><input type="checkbox" id="chk-stitch-export" /><span>Склеить атлас</span></label>
+          <button type="button" class="btn btn-primary" id="btn-export-geo">Экспорт .geo.json</button>
+          <button type="button" class="btn" id="btn-export-png">Экспорт PNG+UV</button>
+          <button type="button" class="btn btn-warn" id="btn-export-java">Java-каркас</button>
+          <button type="button" class="btn btn-success" id="btn-save-exports">Сохранить в exports/</button>
+        </div>
+
+        <div class="history-controls mode-3d-only" role="group" aria-label="История изменений">
+          <button type="button" class="btn btn-sm" id="btn-undo" disabled title="Отменить (Ctrl+Z)">↩ Отменить</button>
+          <button type="button" class="btn btn-sm" id="btn-redo" disabled title="Повторить (Ctrl+Y)">↪ Повторить</button>
+        </div>
+
+        <div class="persistence-controls" aria-label="Сохранение прогресса">
+          <span class="save-status-pill saved" id="save-status-pill" title="Состояние автосохранения">Сохранено</span>
+          <button type="button" class="btn btn-primary" id="btn-save-progress" title="Сохранить проект (Ctrl+S)">💾 Сохранить</button>
+          <button type="button" class="btn" id="btn-open-snapshots" title="Снапшоты и контрольные точки проекта">📌 Снапшоты</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ================================================================
+         MAIN 3-COLUMN WORKSPACE (3D & TEXTURES)
+         ================================================================ -->
+    <main class="workspace" id="workspace-3d">
+      <!-- ==================== LEFT SIDEBAR ==================== -->
+      <aside class="sidebar sidebar-left">
+        <div class="panel-header">
+          <span class="panel-title">Структура модели</span>
+          <span class="panel-badge" id="model-id-badge">base_core</span>
+        </div>
+
+        <div class="quick-add-row">
+          <button type="button" class="btn btn-sm btn-primary" id="btn-add-bone">+ Кость</button>
+          <button type="button" class="btn btn-sm" id="btn-add-cuboid">+ Кубоид</button>
+          <button type="button" class="btn btn-sm btn-warn" id="btn-add-port">+ Порт</button>
+        </div>
+
+        <div class="sidebar-scroll">
+          <!-- Bones Tree -->
+          <section class="section-card">
+            <div class="section-head">
+              <span class="section-head-title">Кости <span class="panel-badge" id="bones-count">0</span></span>
+              <button type="button" class="btn btn-xs btn-ghost" id="btn-toggle-all-bones" title="Показать/скрыть все кости">Все 👁</button>
+            </div>
+            <div class="section-body">
+              <div class="tree-list" id="bone-tree"></div>
+            </div>
+          </section>
+
+          <!-- Cuboids List under Selected Bone -->
+          <section class="section-card">
+            <div class="section-head">
+              <span class="section-head-title">Кубоиды <span class="panel-badge" id="cuboids-count">0</span></span>
+              <span class="hud-status" id="active-bone-label">—</span>
+            </div>
+            <div class="section-body">
+              <div class="tree-list tree-list-tall" id="cuboid-list"></div>
+            </div>
+          </section>
+
+          <!-- Ports List -->
+          <section class="section-card">
+            <div class="section-head">
+              <span class="section-head-title">Порты <span class="panel-badge" id="ports-count">0</span></span>
+              <select id="port-quick-type" style="width: auto; padding: 1px 4px; font-size: 10px;" aria-label="Тип нового порта">
+                <option value="FE_IN">FE_IN</option>
+                <option value="FE_OUT">FE_OUT</option>
+                <option value="CABLE">CABLE</option>
+                <option value="NET">NET</option>
+                <option value="FLUID">FLUID</option>
+              </select>
+            </div>
+            <div class="section-body">
+              <div class="tree-list" id="port-list"></div>
+            </div>
+          </section>
+        </div>
+      </aside>
+
+      <!-- ==================== CENTER 3D VIEWPORT ==================== -->
+      <section class="center-pane">
+        <div class="viewport-wrap" id="viewport-wrap">
+          <div id="studio-viewport" tabindex="0"></div>
+
+          <div class="viewport-hud">
+            <div class="hud-pill">
+              <span>Тир: <strong id="hud-tier">T0</strong></span>
+              <span>Сетка: <strong id="hud-grid">1×1×1</strong></span>
+              <span>Кубоидов: <strong id="hud-cubes">0</strong></span>
+              <span>Портов: <strong id="hud-ports">0</strong></span>
+            </div>
+            <div class="hud-pill">
+              <span class="hud-status" id="hud-selection">Не выбрано</span>
+            </div>
+          </div>
+
+          <div class="viewport-hint-bottom">
+            ЛКМ: выбор / вращение · ПКМ: панорама · Колесо: зум · Перетащите PNG на грань модели
+          </div>
+
+          <div class="drop-overlay hidden" id="viewport-drop-overlay">
+            <div>Отпустите PNG для применения текстуры</div>
+            <span>Файл будет загружен в Texture Studio и натянут на 3D-модель</span>
+          </div>
+        </div>
+
+        <!-- Bottom Animation / Overlay Strip -->
+        <div class="bottombar">
+          <div class="bottom-group">
+            <button type="button" class="toggle-chip active" id="toggle-axes">Оси</button>
+            <button type="button" class="toggle-chip active" id="toggle-pivot">Pivot</button>
+            <button type="button" class="toggle-chip active" id="toggle-ports">Порты</button>
+            <button type="button" class="toggle-chip active" id="toggle-emission">Эмиссия</button>
+          </div>
+
+          <div class="bottom-group">
+            <button type="button" class="toggle-chip active emerald" id="btn-anim-play">⏸ Пауза</button>
+            <div class="slider-control">
+              <label for="slider-ring-speed">Скорость колец</label>
+              <input type="range" id="slider-ring-speed" min="0" max="4" step="0.1" value="1" />
+              <span class="slider-val" id="val-ring-speed">1.0×</span>
+            </div>
+            <div class="slider-control">
+              <label for="slider-crystal-amp">Амплитуда кристалла</label>
+              <input type="range" id="slider-crystal-amp" min="0" max="4" step="0.1" value="1" />
+              <span class="slider-val" id="val-crystal-amp">1.0</span>
+            </div>
+          </div>
+
+          <div class="bottom-group">
+            <button type="button" class="btn btn-sm" id="btn-reset-camera">Сброс камеры</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== RIGHT SIDEBAR (3 SUB-TABS) ==================== -->
+      <aside class="sidebar sidebar-right">
+        <nav class="subtabs" role="tablist" aria-label="Панели инструментов">
+          <button type="button" class="subtab-btn active" role="tab" aria-selected="true" data-tab="inspector">Инспектор</button>
+          <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-tab="textures">Текстуры</button>
+          <button type="button" class="subtab-btn" role="tab" aria-selected="false" data-tab="java">Импорт / Java</button>
+        </nav>
+
+        <!-- SUB-TAB 1: ИНСПЕКТОР -->
+        <div class="subtab-panel active" id="tab-inspector" role="tabpanel">
+          <div id="inspector-empty" class="empty-hint">
+            Выберите кубоид, порт или кость в левой панели или прямо во 3D-вьюпорте.
+          </div>
+
+          <div id="inspector-content" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+            <!-- Header & Step Toggle -->
+            <section class="section-card">
+              <div class="section-head">
+                <span class="section-head-title">Объект <span class="panel-badge" id="insp-kind-badge">CUBOID</span></span>
+                <div class="step-toggle" id="step-toggle" title="Шаг изменения координат">
+                  <button type="button" class="step-btn" data-step="1">1</button>
+                  <button type="button" class="step-btn active" data-step="0.25">0.25</button>
+                  <button type="button" class="step-btn" data-step="0.1">0.1</button>
+                </div>
+              </div>
+              <div class="section-body" style="gap:6px;">
+                <div class="field">
+                  <label for="insp-name">Имя / ID</label>
+                  <input type="text" id="insp-name" placeholder="cuboid_01" />
+                </div>
+                <div class="field-grid-2">
+                  <div class="field">
+                    <label for="insp-bone">Кость (bone)</label>
+                    <select id="insp-bone"></select>
+                  </div>
+                  <div class="field">
+                    <label for="insp-tier">Тир (0..5)</label>
+                    <input type="number" id="insp-tier" min="0" max="5" step="1" value="0" />
+                  </div>
+                </div>
+                <div class="field hidden" id="insp-port-type-wrap">
+                  <label for="insp-port-type">Тип порта</label>
+                  <select id="insp-port-type">
+                    <option value="FE_IN">FE_IN — Вход энергии</option>
+                    <option value="FE_OUT">FE_OUT — Выход энергии</option>
+                    <option value="CABLE">CABLE — Кабель</option>
+                    <option value="NET">NET — Сеть</option>
+                    <option value="FLUID">FLUID — Жидкость</option>
+                  </select>
+                </div>
+                <div class="field hidden" id="insp-port-face-wrap">
+                  <label for="insp-port-face">Сторона (face)</label>
+                  <select id="insp-port-face">
+                    <option value="north">north (-Z)</option>
+                    <option value="south">south (+Z)</option>
+                    <option value="east">east (+X)</option>
+                    <option value="west">west (-X)</option>
+                    <option value="up">up (+Y)</option>
+                    <option value="down">down (-Y)</option>
+                  </select>
+                </div>
+              </div>
+            </section>
+
+            <!-- Origin & Size -->
+            <section class="section-card">
+              <div class="section-head">
+                <span class="section-head-title">Геометрия (MC px)</span>
+                <span class="hud-status">дробные OK</span>
+              </div>
+              <div class="section-body" style="gap:7px;">
+                <div class="field">
+                  <label>Origin (X / Y / Z)</label>
+                  <div class="field-grid">
+                    <div class="field">
+                      <label for="insp-ox"><span class="axis-x">X</span></label>
+                      <input type="number" id="insp-ox" step="0.25" />
+                    </div>
+                    <div class="field">
+                      <label for="insp-oy"><span class="axis-y">Y</span></label>
+                      <input type="number" id="insp-oy" step="0.25" />
+                    </div>
+                    <div class="field">
+                      <label for="insp-oz"><span class="axis-z">Z</span></label>
+                      <input type="number" id="insp-oz" step="0.25" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="field" id="insp-size-group">
+                  <label>Size (W / H / D)</label>
+                  <div class="field-grid">
+                    <div class="field">
+                      <label for="insp-sw"><span class="axis-x">W</span></label>
+                      <input type="number" id="insp-sw" step="0.25" min="0" />
+                    </div>
+                    <div class="field">
+                      <label for="insp-sh"><span class="axis-y">H</span></label>
+                      <input type="number" id="insp-sh" step="0.25" min="0" />
+                    </div>
+                    <div class="field">
+                      <label for="insp-sd"><span class="axis-z">D</span></label>
+                      <input type="number" id="insp-sd" step="0.25" min="0" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="field" id="insp-inflate-group">
+                  <label for="insp-inflate">Inflate (расширение)</label>
+                  <input type="number" id="insp-inflate" step="0.05" value="0" />
+                </div>
+              </div>
+            </section>
+
+            <!-- Rotation & Pivot -->
+            <section class="section-card" id="insp-transform-group">
+              <div class="section-head">
+                <span class="section-head-title">Поворот и Pivot</span>
+                <button type="button" class="btn btn-xs btn-ghost" id="btn-center-pivot">Центр</button>
+              </div>
+              <div class="section-body" style="gap:7px;">
+                <div class="field">
+                  <label>Rotation ° (X / Y / Z)</label>
+                  <div class="field-grid">
+                    <div class="field">
+                      <label for="insp-rx"><span class="axis-x">X</span></label>
+                      <input type="number" id="insp-rx" step="1" />
+                    </div>
+                    <div class="field">
+                      <label for="insp-ry"><span class="axis-y">Y</span></label>
+                      <input type="number" id="insp-ry" step="1" />
+                    </div>
+                    <div class="field">
+                      <label for="insp-rz"><span class="axis-z">Z</span></label>
+                      <input type="number" id="insp-rz" step="1" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label>Pivot (X / Y / Z)</label>
+                  <div class="field-grid">
+                    <div class="field">
+                      <label for="insp-px"><span class="axis-x">X</span></label>
+                      <input type="number" id="insp-px" step="0.25" />
+                    </div>
+                    <div class="field">
+                      <label for="insp-py"><span class="axis-y">Y</span></label>
+                      <input type="number" id="insp-py" step="0.25" />
+                    </div>
+                    <div class="field">
+                      <label for="insp-pz"><span class="axis-z">Z</span></label>
+                      <input type="number" id="insp-pz" step="0.25" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Texture Slot & Material Preset -->
+            <section class="section-card" id="insp-material-group">
+              <div class="section-head">
+                <span class="section-head-title">Слот текстуры и материал</span>
+              </div>
+              <div class="section-body" style="gap:7px;">
+                <div class="field" id="insp-tex-slot-wrap">
+                  <label for="insp-tex-slot">Текстурный слот</label>
+                  <select id="insp-tex-slot"></select>
+                </div>
+                <div class="field" id="insp-material-preset-wrap" style="gap:6px;">
+                  <label for="insp-material">Материал (preset)</label>
+                  <select id="insp-material">
+                    <option value="titanium">titanium — Титановый корпус</option>
+                    <option value="steel_4688">steel_4688 — Сталь #464E58</option>
+                    <option value="crystal">crystal — Энергокристалл</option>
+                    <option value="emissive">emissive — Излучатель (glow)</option>
+                    <option value="infected">infected — Заражение (crimson)</option>
+                  </select>
+                  <div class="material-chips" id="material-chips">
+                    <button type="button" class="material-chip" data-mat="titanium">
+                      <span class="mat-swatch" style="background:#6B7785"></span>titanium
+                    </button>
+                    <button type="button" class="material-chip" data-mat="steel_4688">
+                      <span class="mat-swatch" style="background:#464E58"></span>steel_4688
+                    </button>
+                    <button type="button" class="material-chip" data-mat="crystal">
+                      <span class="mat-swatch" style="background:#38BDF8"></span>crystal
+                    </button>
+                    <button type="button" class="material-chip" data-mat="emissive">
+                      <span class="mat-swatch" style="background:#00E5FF"></span>emissive
+                    </button>
+                    <button type="button" class="material-chip" data-mat="infected">
+                      <span class="mat-swatch" style="background:#EF4444"></span>infected
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- UV readout & per-face editor -->
+            <section class="section-card" id="insp-uv-group">
+              <div class="section-head">
+                <span class="section-head-title">UV координаты</span>
+                <select id="insp-uv-face" class="uv-face-select" aria-label="Грань UV в инспекторе">
+                  <option value="all">all (все)</option>
+                  <option value="north">north (-Z)</option>
+                  <option value="south">south (+Z)</option>
+                  <option value="east">east (+X)</option>
+                  <option value="west">west (-X)</option>
+                  <option value="up">up (+Y)</option>
+                  <option value="down">down (-Y)</option>
+                </select>
+              </div>
+              <div class="section-body">
+                <div class="uv-rect-grid">
+                  <div class="field">
+                    <label for="insp-uv-u">U</label>
+                    <input type="number" id="insp-uv-u" step="1" min="0" />
+                  </div>
+                  <div class="field">
+                    <label for="insp-uv-v">V</label>
+                    <input type="number" id="insp-uv-v" step="1" min="0" />
+                  </div>
+                  <div class="field">
+                    <label for="insp-uv-w">W</label>
+                    <input type="number" id="insp-uv-w" step="1" min="1" />
+                  </div>
+                  <div class="field">
+                    <label for="insp-uv-h">H</label>
+                    <input type="number" id="insp-uv-h" step="1" min="1" />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Duplicate / Delete -->
+            <div class="inspector-actions">
+              <button type="button" class="btn btn-primary" id="btn-duplicate-selected">Дублировать</button>
+              <button type="button" class="btn btn-danger" id="btn-delete-selected">Удалить</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-TAB 2: ТЕКСТУРЫ -->
+        <div class="subtab-panel" id="tab-textures" role="tabpanel">
+          <!-- Texture Slots Card -->
+          <section class="section-card" id="tex-slots-card">
+            <div class="section-head">
+              <span class="section-head-title">Слоты текстур</span>
+              <div class="slot-head-actions">
+                <button type="button" class="btn btn-xs btn-primary" id="btn-add-slot" title="Добавить новый текстурный слот">+ Слот</button>
+                <button type="button" class="btn btn-xs btn-danger" id="btn-del-slot" title="Удалить текущий слот">✕</button>
+              </div>
+            </div>
+            <div class="section-body" style="gap:6px;">
+              <div class="tex-slot-chips" id="tex-slot-list"></div>
+              <select id="tex-slot-select" aria-label="Активный слот текстуры"></select>
+              <div class="tex-slot-meta" id="tex-slot-meta">core_base.png · 128×128</div>
+              <div class="slot-assign-grid">
+                <button type="button" class="btn btn-xs" id="btn-assign-slot-bone" title="Назначить текущий слот выбранной кости">Назначить кости</button>
+                <button type="button" class="btn btn-xs" id="btn-assign-slot-cuboid" title="Назначить текущий слот выбранному кубоиду">Назначить кубоиду</button>
+              </div>
+              <div class="field">
+                <label for="slot-png-fit-mode">При замене PNG:</label>
+                <select id="slot-png-fit-mode">
+                  <option value="fit_slot" selected>Подогнать под слот (сохранить UV)</option>
+                  <option value="resize_scale_uv">HD: взять размер PNG + масштаб UV</option>
+                  <option value="resize_keep_uv">Размер PNG без пересчёта UV</option>
+                </select>
+              </div>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-replace-slot-png">Заменить PNG слота</button>
+            </div>
+          </section>
+
+          <!-- Quick Undo/Redo (mobile-friendly in Textures/UV tab) -->
+          <div class="tex-history-bar" role="group" aria-label="История изменений текстур">
+            <button type="button" class="btn btn-sm" id="btn-tex-undo" disabled title="Отменить (Ctrl+Z)">↩ Отменить</button>
+            <button type="button" class="btn btn-sm" id="btn-tex-redo" disabled title="Повторить (Ctrl+Y)">↪ Повторить</button>
+          </div>
+
+          <!-- Interaction Mode Toggle -->
+          <div class="tex-mode-switch" id="tex-mode-switch" role="group" aria-label="Режим взаимодействия на холсте">
+            <button type="button" class="tex-mode-btn active" data-mode="uv">Правка UV (рамка)</button>
+            <button type="button" class="tex-mode-btn" data-mode="paint">Кисть / Пиксели</button>
+          </div>
+
+          <!-- Layer switcher -->
+          <div class="tex-layer-switch" id="tex-layer-switch">
+            <button type="button" class="tex-layer-btn active" data-layer="albedo">Albedo</button>
+            <button type="button" class="tex-layer-btn" data-layer="glowmask">Glowmask</button>
+          </div>
+
+          <!-- Pixelated Editor Canvas (Albedo + Glowmask + UV Overlay) -->
+          <div class="tex-canvas-wrap" id="tex-canvas-wrap">
+            <canvas id="texture-canvas" width="128" height="128"></canvas>
+            <canvas id="texture-glow-canvas" width="128" height="128" class="hidden"></canvas>
+            <canvas id="uv-overlay-canvas" width="128" height="128"></canvas>
+          </div>
+
+          <div class="tex-info-bar">
+            <span id="tex-size-info">128×128 px</span>
+            <span id="tex-cursor-info">x:— y:—</span>
+          </div>
+
+          <!-- Compact UV-рамка грани bar -->
+          <section class="section-card" id="tex-uv-bar">
+            <div class="section-head">
+              <span class="section-head-title">UV-рамка грани</span>
+              <select id="tex-uv-face" class="uv-face-select" aria-label="Грань UV-рамки">
+                <option value="all">all (все)</option>
+                <option value="north">north</option>
+                <option value="south">south</option>
+                <option value="east">east</option>
+                <option value="west">west</option>
+                <option value="up">up</option>
+                <option value="down">down</option>
+              </select>
+            </div>
+            <div class="section-body">
+              <div class="uv-rect-grid">
+                <div class="field">
+                  <label for="tex-uv-u">U</label>
+                  <input type="number" id="tex-uv-u" step="1" min="0" />
+                </div>
+                <div class="field">
+                  <label for="tex-uv-v">V</label>
+                  <input type="number" id="tex-uv-v" step="1" min="0" />
+                </div>
+                <div class="field">
+                  <label for="tex-uv-w">W</label>
+                  <input type="number" id="tex-uv-w" step="1" min="1" />
+                </div>
+                <div class="field">
+                  <label for="tex-uv-h">H</label>
+                  <input type="number" id="tex-uv-h" step="1" min="1" />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Drag & Drop PNG Zone -->
+          <input type="file" id="tex-import-file" class="sr-only" accept="image/png" />
+          <div class="tex-drop-zone" id="tex-drop-zone">
+            Перетащите PNG сюда или нажмите для загрузки в слот
+          </div>
+
+          <!-- Tools -->
+          <section class="section-card">
+            <div class="section-head">
+              <span class="section-head-title">Инструменты</span>
+              <span class="hud-status" id="tex-active-tool-label">Карандаш</span>
+            </div>
+            <div class="section-body" style="gap:7px;">
+              <div class="tex-tools" id="tex-tools">
+                <button type="button" class="tool-btn active" data-tool="pencil">Карандаш</button>
+                <button type="button" class="tool-btn" data-tool="eraser">Ластик</button>
+                <button type="button" class="tool-btn" data-tool="fill">Заливка</button>
+                <button type="button" class="tool-btn" data-tool="picker">Пипетка</button>
+              </div>
+
+              <div class="tex-color-row">
+                <input type="color" id="tex-color-picker" value="#38BDF8" aria-label="Цвет кисти" />
+                <div class="brush-row">
+                  <label for="tex-brush-size">Кисть</label>
+                  <input type="range" id="tex-brush-size" min="1" max="4" step="1" value="1" />
+                  <span class="slider-val" id="tex-brush-val">1px</span>
+                </div>
+              </div>
+
+              <!-- Quick BaseNexus Swatches -->
+              <div class="swatches" id="tex-swatches">
+                <button type="button" class="swatch-btn" data-color="#464E58" style="background:#464E58" title="#464E58"></button>
+                <button type="button" class="swatch-btn" data-color="#6B7785" style="background:#6B7785" title="#6B7785"></button>
+                <button type="button" class="swatch-btn active" data-color="#38BDF8" style="background:#38BDF8" title="#38BDF8"></button>
+                <button type="button" class="swatch-btn" data-color="#00E5FF" style="background:#00E5FF" title="#00E5FF"></button>
+                <button type="button" class="swatch-btn" data-color="#EF4444" style="background:#EF4444" title="#EF4444"></button>
+                <button type="button" class="swatch-btn" data-color="#F59E0B" style="background:#F59E0B" title="#F59E0B"></button>
+              </div>
+            </div>
+          </section>
+
+          <!-- UV / Material Painting Actions -->
+          <div class="tex-action-grid">
+            <button type="button" class="btn btn-primary" id="btn-auto-uv">Авто-UV (слот)</button>
+            <button type="button" class="btn" id="btn-paint-materials">Покрасить слот</button>
+          </div>
+
+          <!-- UV Layout Template for AI / 2D Editors -->
+          <section class="section-card" id="uv-template-card">
+            <div class="section-head">
+              <span class="section-head-title">UV-разметка для нейросети / 2D-редактора</span>
+            </div>
+            <div class="section-body" style="gap:7px;">
+              <div class="field">
+                <label for="uv-tpl-scale">Масштаб шаблона</label>
+                <select id="uv-tpl-scale">
+                  <option value="4" selected>4× (оптимально для ИИ)</option>
+                  <option value="8">8× (HD чёткие подписи)</option>
+                  <option value="1">1× (оригинал пиксель-в-пиксель)</option>
+                </select>
+              </div>
+
+              <div class="uv-tpl-checks">
+                <label class="uv-tpl-check">
+                  <input type="checkbox" id="uv-tpl-underlay" checked />
+                  <span>Подложить текущую текстуру</span>
+                </label>
+                <label class="uv-tpl-check">
+                  <input type="checkbox" id="uv-tpl-labels" checked />
+                  <span>Подписи костей и граней</span>
+                </label>
+              </div>
+
+              <div class="uv-tpl-actions">
+                <button type="button" class="btn btn-sm btn-primary" id="btn-download-uv-template">⬇ Скачать UV-разметку PNG</button>
+                <button type="button" class="btn btn-sm" id="btn-download-slot-png">⬇ Скачать PNG слота</button>
+                <button type="button" class="btn btn-sm" id="btn-copy-ai-prompt">📋 Промпт для ИИ</button>
+                <button type="button" class="btn btn-sm" id="btn-download-uv-json">⬇ UV-разметка JSON</button>
+              </div>
+
+              <textarea class="uv-ai-prompt-box hidden" id="uv-ai-prompt-box" rows="6" readonly spellcheck="false" aria-label="Промпт для ИИ-генерации текстуры"></textarea>
+            </div>
+          </section>
+
+          <!-- Load PNG from Mod (/api/textures) -->
+          <section class="section-card">
+            <div class="section-head">
+              <span class="section-head-title">Текстуры из мода</span>
+              <button type="button" class="btn btn-xs btn-ghost" id="btn-refresh-textures" title="Обновить список">↻</button>
+            </div>
+            <div class="section-body" style="gap:6px;">
+              <select id="mod-textures-select">
+                <option value="">— выберите PNG из assets/basenexus —</option>
+              </select>
+              <button type="button" class="btn btn-sm" id="btn-load-mod-texture">Загрузить PNG из мода в слот</button>
+            </div>
+          </section>
+        </div>
+
+        <!-- SUB-TAB 3: ИМПОРТ / JAVA -->
+        <div class="subtab-panel" id="tab-java" role="tabpanel">
+          <!-- Load existing mod .geo.json -->
+          <section class="section-card">
+            <div class="section-head">
+              <span class="section-head-title">Загрузка из мода (.geo.json)</span>
+              <button type="button" class="btn btn-xs btn-ghost" id="btn-refresh-geos" title="Обновить список">↻</button>
+            </div>
+            <div class="section-body" style="gap:6px;">
+              <select id="mod-geos-select">
+                <option value="">— выберите .geo.json из assets/basenexus —</option>
+              </select>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-load-mod-geo">Загрузить модель</button>
+            </div>
+          </section>
+
+          <!-- Java Skeleton Preview -->
+          <section class="section-card" style="flex:1; min-height:280px;">
+            <div class="section-head">
+              <span class="section-head-title">Java-каркас (GeckoLib 4)</span>
+              <button type="button" class="btn btn-xs btn-ghost" id="btn-refresh-java">↻</button>
+            </div>
+            <div class="section-body" style="flex:1; gap:6px;">
+              <div class="field">
+                <label for="export-base-name">Имя экспорта (slug)</label>
+                <input type="text" id="export-base-name" value="base_core" placeholder="base_core" />
+              </div>
+
+              <div class="java-tabs" id="java-tabs">
+                <button type="button" class="btn btn-xs active" data-java="model">BaseCoreModel.java</button>
+                <button type="button" class="btn btn-xs" data-java="renderer">BaseCoreRenderer.java</button>
+              </div>
+
+              <textarea class="java-code-area" id="java-preview-area" readonly spellcheck="false"></textarea>
+
+              <div class="tex-action-grid">
+                <button type="button" class="btn btn-primary" id="btn-copy-java">Копировать</button>
+                <button type="button" class="btn btn-success" id="btn-java-save-exports">Сохранить в exports/</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </main>
+
+    <!-- ================================================================
+         AUDIO & VOICE STUDIO WORKSPACE
+         ================================================================ -->
+    <section class="audio-workspace hidden" id="audio-workspace" aria-label="Редактор звука и голоса">
+      <!-- LEFT COLUMN: AUDIO CATALOG -->
+      <aside class="sidebar audio-catalog-pane" id="audio-catalog-pane">
+        <div class="panel-header">
+          <span class="panel-title">Аудио-каталог</span>
+          <div class="audio-header-actions">
+            <span class="panel-badge" id="audio-clip-count">0</span>
+            <button type="button" class="btn btn-xs btn-ghost" id="btn-audio-refresh" title="Обновить каталог аудио">↻</button>
+          </div>
+        </div>
+
+        <div class="audio-catalog-controls">
+          <div class="audio-filter-pills" id="audio-filter-pills" role="group" aria-label="Фильтр категорий аудио">
+            <button type="button" class="filter-pill active" data-audio-filter="all">Все</button>
+            <button type="button" class="filter-pill" data-audio-filter="sounds">Звуки (.ogg)</button>
+            <button type="button" class="filter-pill" data-audio-filter="voice_en">Голос EN</button>
+            <button type="button" class="filter-pill" data-audio-filter="voice_ru">Голос RU</button>
+            <button type="button" class="filter-pill" data-audio-filter="workspace">Workspace</button>
+            <button type="button" class="filter-pill" data-audio-filter="exports">Exports</button>
+          </div>
+
+          <div class="audio-search-row">
+            <input type="text" id="audio-search" placeholder="Поиск клипов (.wav, .ogg)..." aria-label="Поиск аудиоклипов" />
+          </div>
+
+          <input type="file" id="audio-upload-input" class="sr-only" accept=".wav,.ogg,.mp3,.flac,.m4a,audio/*" />
+          <button type="button" class="btn btn-primary audio-upload-btn" id="btn-audio-upload">
+            + Загрузить аудио (или перетащите сюда)
+          </button>
+        </div>
+
+        <div class="audio-clip-list" id="audio-clip-list">
+          <div class="empty-hint">Загрузка аудио-каталога...</div>
+        </div>
+      </aside>
+
+      <!-- CENTER COLUMN: WAVEFORM, TIMELINE & TRANSPORT -->
+      <section class="audio-main-pane" id="audio-main-pane">
+        <div class="audio-clip-header">
+          <div class="audio-clip-title-wrap">
+            <span class="audio-active-title" id="audio-active-title">Клип не выбран</span>
+            <span class="audio-active-meta" id="audio-active-meta">Выберите клип слева или перетащите WAV/OGG/MP3</span>
+          </div>
+          <span class="panel-badge">1с = 20 тиков</span>
+        </div>
+
+        <div class="audio-waveform-stage">
+          <canvas id="audio-waveform-canvas" aria-label="Волновая форма аудио и маркеры обрезки"></canvas>
+        </div>
+
+        <div class="audio-meter-row" title="Индикатор уровня сигнала">
+          <span class="strip-label">Уровень</span>
+          <div class="audio-meter-track">
+            <div class="audio-meter-fill" id="audio-meter-fill"></div>
+          </div>
+          <span class="audio-meter-db" id="audio-meter-db">-∞ dB</span>
+        </div>
+
+        <div class="audio-transport-card">
+          <div class="audio-transport-row">
+            <button type="button" class="btn btn-primary" id="btn-audio-play">▶ Играть</button>
+            <button type="button" class="toggle-chip" id="btn-audio-loop">🔁 Цикл</button>
+            <button type="button" class="toggle-chip" id="btn-audio-bypass" title="Сравнить обработанный звук с оригиналом">A/B Оригинал</button>
+            <button type="button" class="btn btn-sm" id="btn-audio-reset-trim">Сброс Trim</button>
+          </div>
+
+          <div class="audio-trim-grid">
+            <div class="field">
+              <label for="audio-trim-start">
+                <span>Trim Start (с)</span>
+                <span class="audio-tick-badge" id="audio-trim-start-ticks">0 т</span>
+              </label>
+              <input type="number" id="audio-trim-start" min="0" step="0.01" value="0" />
+            </div>
+            <div class="field">
+              <label for="audio-trim-end">
+                <span>Trim End (с)</span>
+                <span class="audio-tick-badge" id="audio-trim-end-ticks">0 т</span>
+              </label>
+              <input type="number" id="audio-trim-end" min="0" step="0.01" value="0" />
+            </div>
+            <div class="audio-trim-summary" id="audio-trim-dur-info">Выделено: 0.00 с (0 т)</div>
+          </div>
+        </div>
+
+        <div class="audio-render-result hidden" id="audio-render-result" role="status">
+          <div class="audio-render-result-info">
+            <span class="audio-render-badge">FFmpeg готов</span>
+            <span class="audio-render-text" id="audio-render-result-text">—</span>
+          </div>
+          <div class="audio-render-actions">
+            <button type="button" class="btn btn-sm btn-primary" id="btn-audio-render-play">▶ Открыть и слушать</button>
+            <a class="btn btn-sm btn-success" id="link-audio-render-download" href="#" download>⬇ Скачать</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: FX RACK & FFMPEG RENDER -->
+      <aside class="sidebar audio-fx-pane" id="audio-fx-pane">
+        <div class="panel-header">
+          <span class="panel-title">FX Стойка и FFmpeg</span>
+          <button type="button" class="btn btn-xs btn-ghost" id="btn-audio-reset-fx" title="Сбросить все FX параметры">Сбросить FX</button>
+        </div>
+
+        <div class="sidebar-scroll">
+          <!-- Presets Card -->
+          <section class="section-card">
+            <div class="section-head">
+              <span class="section-head-title">Пресеты эффектов</span>
+              <button type="button" class="btn btn-xs btn-primary" id="btn-audio-save-preset">+ Пресет</button>
+            </div>
+            <div class="section-body">
+              <div class="audio-preset-list" id="audio-preset-list"></div>
+            </div>
+          </section>
+
+          <!-- FX Sliders Card -->
+          <section class="section-card">
+            <div class="section-head">
+              <span class="section-head-title">Параметры обработки (Live Preview)</span>
+            </div>
+            <div class="section-body audio-fx-list">
+              <div class="fx-row">
+                <div class="fx-label-row">
+                  <label for="fx-gain">Gain (dB)</label>
+                  <span class="fx-val" id="val-fx-gain">0.0 dB</span>
+                </div>
+                <input type="range" id="fx-gain" min="-24" max="24" step="0.5" value="0" />
+              </div>
+
+              <div class="fx-row">
+                <div class="fx-label-row">
+                  <label for="fx-pitch">Pitch (полутонов)</label>
+                  <span class="fx-val" id="val-fx-pitch">0.0 ст</span>
+                </div>
+                <input type="range" id="fx-pitch" min="-12" max="12" step="0.5" value="0" />
+              </div>
+
+              <div class="fx-row">
+                <div class="fx-label-row">
+                  <label for="fx-speed">Speed (темп)</label>
+                  <span class="fx-val" id="val-fx-speed">1.00×</span>
+                </div>
+                <input type="range" id="fx-speed" min="0.5" max="2.0" step="0.05" value="1" />
+              </div>
+
+              <div class="fx-row">
+                <div class="fx-label-row">
+                  <label for="fx-highpass">High-Pass (Гц)</label>
+                  <span class="fx-val" id="val-fx-highpass">Выкл</span>
+                </div>
+                <input type="range" id="fx-highpass" min="0" max="4000" step="10" value="0" />
+              </div>
+
+              <div class="fx-row">
+                <div class="fx-label-row">
+                  <label for="fx-lowpass">Low-Pass (Гц)</label>
+                  <span class="fx-val" id="val-fx-lowpass">Выкл</span>
+                </div>
+                <input type="range" id="fx-lowpass" min="0" max="18000" step="50" value="0" />
+              </div>
+
+              <div class="fx-row">
+                <div class="fx-label-row">
+                  <label for="fx-echo-delay">Эхо задержка (мс)</label>
+                  <span class="fx-val" id="val-fx-echo-delay">0 мс</span>
+                </div>
+                <input type="range" id="fx-echo-delay" min="0" max="1000" step="5" value="0" />
+              </div>
+
+              <div class="fx-row">
+                <div class="fx-label-row">
+                  <label for="fx-echo-decay">Эхо затухание</label>
+                  <span class="fx-val" id="val-fx-echo-decay">0.00</span>
+                </div>
+                <input type="range" id="fx-echo-decay" min="0" max="0.85" step="0.01" value="0" />
+              </div>
+
+              <div class="fx-row">
+                <div class="fx-label-row">
+                  <label for="fx-distortion">Дисторшн / Помехи</label>
+                  <span class="fx-val" id="val-fx-distortion">0%</span>
+                </div>
+                <input type="range" id="fx-distortion" min="0" max="1" step="0.02" value="0" />
+              </div>
+
+              <div class="fx-row">
+                <div class="fx-label-row">
+                  <label for="fx-fade-in">Fade In (с)</label>
+                  <span class="fx-val" id="val-fx-fade-in">0.00 с</span>
+                </div>
+                <input type="range" id="fx-fade-in" min="0" max="5" step="0.05" value="0" />
+              </div>
+
+              <div class="fx-row">
+                <div class="fx-label-row">
+                  <label for="fx-fade-out">Fade Out (с)</label>
+                  <span class="fx-val" id="val-fx-fade-out">0.00 с</span>
+                </div>
+                <input type="range" id="fx-fade-out" min="0" max="5" step="0.05" value="0" />
+              </div>
+
+              <label class="fx-checkbox-row" for="fx-loudnorm">
+                <input type="checkbox" id="fx-loudnorm" />
+                <span>Нормализация громкости (Loudnorm)</span>
+              </label>
+            </div>
+          </section>
+
+          <!-- FFmpeg Render Card -->
+          <section class="section-card">
+            <div class="section-head">
+              <span class="section-head-title">FFmpeg Рендер и Экспорт</span>
+            </div>
+            <div class="section-body" style="gap:8px;">
+              <div class="field">
+                <label for="audio-out-name">Имя выходного файла</label>
+                <input type="text" id="audio-out-name" placeholder="clip_cassie_clean" />
+              </div>
+
+              <div class="field">
+                <label for="audio-out-format">Профиль формата</label>
+                <select id="audio-out-format">
+                  <option value="wav_16k_mono">WAV 16kHz Mono (Голос BaseNexus)</option>
+                  <option value="ogg_44k_mono">OGG 44.1kHz Mono (Звук Minecraft)</option>
+                  <option value="ogg_44k_stereo">OGG 44.1kHz Stereo (Музыка)</option>
+                  <option value="mp3_192k">MP3 192kbps (Превью)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="audio-out-dest">Куда сохранить</label>
+                <select id="audio-out-dest">
+                  <option value="workspace">Рабочая папка</option>
+                  <option value="exports">Exports (готовый файл)</option>
+                </select>
+              </div>
+
+              <button type="button" class="btn btn-success audio-render-btn" id="btn-audio-render">
+                ⚡ Применить FX и сохранить (FFmpeg)
+              </button>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ================================================================
+         CUSTOM EXTENSIBLE TOOL WORKSPACE (StudioToolsRegistry)
+         ================================================================ -->
+    <section class="custom-tool-workspace hidden" id="custom-tool-workspace" aria-label="Пользовательский инструмент"></section>
+  </div>
+
+  <!-- ================================================================
+       MODAL: PROJECT SNAPSHOTS
+       ================================================================ -->
+  <div class="modal-backdrop hidden" id="snapshots-modal" role="dialog" aria-modal="true" aria-labelledby="snapshots-modal-title">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <div class="modal-title" id="snapshots-modal-title">📌 Снапшоты проекта BaseNexus Studio</div>
+        <button type="button" class="btn btn-xs btn-ghost" id="btn-close-snapshots-modal">✕ Закрыть</button>
+      </div>
+      <div class="modal-body">
+        <div class="snapshot-create-row">
+          <input type="text" id="snapshot-name-input" placeholder="Имя снапшота (напр. core_t3_pass)" aria-label="Имя нового снапшота" />
+          <button type="button" class="btn btn-primary" id="btn-create-snapshot">+ Создать</button>
+          <button type="button" class="btn btn-ghost" id="btn-refresh-snapshots" title="Обновить список снапшотов">↻</button>
+        </div>
+        <div class="snapshots-list" id="snapshots-list">
+          <div class="empty-hint">Загрузка списка снапшотов...</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span class="hud-status" id="snapshots-modal-status" style="margin-right:auto;">Снапшоты сохраняют 3D-модель, слоты PNG и настройки аудио</span>
+        <button type="button" class="btn btn-primary" id="btn-snapshots-done">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       MODAL: JAVA EXPORT PREVIEW
+       ================================================================ -->
+  <div class="modal-backdrop hidden" id="java-modal" role="dialog" aria-modal="true" aria-labelledby="java-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title" id="java-modal-title">Экспорт Java-каркаса (GeckoLib 4)</div>
+        <button type="button" class="btn btn-xs btn-ghost" id="btn-close-java-modal">✕ Закрыть</button>
+      </div>
+      <div class="modal-body">
+        <div class="inline-row">
+          <button type="button" class="btn btn-sm active" id="modal-tab-model">BaseCoreModel.java</button>
+          <button type="button" class="btn btn-sm" id="modal-tab-renderer">BaseCoreRenderer.java</button>
+          <span style="flex:1"></span>
+          <span class="hud-status" id="modal-java-filename">BaseCoreModel.java.txt</span>
+        </div>
+        <textarea class="modal-textarea" id="modal-java-textarea" readonly spellcheck="false"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" id="btn-modal-copy-java">Копировать</button>
+        <button type="button" class="btn btn-success" id="btn-modal-save-java">Сохранить в exports/</button>
+        <button type="button" class="btn btn-primary" id="btn-modal-done">Готово</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <!-- Scripts (offline, strict order) -->
+  <script src="/three.min.js"></script>
+  <script src="/js/geo_core.js"></script>
+  <script src="/js/viewport.js"></script>
+  <script src="/js/texture_studio.js"></script>
+  <script src="js/audio_studio.js"></script>
+  <script src="js/project_store.js"></script>
+  <script src="js/history_manager.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

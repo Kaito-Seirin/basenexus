@@ -1,4 +1,4 @@
-﻿{
+{
   "variants": {
     "facing=north": {
       "model": "basenexus:block/core_cooling_unit"

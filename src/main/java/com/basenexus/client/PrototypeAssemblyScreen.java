@@ -3,6 +3,7 @@ package com.basenexus.client;
 import com.basenexus.block.PrototypeRecipes;
 import com.basenexus.block.PrototypeRecipes.IngredientCost;
 import com.basenexus.block.PrototypeRecipes.PrototypeRecipe;
+import com.basenexus.client.ui.NexusUiKit;
 import com.basenexus.menu.PrototypeAssemblyMenu;
 import com.basenexus.network.NexusPackets;
 import net.minecraft.client.Minecraft;
@@ -115,39 +116,35 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
         int x = leftPos;
         int y = topPos;
 
-        addRenderableWidget(Button.builder(Component.literal("▲"), b -> {
+        addRenderableWidget(NexusUiKit.button(x + 124, y + 26, 18, 16, Component.literal("▲"), b -> {
             if (scrollOffset > 0) scrollOffset--;
-        }).bounds(x + 124, y + 26, 18, 16).build());
+        }, NexusUiKit.CYAN));
 
-        addRenderableWidget(Button.builder(Component.literal("▼"), b -> {
+        addRenderableWidget(NexusUiKit.button(x + 124, y + 196, 18, 16, Component.literal("▼"), b -> {
             int max = Math.max(0, PrototypeRecipes.all().size() - LIST_ROWS);
             if (scrollOffset < max) scrollOffset++;
-        }).bounds(x + 124, y + 196, 18, 16).build());
+        }, NexusUiKit.CYAN));
 
-        btnStartPrototype = addRenderableWidget(Button.builder(
+        btnStartPrototype = addRenderableWidget(NexusUiKit.button(x + 152, y + 186, 98, 20,
                 Component.translatable("gui.basenexus.bench.start_prototype"),
-                b -> startSelectedMinigame())
-                .bounds(x + 152, y + 186, 98, 20).build());
+                b -> startSelectedMinigame(), NexusUiKit.CYAN));
 
-        btnAutoCraft = addRenderableWidget(Button.builder(
+        btnAutoCraft = addRenderableWidget(NexusUiKit.button(x + 254, y + 186, 96, 20,
                 Component.translatable("gui.basenexus.bench.auto_craft"),
                 b -> {
                     PrototypeRecipe r = getSelectedRecipe();
                     if (r != null && unlockedRecipes.contains(r.id())) {
                         PacketDistributor.sendToServer(new NexusPackets.PrototypeCraftPayload(menu.getBenchPos(), r.id(), true, false));
                     }
-                })
-                .bounds(x + 254, y + 186, 96, 20).build());
+                }, NexusUiKit.OK));
 
-        btnConfirmMinigame = addRenderableWidget(Button.builder(
+        btnConfirmMinigame = addRenderableWidget(NexusUiKit.button(x + 152, y + 208, 118, 18,
                 Component.translatable("gui.basenexus.bench.confirm"),
-                b -> onConfirmMinigame())
-                .bounds(x + 152, y + 208, 118, 18).build());
+                b -> onConfirmMinigame(), NexusUiKit.OK));
 
-        btnAbortMinigame = addRenderableWidget(Button.builder(
+        btnAbortMinigame = addRenderableWidget(NexusUiKit.button(x + 276, y + 208, 74, 18,
                 Component.translatable("gui.basenexus.bench.abort"),
-                b -> abortMinigame())
-                .bounds(x + 276, y + 208, 74, 18).build());
+                b -> abortMinigame(), NexusUiKit.ALERT));
     }
 
     private PrototypeRecipe getSelectedRecipe() {
@@ -361,12 +358,12 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         int x = leftPos;
         int y = topPos;
-        g.fill(x, y, x + imageWidth, y + imageHeight, 0xEC0D131D);
-        g.renderOutline(x, y, imageWidth, imageHeight, 0xFF00D8FF);
+        int accent = activeMinigame >= 0 ? NexusUiKit.AMBER : NexusUiKit.CYAN;
+        NexusUiKit.drawPanel(g, x, y, imageWidth, imageHeight, accent);
+        NexusUiKit.drawHeaderBar(g, x, y, imageWidth, 20, accent);
 
         // Left recipe list panel
-        g.fill(x + 8, y + 24, x + 144, y + 226, 0xFF121B28);
-        g.renderOutline(x + 8, y + 24, 136, 202, 0xFF24405A);
+        NexusUiKit.drawSubPanelWithBrackets(g, x + 8, y + 24, 136, 202, NexusUiKit.BORDER_STEEL, NexusUiKit.CYAN);
 
         List<PrototypeRecipe> all = PrototypeRecipes.all();
         for (int row = 0; row < LIST_ROWS; row++) {
@@ -375,8 +372,8 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
             PrototypeRecipe r = all.get(idx);
             int ry = y + 44 + row * 17;
             boolean sel = idx == selectedIndex;
-            g.fill(x + 11, ry, x + 141, ry + 16, sel ? 0xFF1F3B57 : 0xFF15202E);
-            if (sel) g.renderOutline(x + 11, ry, 130, 16, 0xFF00E5FF);
+            g.fill(x + 11, ry, x + 141, ry + 16, sel ? 0xFF153449 : NexusUiKit.BG_SLOT);
+            if (sel) g.renderOutline(x + 11, ry, 130, 16, NexusUiKit.CYAN);
 
             ItemStack stack = r.createResult();
             g.pose().pushPose();
@@ -387,13 +384,13 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
 
             boolean ai = unlockedRecipes.contains(r.id());
             if (ai) {
-                g.fill(x + 123, ry + 3, x + 139, ry + 13, 0xFF145533);
+                g.fill(x + 123, ry + 3, x + 139, ry + 13, NexusUiKit.withAlpha(NexusUiKit.OK, 65));
+                g.renderOutline(x + 123, ry + 3, 16, 10, NexusUiKit.OK);
             }
         }
 
         // Right detail / minigame panel
-        g.fill(x + 148, y + 24, x + 352, y + 226, 0xFF121B28);
-        g.renderOutline(x + 148, y + 24, 204, 202, 0xFF24405A);
+        NexusUiKit.drawSubPanelWithBrackets(g, x + 148, y + 24, 204, 202, NexusUiKit.BORDER_STEEL, accent);
 
         if (activeMinigame < 0) {
             renderRecipeDetailsBg(g, x + 148, y + 24);
@@ -435,17 +432,9 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
                 }
                 if (activeModifier == MinigameModifier.TIMED_PATCH) {
                     float frac = Math.max(0.0F, Math.min(1.0F, (WIRE_TIME_TICKS - wireTicks) / (float) WIRE_TIME_TICKS));
-                    int barX = px + 20;
-                    int barY = py + 168;
-                    int barW = 164;
-                    int barH = 6;
-                    g.fill(barX, barY, barX + barW, barY + barH, 0xFF0A1018);
-                    g.renderOutline(barX, barY, barW, barH, 0xFF2E5475);
-                    int fillW = Math.round((barW - 2) * frac);
-                    int barCol = frac < 0.25F ? 0xFFFF4444 : 0xFFFFDD44;
-                    if (fillW > 0) {
-                        g.fill(barX + 1, barY + 1, barX + 1 + fillW, barY + barH - 1, barCol);
-                    }
+                    int barCol = frac < 0.25F ? NexusUiKit.ALERT : NexusUiKit.AMBER;
+                    NexusUiKit.drawSegmentedGauge(g, font, px + 20, py + 168, 164, 8,
+                            WIRE_TIME_TICKS - wireTicks, WIRE_TIME_TICKS, 20, barCol, "", "");
                 }
             }
             case PrototypeRecipes.MINIGAME_PHASE -> {
@@ -509,22 +498,13 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
                     g.fill(kx, ky, kx + 48, ky + 26, 0xFF1E2D40);
                     g.renderOutline(kx, ky, 48, 26, 0xFF4488BB);
                 }
-                // Visual remaining-time progress bar
+                // Visual remaining-time segmented progress bar
                 boolean showTarget = decryptTicks < MEMORIZE_TICKS;
-                float frac = showTarget
-                        ? Math.max(0.0F, Math.min(1.0F, (MEMORIZE_TICKS - decryptTicks) / (float) MEMORIZE_TICKS))
-                        : Math.max(0.0F, Math.min(1.0F, (MEMORIZE_TICKS + INPUT_TICKS - decryptTicks) / (float) INPUT_TICKS));
-                int barX = px + 20;
-                int barY = py + 164;
-                int barW = 164;
-                int barH = 6;
-                g.fill(barX, barY, barX + barW, barY + barH, 0xFF0A1018);
-                g.renderOutline(barX, barY, barW, barH, 0xFF2E5475);
-                int fillW = Math.round((barW - 2) * frac);
-                int barCol = showTarget ? 0xFFFFDD44 : (frac < 0.25F ? 0xFFFF4444 : 0xFF44FF77);
-                if (fillW > 0) {
-                    g.fill(barX + 1, barY + 1, barX + 1 + fillW, barY + barH - 1, barCol);
-                }
+                int rem = showTarget ? (MEMORIZE_TICKS - decryptTicks) : (MEMORIZE_TICKS + INPUT_TICKS - decryptTicks);
+                int tot = showTarget ? MEMORIZE_TICKS : INPUT_TICKS;
+                float frac = Math.max(0.0F, Math.min(1.0F, rem / (float) Math.max(1, tot)));
+                int barCol = showTarget ? NexusUiKit.AMBER : (frac < 0.25F ? NexusUiKit.ALERT : NexusUiKit.OK);
+                NexusUiKit.drawSegmentedGauge(g, font, px + 20, py + 164, 164, 8, rem, tot, 20, barCol, "", "");
             }
         }
     }
@@ -549,7 +529,7 @@ public class PrototypeAssemblyScreen extends AbstractContainerScreen<PrototypeAs
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, title, 10, 8, 0x00E5FF, false);
+        g.drawString(font, title, 12, 7, NexusUiKit.CYAN, false);
 
         List<PrototypeRecipe> all = PrototypeRecipes.all();
         for (int row = 0; row < LIST_ROWS; row++) {

@@ -1,5 +1,6 @@
 package com.basenexus.client;
 
+import com.basenexus.client.ui.NexusUiKit;
 import com.basenexus.network.NexusPackets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -15,16 +16,14 @@ import org.lwjgl.glfw.GLFW;
 import java.util.Random;
 
 /**
- * Interactive 4-node Bio-Firewall frequency/sequence breach minigame for HackingDeviceItem.
- * Players must align and lock all 4 oscillating bio-nodes under time pressure while Spore guardians
- * spawn around them in-world.
+ * Interactive 4-node Bio-Firewall breach minigame styled with NexusUiKit (Bio/Alert tactical variant).
  */
 public class HackingScreen extends Screen {
     private static final int NODE_COUNT = 4;
-    private static final int PANEL_W = 292;
-    private static final int PANEL_H = 196;
+    private static final int PANEL_W = 296;
+    private static final int PANEL_H = 198;
     private static final int BAR_W = 36;
-    private static final int BAR_H = 96;
+    private static final int BAR_H = 94;
 
     private final BlockPos corePos;
     private final int tier;
@@ -63,6 +62,11 @@ public class HackingScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        g.fill(0, 0, this.width, this.height, NexusUiKit.BG_BACKDROP);
     }
 
     @Override
@@ -109,7 +113,7 @@ public class HackingScreen extends Screen {
             }
         } else {
             errorFlash[nodeIdx] = 10;
-            ticksRemaining = Math.max(1, ticksRemaining - 30); // -1.5s penalty
+            ticksRemaining = Math.max(1, ticksRemaining - 30);
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 0.55F, 0.8F));
         }
     }
@@ -119,8 +123,8 @@ public class HackingScreen extends Screen {
         if (button == 0 && !finished) {
             int left = (this.width - PANEL_W) / 2;
             int top = (this.height - PANEL_H) / 2;
-            int startX = left + 38;
-            int barY = top + 52;
+            int startX = left + 40;
+            int barY = top + 54;
             int spacing = 60;
 
             for (int i = 0; i < NODE_COUNT; i++) {
@@ -161,64 +165,59 @@ public class HackingScreen extends Screen {
         int left = (this.width - PANEL_W) / 2;
         int top = (this.height - PANEL_H) / 2;
 
-        // Outer crimson Spore bio-firewall frame
-        g.fill(left - 2, top - 2, left + PANEL_W + 2, top + PANEL_H + 2, 0xFF8C1438);
-        g.fill(left, top, left + PANEL_W, top + PANEL_H, 0xEE13060B);
-        g.fill(left + 4, top + 4, left + PANEL_W - 4, top + 24, 0xFF2B0915);
+        // NexusUiKit panel with Alert/Bio hybrid accent
+        NexusUiKit.drawPanel(g, left, top, PANEL_W, PANEL_H, NexusUiKit.ALERT);
+        NexusUiKit.drawHeaderBar(g, left, top, PANEL_W, 22, NexusUiKit.BIO);
 
-        // Header
         g.drawCenteredString(this.font,
                 Component.translatable("screen.basenexus.hacking.header", tier),
-                left + PANEL_W / 2, top + 10, 0xFFFF5577);
+                left + PANEL_W / 2, top + 8, NexusUiKit.ALERT);
 
-        // Timer bar
+        // Segmented timer gauge
         float timeFrac = Mth.clamp(ticksRemaining / (float) maxTicks, 0.0F, 1.0F);
-        int timerW = PANEL_W - 24;
-        int timerX = left + 12;
-        int timerY = top + 30;
-        g.fill(timerX, timerY, timerX + timerW, timerY + 8, 0xFF2A0D16);
-        int timerCol = timeFrac > 0.35F ? 0xFFDD2255 : 0xFFFF3322;
-        g.fill(timerX, timerY, timerX + (int) (timerW * timeFrac), timerY + 8, timerCol);
+        int timerCol = timeFrac > 0.35F ? NexusUiKit.BIO : NexusUiKit.ALERT;
         String secStr = String.format("%.1fs", ticksRemaining / 20.0F);
-        g.drawString(this.font, secStr, timerX + timerW - this.font.width(secStr), timerY + 10, 0xFFFFAAAA, false);
+        NexusUiKit.drawSegmentedGauge(g, this.font, left + 12, top + 30, PANEL_W - 24, 12,
+                ticksRemaining, maxTicks, 24, timerCol, "", secStr);
 
         // 4 Bio-Nodes
-        int startX = left + 38;
-        int barY = top + 52;
+        int startX = left + 40;
+        int barY = top + 54;
         int spacing = 60;
 
         for (int i = 0; i < NODE_COUNT; i++) {
             int bx = startX + i * spacing;
             boolean isLocked = locked[i];
-            int borderCol = isLocked ? 0xFF33EE88 : (errorFlash[i] > 0 ? 0xFFFF2222 : 0xFF992244);
+            int borderCol = isLocked ? NexusUiKit.OK : (errorFlash[i] > 0 ? NexusUiKit.ALERT : NexusUiKit.BIO);
 
-            g.fill(bx - 2, barY - 2, bx + BAR_W + 2, barY + BAR_H + 2, borderCol);
-            g.fill(bx, barY, bx + BAR_W, barY + BAR_H, 0xFF1D0912);
+            NexusUiKit.drawSubPanelWithBrackets(g, bx, barY, BAR_W, BAR_H, borderCol, borderCol);
 
             // Target zone
             int zTop = barY + (int) ((targetCenter[i] - targetHalfHeight) * BAR_H);
             int zBot = barY + (int) ((targetCenter[i] + targetHalfHeight) * BAR_H);
-            zTop = Mth.clamp(zTop, barY, barY + BAR_H);
-            zBot = Mth.clamp(zBot, barY, barY + BAR_H);
-            g.fill(bx + 2, zTop, bx + BAR_W - 2, zBot, isLocked ? 0x6633FF88 : 0x5522CC66);
-            g.fill(bx + 1, zTop, bx + BAR_W - 1, zTop + 1, 0xFF44FF99);
-            g.fill(bx + 1, zBot - 1, bx + BAR_W - 1, zBot, 0xFF44FF99);
+            zTop = Mth.clamp(zTop, barY + 1, barY + BAR_H - 1);
+            zBot = Mth.clamp(zBot, barY + 1, barY + BAR_H - 1);
+            g.fill(bx + 2, zTop, bx + BAR_W - 2, zBot, NexusUiKit.withAlpha(NexusUiKit.OK, isLocked ? 110 : 80));
+            g.fill(bx + 1, zTop, bx + BAR_W - 1, zTop + 1, NexusUiKit.OK);
+            g.fill(bx + 1, zBot - 1, bx + BAR_W - 1, zBot, NexusUiKit.OK);
 
             // Oscillating cursor
             float cursor = getCursorPos(i);
             int cy = barY + (int) (cursor * (BAR_H - 6));
-            int cursorCol = isLocked ? 0xFF44FF99 : (Math.abs(cursor - targetCenter[i]) <= targetHalfHeight ? 0xFF77FFAA : 0xFFFF3366);
+            boolean inZone = Math.abs(cursor - targetCenter[i]) <= targetHalfHeight;
+            int cursorCol = isLocked ? NexusUiKit.OK : (inZone ? NexusUiKit.OK : NexusUiKit.ALERT);
             g.fill(bx + 3, cy, bx + BAR_W - 3, cy + 6, cursorCol);
+            g.fill(bx + 3, cy, bx + BAR_W - 3, cy + 1, 0xCCFFFFFF);
 
-            // Node label & status
             String label = isLocked ? "OK" : ("[" + (i + 1) + "]");
-            g.drawCenteredString(this.font, label, bx + BAR_W / 2, barY + BAR_H + 6, isLocked ? 0xFF55FF99 : 0xFFFFBBCC);
+            g.drawCenteredString(this.font, label, bx + BAR_W / 2, barY + BAR_H + 7,
+                    isLocked ? NexusUiKit.OK : NexusUiKit.TEXT_PRIMARY);
         }
 
         // Footer instruction
         g.drawCenteredString(this.font,
                 Component.translatable("screen.basenexus.hacking.hint"),
-                left + PANEL_W / 2, top + PANEL_H - 18, 0xFFCC99AA);
+                left + PANEL_W / 2, top + PANEL_H - 16, NexusUiKit.TEXT_SECONDARY);
 
         super.render(g, mouseX, mouseY, partialTick);
     }

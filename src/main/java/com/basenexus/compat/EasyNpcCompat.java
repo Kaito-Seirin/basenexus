@@ -1,0 +1,627 @@
+package com.basenexus.compat;
+
+import com.basenexus.BaseNexusMod;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.FastColor;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.Pillager;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.world.item.trading.Merchant;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Soft compatibility helpers for Easy NPC ({@code easy_npc}) and active Aegis-Nexus combat guards.
+ *
+ * <p>Spawns active combat Aegis-Nexus Security Guards (black/white/lime tactical aesthetic matching
+ * {@code s2022786}) armed with real TaCZ firearms via {@link TaczNpcShooterBridge} when TaCZ is
+ * installed. If {@code easy_npc} is absent, falls back to an active ranged combat {@link Pillager}
+ * re-aligned strictly to Aegis-Nexus ({@value #AEGIS_GUARD_TAG}) so it never targets players,
+ * never joins raids, never burns in daylight, and actively shoots Virex Spore waves!</p>
+ *
+ * <p>Registered explicitly via {@code NeoForge.EVENT_BUS.register(EasyNpcCompat.class)}.</p>
+ * <p>Server-side only. Zero client imports.</p>
+ */
+public final class EasyNpcCompat {
+    public static final String MOD_ID = "easy_npc";
+    public static final String TACZ_ADDON_ID = "easynpc_tacz";
+    public static final String ZEROCONTACT_MOD_ID = "zerocontact";
+
+    public static final String BASENEXUS_NPC_TAG = "basenexus_npc";
+    public static final String SCIENTIST_NPC_TAG = "basenexus_scientist_npc";
+    public static final String GUARD_NPC_TAG = "basenexus_guard_npc";
+    public static final String AEGIS_GUARD_TAG = "BaseNexusAegisGuard";
+    public static final String OUTPOST_TRADER_TAG = "basenexus_outpost_trader";
+
+    private static final double GUARD_TARGET_SCAN_RADIUS = 34.0D;
+    private static final double GUARD_MAX_VERT_DELTA = 3.0D;
+    private static final double GUARD_MIN_HORIZ_SQ = 0.25D;
+    private static final int GUARD_RETARGET_INTERVAL_TICKS = 20;
+    private static final double GUARD_MAX_HEALTH = 50.0D;
+    private static final long MIN_RADIO_CALLOUT_GAP_TICKS = 220L;
+    private static final long SECTOR_CLEAR_DEBOUNCE_TICKS = 80L;
+
+    private static final String NBT_NEXT_RETARGET = "BaseNexusNextRetarget";
+
+    /** Verified ZeroContact 1.21.1 tactical helmets (no Curios required). */
+    private static final String[] ZEROCONTACT_HELMETS = {
+            "zerocontact:helmet_6b47_ratnik_emr",
+            "zerocontact:helmet_bastion_black",
+            "zerocontact:helmet_airframe"
+    };
+
+    /** Verified ZeroContact 1.21.1 standalone armor vests / plate carriers (no Curios required). */
+    private static final String[] ZEROCONTACT_VESTS = {
+            "zerocontact:armor_6b43",
+            "zerocontact:armor_6b23_2",
+            "zerocontact:armor_thor_black",
+            "zerocontact:armor_defender_2"
+    };
+
+    private static final String KEY_CONTACT = "message.basenexus.guard.callout.contact";
+    private static final String KEY_SUPPRESSING = "message.basenexus.guard.callout.suppressing";
+    private static final String KEY_BREACH_WEST = "message.basenexus.guard.callout.breach_west";
+    private static final String KEY_HOLD_LINE = "message.basenexus.guard.callout.hold_line";
+    private static final String KEY_RELOAD = "message.basenexus.guard.callout.reload";
+    private static final String KEY_SECTOR_CLEAR = "message.basenexus.guard.callout.sector_clear";
+
+    private static final String[] AMBIENT_COMBAT_KEYS = {
+            KEY_SUPPRESSING, KEY_BREACH_WEST, KEY_HOLD_LINE
+    };
+
+    /** Aegis-Nexus Site Security Guard palette: matte black, crisp white, lime visor accent. */
+    private static final int COLOR_SECURITY_BLACK = FastColor.ARGB32.color(255, 26, 29, 34);
+    private static final int COLOR_SECURITY_WHITE = FastColor.ARGB32.color(255, 232, 236, 239);
+    private static final int COLOR_SECURITY_LIME = FastColor.ARGB32.color(255, 107, 255, 43);
+    private static final int COLOR_SCIENTIST_SLATE = FastColor.ARGB32.color(255, 210, 224, 234);
+
+    @FunctionalInterface
+    public interface RadioCalloutListener {
+        void onCallout(ServerLevel level, Mob guard, String langKey);
+    }
+
+    private static final Map<ServerLevel, Set<UUID>> TRACKED_GUARDS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<ServerLevel, Long> LAST_TICK_TIME =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<ServerLevel, Long> LAST_CALLOUT_TIME =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<ServerLevel, Boolean> LEVEL_WAS_ENGAGED =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<ServerLevel, Long> LAST_ENGAGED_TIME =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    @Nullable
+    private static volatile RadioCalloutListener radioCalloutListener = null;
+
+    private EasyNpcCompat() {}
+
+    public static void setRadioCalloutListener(@Nullable RadioCalloutListener listener) {
+        radioCalloutListener = listener;
+    }
+
+    public static boolean hasEasyNpc() {
+        return ModList.get().isLoaded(MOD_ID);
+    }
+
+    public static boolean hasEasyNpcTacz() {
+        return ModList.get().isLoaded(TACZ_ADDON_ID);
+    }
+
+    public static boolean hasZeroContact() {
+        return ModList.get().isLoaded(ZEROCONTACT_MOD_ID);
+    }
+
+    /** Returns {@code true} if {@code entity} is an active Aegis-Nexus combat guard. */
+    public static boolean isAegisGuard(@Nullable Entity entity) {
+        if (entity == null) return false;
+        Set<String> tags = entity.getTags();
+        return tags.contains(AEGIS_GUARD_TAG) || tags.contains(GUARD_NPC_TAG);
+    }
+
+    /** Returns {@code true} if {@code entity} is a valid hostile combat target for Aegis-Nexus guards. */
+    public static boolean isValidGuardTarget(@Nullable LivingEntity candidate) {
+        if (candidate == null || !candidate.isAlive() || candidate.isRemoved()) return false;
+        if (candidate instanceof Player) return false;
+        if (isAegisGuard(candidate)) return false;
+        Set<String> tags = candidate.getTags();
+        if (tags.contains(BASENEXUS_NPC_TAG) || tags.contains(SCIENTIST_NPC_TAG) || tags.contains(OUTPOST_TRADER_TAG)) {
+            return false;
+        }
+        return ModIntegrations.isSporeEntity(candidate)
+                || ModIntegrations.isHordeEntity(candidate)
+                || candidate instanceof Enemy;
+    }
+
+    /**
+     * Spawns an Aegis-Nexus Scientist NPC ({@code easy_npc:humanoid_slim} if loaded, otherwise
+     * named Librarian Villager).
+     */
+    @Nullable
+    public static Mob spawnScientist(ServerLevel level, BlockPos pos, @Nullable String customName) {
+        Component name = resolveName(customName, "entity.basenexus.npc.scientist");
+        Mob npc = hasEasyNpc() ? trySpawnEasyNpcEntity(level, pos, "humanoid_slim", name) : null;
+        if (npc == null) {
+            Villager villager = EntityType.VILLAGER.create(level);
+            if (villager == null) return null;
+            villager.setVillagerData(villager.getVillagerData()
+                    .setProfession(VillagerProfession.LIBRARIAN)
+                    .setLevel(2));
+            villager.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
+            npc = villager;
+        } else {
+            npc.setItemSlot(EquipmentSlot.CHEST, dyedLeather(Items.LEATHER_CHESTPLATE, COLOR_SCIENTIST_SLATE));
+            npc.setItemSlot(EquipmentSlot.LEGS, dyedLeather(Items.LEATHER_LEGGINGS, COLOR_SECURITY_BLACK));
+            npc.setItemSlot(EquipmentSlot.FEET, dyedLeather(Items.LEATHER_BOOTS, COLOR_SECURITY_BLACK));
+            npc.setItemSlot(EquipmentSlot.MAINHAND, resolveItemStack("nexus_pda", Items.BOOK));
+            preventEquipmentDrops(npc);
+        }
+        finalizeNpc(npc, pos, name, SCIENTIST_NPC_TAG, 8);
+        return level.addFreshEntity(npc) ? npc : null;
+    }
+
+    /**
+     * Spawns an active combat Aegis-Nexus Security Guard armed with a TaCZ rifle by default.
+     * Kept as a 3-arg overload for full compatibility with {@code PrologueMeltdownDirector}.
+     */
+    @Nullable
+    public static Mob spawnSecurityGuard(ServerLevel level, BlockPos pos, @Nullable String customName) {
+        return spawnSecurityGuard(level, pos, customName, TaczNpcShooterBridge.GuardLoadout.RIFLE);
+    }
+
+    /**
+     * Spawns an active combat Aegis-Nexus Security Guard with the black/white/lime tactical
+     * aesthetic and real TaCZ firearm loadout via {@link TaczNpcShooterBridge}.
+     *
+     * <p>When {@code easy_npc} is absent, spawns a re-aligned ranged {@link Pillager} tagged
+     * {@value #AEGIS_GUARD_TAG} (no daylight burn, cannot join raids, never targets players,
+     * fires real TaCZ bullets when TaCZ is loaded or crossbow bolts otherwise).</p>
+     */
+    @Nullable
+    public static Mob spawnSecurityGuard(ServerLevel level, BlockPos pos, @Nullable String customName,
+                                         TaczNpcShooterBridge.GuardLoadout loadout) {
+        Component name = resolveName(customName, "entity.basenexus.npc.security_guard");
+        Mob npc = hasEasyNpc() ? trySpawnEasyNpcEntity(level, pos, "humanoid", name) : null;
+        if (npc == null) {
+            Pillager fallback = EntityType.PILLAGER.create(level);
+            if (fallback == null) return null;
+            fallback.setCanJoinRaid(false);
+            fallback.setPatrolLeader(false);
+            fallback.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
+            npc = fallback;
+        }
+
+        // Equip real ZeroContact tactical helmet & standalone vest when installed (safe dyed-leather fallback).
+        equipGuardArmor(npc, loadout, level.random.nextInt(12));
+
+        // Equip a real TaCZ firearm (or functional crossbow fallback if TaCZ is not installed).
+        boolean armedWithTacz = TaczNpcShooterBridge.equipGuardWithGun(npc, loadout);
+        if (!armedWithTacz) {
+            npc.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW));
+        }
+        preventEquipmentDrops(npc);
+
+        AttributeInstance maxHp = npc.getAttribute(Attributes.MAX_HEALTH);
+        if (maxHp != null && maxHp.getBaseValue() < GUARD_MAX_HEALTH) {
+            maxHp.setBaseValue(GUARD_MAX_HEALTH);
+            npc.setHealth((float) GUARD_MAX_HEALTH);
+        }
+
+        finalizeNpc(npc, pos, name, GUARD_NPC_TAG, 12);
+        npc.addTag(AEGIS_GUARD_TAG);
+        npc.setCanPickUpLoot(false);
+        realignCombatGuardAi(npc);
+
+        if (level.addFreshEntity(npc)) {
+            trackGuard(level, npc.getUUID());
+            return npc;
+        }
+        return null;
+    }
+
+    /**
+     * Spawns an Outpost Survivor Trader NPC offering real FE/salvage trades.
+     *
+     * <p>When Easy NPC is loaded, uses {@code easy_npc:villager} only if it implements vanilla
+     * {@link Merchant}; otherwise spawns a named Toolsmith {@link Villager} so players always get
+     * interactive salvage/FE {@link MerchantOffers} immediately with zero dead menus.</p>
+     */
+    @Nullable
+    public static Mob spawnOutpostTrader(ServerLevel level, BlockPos pos, @Nullable String customName) {
+        Component name = resolveName(customName, "entity.basenexus.npc.outpost_trader");
+        Mob npc = null;
+        if (hasEasyNpc()) {
+            Mob candidate = trySpawnEasyNpcEntity(level, pos, "villager", name);
+            if (candidate instanceof Merchant) {
+                npc = candidate;
+            }
+            if (candidate != null && npc == null) {
+                candidate.discard();
+            }
+        }
+        if (npc == null) {
+            Villager villager = EntityType.VILLAGER.create(level);
+            if (villager == null) return null;
+            villager.setVillagerData(villager.getVillagerData()
+                    .setProfession(VillagerProfession.TOOLSMITH)
+                    .setLevel(2));
+            villager.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
+            npc = villager;
+        }
+        if (npc instanceof Villager v) {
+            populateOutpostSalvageTrades(v);
+        }
+        finalizeNpc(npc, pos, name, OUTPOST_TRADER_TAG, 8);
+        return level.addFreshEntity(npc) ? npc : null;
+    }
+
+    /**
+     * Ticks all tracked Aegis-Nexus combat guards in {@code level} (idempotent per game tick).
+     * Drives Prologue West Wing Virex Spore breach waves, applies a 20-tick target re-evaluation
+     * cooldown with anti-spin LOS/vertical/horizontal gates, fires real TaCZ weapons via
+     * {@link TaczNpcShooterBridge}, and emits throttled NPC radio subtitle cues.
+     */
+    public static void tickGuards(ServerLevel level) {
+        if (level == null) return;
+        long now = level.getGameTime();
+        Long last = LAST_TICK_TIME.get(level);
+        if (last != null && last == now) return;
+        LAST_TICK_TIME.put(level, now);
+
+        // Keep Prologue West Wing Virex Spore breach waves active during meltdown (loaded chunks + capped).
+        SporeBridgeCompat.tickPrologueWestWingSporeWaves(level);
+
+        Set<UUID> set = TRACKED_GUARDS.get(level);
+        if (set == null || set.isEmpty()) return;
+
+        List<UUID> snapshot;
+        synchronized (set) {
+            snapshot = new ArrayList<>(set);
+        }
+
+        boolean anyEngaged = false;
+        Mob lastActiveGuard = null;
+
+        for (UUID uuid : snapshot) {
+            Entity entity = level.getEntity(uuid);
+            if (entity == null) {
+                continue;
+            }
+            if (!(entity instanceof Mob guard) || !guard.isAlive() || guard.isRemoved()) {
+                set.remove(uuid);
+                continue;
+            }
+
+            lastActiveGuard = guard;
+            LivingEntity target = guard.getTarget();
+            if (target != null && !canEngageTarget(guard, target)) {
+                guard.setTarget(null);
+                target = null;
+            }
+
+            // 20-tick target re-eval cooldown: hold valid LOS targets instead of ping-ponging.
+            long nextRetarget = guard.getPersistentData().getLong(NBT_NEXT_RETARGET);
+            if (now >= nextRetarget && (target == null || !canEngageTarget(guard, target))) {
+                guard.getPersistentData().putLong(NBT_NEXT_RETARGET, now + GUARD_RETARGET_INTERVAL_TICKS);
+                LivingEntity nearest = findNearestGuardTarget(level, guard, GUARD_TARGET_SCAN_RADIUS);
+                if (nearest != null) {
+                    guard.setTarget(nearest);
+                    target = nearest;
+                }
+            }
+
+            if (target != null && canEngageTarget(guard, target)) {
+                anyEngaged = true;
+                TaczNpcShooterBridge.tickArmedGuard(level, guard, target);
+                if (TaczNpcShooterBridge.didJustStartReload(guard, now)) {
+                    emitRadioCallout(level, guard, KEY_RELOAD, now, false);
+                } else if (Boolean.FALSE.equals(LEVEL_WAS_ENGAGED.get(level))) {
+                    emitRadioCallout(level, guard, level.random.nextBoolean() ? KEY_CONTACT : KEY_BREACH_WEST, now, true);
+                } else if (level.random.nextInt(140) == 0) {
+                    emitRadioCallout(level, guard, AMBIENT_COMBAT_KEYS[level.random.nextInt(AMBIENT_COMBAT_KEYS.length)], now, false);
+                }
+            } else {
+                TaczNpcShooterBridge.tickArmedGuard(level, guard, null);
+            }
+        }
+
+        if (anyEngaged) {
+            LEVEL_WAS_ENGAGED.put(level, true);
+            LAST_ENGAGED_TIME.put(level, now);
+        } else if (Boolean.TRUE.equals(LEVEL_WAS_ENGAGED.get(level)) && lastActiveGuard != null) {
+            long lastEng = LAST_ENGAGED_TIME.getOrDefault(level, 0L);
+            if (now - lastEng >= SECTOR_CLEAR_DEBOUNCE_TICKS) {
+                LEVEL_WAS_ENGAGED.put(level, false);
+                emitRadioCallout(level, lastActiveGuard, KEY_SECTOR_CLEAR, now, true);
+            }
+        }
+    }
+
+    /** True only when target is valid, in LOS, within ±3m vertically, and >=0.5m horizontally (no spin flips!). */
+    private static boolean canEngageTarget(Mob guard, @Nullable LivingEntity target) {
+        if (!isValidGuardTarget(target)) return false;
+        if (guard.distanceToSqr(target) > GUARD_TARGET_SCAN_RADIUS * GUARD_TARGET_SCAN_RADIUS) return false;
+        if (Math.abs(target.getY() - guard.getY()) > GUARD_MAX_VERT_DELTA) return false;
+        double dx = target.getX() - guard.getX();
+        double dz = target.getZ() - guard.getZ();
+        if (dx * dx + dz * dz < GUARD_MIN_HORIZ_SQ) return false;
+        return guard.hasLineOfSight(target);
+    }
+
+    public static int getTrackedGuardCount(ServerLevel level) {
+        Set<UUID> set = TRACKED_GUARDS.get(level);
+        return set == null ? 0 : set.size();
+    }
+
+    /** Re-tracks spawned/reloaded Aegis-Nexus guards and strips hostile player goals on fallbacks. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel sl)) return;
+        if (!(event.getEntity() instanceof Mob mob)) return;
+        if (!isAegisGuard(mob)) return;
+        trackGuard(sl, mob.getUUID());
+        realignCombatGuardAi(mob);
+    }
+
+    /** Guarantees an Aegis-Nexus guard NEVER targets players, scientists, traders, or sibling guards. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onGuardTargetChange(LivingChangeTargetEvent event) {
+        if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide()) return;
+        if (!isAegisGuard(mob)) return;
+        LivingEntity next = event.getNewAboutToBeSetTarget();
+        if (next != null && !isValidGuardTarget(next)) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Prevents friendly fire from Aegis-Nexus guard bullets/bolts hitting players or allied NPCs. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onGuardFriendlyFire(LivingIncomingDamageEvent event) {
+        Entity attacker = event.getSource().getEntity();
+        if (attacker == null || !isAegisGuard(attacker)) return;
+        LivingEntity victim = event.getEntity();
+        if (victim instanceof Player || isAegisGuard(victim)
+                || victim.getTags().contains(BASENEXUS_NPC_TAG)) {
+            event.setCanceled(true);
+        }
+    }
+
+    /**
+     * Optional helper to import an Easy NPC preset file via command when {@code easy_npc} is loaded.
+     * Runs with suppressed output and returns {@code false} safely if Easy NPC is absent or preset missing.
+     */
+    public static boolean tryImportEasyNpcPreset(ServerLevel level, BlockPos pos, String presetResource) {
+        if (!hasEasyNpc() || presetResource == null || presetResource.isBlank()) return false;
+        try {
+            String cmd = String.format("easy_npc preset import custom %s %d %d %d",
+                    presetResource, pos.getX(), pos.getY(), pos.getZ());
+            CommandSourceStack src = level.getServer().createCommandSourceStack()
+                    .withLevel(level)
+                    .withPosition(Vec3.atCenterOf(pos))
+                    .withRotation(Vec2.ZERO)
+                    .withPermission(2)
+                    .withSuppressedOutput();
+            int result = level.getServer().getCommands().getDispatcher().execute(cmd, src);
+            return result > 0;
+        } catch (Throwable t) {
+            BaseNexusMod.LOGGER.debug("EasyNpcCompat: preset '{}' unavailable, using direct spawn fallback.", presetResource);
+            return false;
+        }
+    }
+
+    /** Populates practical FE / salvage trades on an Outpost survivor Villager. */
+    public static void populateOutpostSalvageTrades(Villager villager) {
+        MerchantOffers offers = new MerchantOffers();
+        offers.add(new MerchantOffer(new ItemCost(Items.IRON_INGOT, 8), new ItemStack(Items.EMERALD, 2), 16, 4, 0.05F));
+        offers.add(new MerchantOffer(new ItemCost(Items.COPPER_INGOT, 12), new ItemStack(Items.EMERALD, 2), 16, 4, 0.05F));
+        offers.add(new MerchantOffer(new ItemCost(Items.REDSTONE, 16), new ItemStack(Items.EMERALD, 3), 12, 6, 0.05F));
+
+        addOptionalOffer(offers, new ItemCost(Items.EMERALD, 6), Optional.of(new ItemCost(Items.REDSTONE, 8)),
+                "emergency_spark_capacitor", 1, 6, 10);
+        addOptionalOffer(offers, new ItemCost(Items.EMERALD, 5), Optional.of(new ItemCost(Items.IRON_INGOT, 4)),
+                "core_repair_kit", 1, 6, 8);
+        addOptionalOffer(offers, new ItemCost(Items.EMERALD, 4), Optional.empty(),
+                "bio_filter_mask", 1, 8, 6);
+        addOptionalOffer(offers, new ItemCost(Items.EMERALD, 4), Optional.empty(),
+                "cryo_charge", 1, 8, 6);
+        addOptionalOffer(offers, new ItemCost(Items.EMERALD, 5), Optional.empty(),
+                "emp_disruptor", 1, 8, 8);
+        addOptionalOffer(offers, new ItemCost(Items.EMERALD, 14), Optional.of(new ItemCost(Items.GOLD_INGOT, 4)),
+                "nexus_relic_key", 1, 2, 16);
+
+        villager.setOffers(offers);
+    }
+
+    private static void realignCombatGuardAi(Mob npc) {
+        if (npc instanceof Pillager p) {
+            p.setCanJoinRaid(false);
+            p.setPatrolLeader(false);
+            p.targetSelector.removeAllGoals(goal -> true);
+            p.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(
+                    p, Mob.class, 10, true, false, EasyNpcCompat::isValidGuardTarget));
+        }
+    }
+
+    @Nullable
+    private static LivingEntity findNearestGuardTarget(ServerLevel level, Mob guard, double radius) {
+        AABB box = new AABB(guard.blockPosition()).inflate(radius, GUARD_MAX_VERT_DELTA + 0.5D, radius);
+        Vec3 origin = guard.position();
+        List<Mob> candidates = level.getEntitiesOfClass(Mob.class, box, m -> canEngageTarget(guard, m));
+        if (candidates.isEmpty()) return null;
+
+        // Prioritize Virex Spore entities over generic vanilla mobs!
+        return candidates.stream()
+                .min(Comparator.<Mob>comparingInt(m -> ModIntegrations.isSporeEntity(m) ? 0 : 1)
+                        .thenComparingDouble(m -> m.position().distanceToSqr(origin)))
+                .orElse(null);
+    }
+
+    private static void emitRadioCallout(ServerLevel level, Mob guard, String key, long now, boolean highPriority) {
+        RadioCalloutListener listener = radioCalloutListener;
+        if (listener == null) return;
+        Long prev = LAST_CALLOUT_TIME.get(level);
+        long minGap = highPriority ? (MIN_RADIO_CALLOUT_GAP_TICKS / 2L) : MIN_RADIO_CALLOUT_GAP_TICKS;
+        if (prev != null && now - prev < minGap) return;
+
+        LAST_CALLOUT_TIME.put(level, now);
+        try {
+            listener.onCallout(level, guard, key);
+        } catch (Throwable t) {
+            BaseNexusMod.LOGGER.debug("EasyNpcCompat: radio callout listener failed: {}", t.toString());
+        }
+    }
+
+    /** Equips real ZeroContact tactical helmet & standalone vest with clean dyed-leather fallback. */
+    private static void equipGuardArmor(Mob npc, TaczNpcShooterBridge.GuardLoadout loadout, int variantSeed) {
+        ItemStack helmet = ItemStack.EMPTY;
+        ItemStack vest = ItemStack.EMPTY;
+
+        if (hasZeroContact()) {
+            helmet = resolveZeroContactItem(ZEROCONTACT_HELMETS, switch (loadout) {
+                case HEAVY_MG -> 1; // bastion_black
+                case SIDEARM -> 2;  // airframe
+                case RIFLE -> variantSeed;
+            });
+            vest = resolveZeroContactItem(ZEROCONTACT_VESTS, switch (loadout) {
+                case HEAVY_MG -> 0; // armor_6b43
+                case SIDEARM -> 1;  // armor_6b23_2
+                case RIFLE -> (variantSeed % 2 == 0) ? 2 : 3; // armor_thor_black / armor_defender_2
+            });
+        }
+
+        npc.setItemSlot(EquipmentSlot.HEAD, helmet.isEmpty()
+                ? dyedLeather(Items.LEATHER_HELMET, COLOR_SECURITY_LIME) : helmet);
+        npc.setItemSlot(EquipmentSlot.CHEST, vest.isEmpty()
+                ? dyedLeather(Items.LEATHER_CHESTPLATE, COLOR_SECURITY_WHITE) : vest);
+        npc.setItemSlot(EquipmentSlot.LEGS, dyedLeather(Items.LEATHER_LEGGINGS, COLOR_SECURITY_BLACK));
+        npc.setItemSlot(EquipmentSlot.FEET, dyedLeather(Items.LEATHER_BOOTS, COLOR_SECURITY_BLACK));
+    }
+
+    private static ItemStack resolveZeroContactItem(String[] candidates, int preferredIndex) {
+        int len = candidates.length;
+        for (int i = 0; i < len; i++) {
+            String raw = candidates[(Math.abs(preferredIndex) + i) % len];
+            ResourceLocation id = ResourceLocation.tryParse(raw);
+            if (id == null) continue;
+            Optional<Item> opt = BuiltInRegistries.ITEM.getOptional(id);
+            if (opt.isPresent() && opt.get() != Items.AIR) {
+                return new ItemStack(opt.get());
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    private static void trackGuard(ServerLevel level, UUID uuid) {
+        TRACKED_GUARDS.computeIfAbsent(level, k -> ConcurrentHashMap.newKeySet()).add(uuid);
+    }
+
+    private static void addOptionalOffer(MerchantOffers offers, ItemCost primary, Optional<ItemCost> secondary,
+                                         String itemPath, int count, int maxUses, int xp) {
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, itemPath);
+        Optional<Item> opt = BuiltInRegistries.ITEM.getOptional(id);
+        if (opt.isEmpty()) return;
+        ItemStack result = new ItemStack(opt.get(), count);
+        if (secondary.isPresent()) {
+            offers.add(new MerchantOffer(primary, secondary, result, maxUses, xp, 0.05F));
+        } else {
+            offers.add(new MerchantOffer(primary, result, maxUses, xp, 0.05F));
+        }
+    }
+
+    @Nullable
+    private static Mob trySpawnEasyNpcEntity(ServerLevel level, BlockPos pos, String entityPath, Component name) {
+        try {
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(MOD_ID, entityPath);
+            Optional<EntityType<?>> opt = BuiltInRegistries.ENTITY_TYPE.getOptional(id);
+            if (opt.isEmpty()) return null;
+            Entity created = opt.get().create(level);
+            if (!(created instanceof Mob mob)) {
+                if (created != null) created.discard();
+                return null;
+            }
+            mob.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
+            mob.setCustomName(name);
+            mob.setCustomNameVisible(true);
+            return mob;
+        } catch (Throwable t) {
+            BaseNexusMod.LOGGER.warn("EasyNpcCompat: failed spawning easy_npc:{}", entityPath, t);
+            return null;
+        }
+    }
+
+    private static void finalizeNpc(Mob npc, BlockPos homePos, Component name, String roleTag, int wanderRadius) {
+        npc.setCustomName(name);
+        npc.setCustomNameVisible(true);
+        npc.setPersistenceRequired();
+        npc.addTag(BASENEXUS_NPC_TAG);
+        npc.addTag(roleTag);
+        npc.restrictTo(homePos, wanderRadius);
+        npc.getPersistentData().putLong("BaseNexusHomePos", homePos.asLong());
+    }
+
+    private static void preventEquipmentDrops(Mob mob) {
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            mob.setDropChance(slot, 0.0F);
+        }
+    }
+
+    private static ItemStack dyedLeather(Item item, int argb) {
+        ItemStack stack = new ItemStack(item);
+        stack.set(DataComponents.DYED_COLOR, new DyedItemColor(argb, false));
+        return stack;
+    }
+
+    private static ItemStack resolveItemStack(String baseNexusPath, Item fallback) {
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, baseNexusPath);
+        return new ItemStack(BuiltInRegistries.ITEM.getOptional(id).orElse(fallback));
+    }
+
+    private static Component resolveName(@Nullable String customName, String translationKey) {
+        if (customName != null && !customName.isBlank()) {
+            return Component.literal(customName);
+        }
+        return Component.translatable(translationKey);
+    }
+}

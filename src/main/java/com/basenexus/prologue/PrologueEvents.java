@@ -1,0 +1,708 @@
+package com.basenexus.prologue;
+
+import com.basenexus.BaseNexusMod;
+import com.basenexus.block.CryoPodBlock;
+import com.basenexus.block.CryoPodBlockEntity;
+import com.basenexus.block.TacticalLockerBlock.LockerRole;
+import com.basenexus.block.TacticalLockerBlockEntity;
+import com.basenexus.item.HackingDeviceItem;
+import com.basenexus.item.SeedZeroCaseItem;
+import com.basenexus.item.ThermalCutterItem;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * V16.1 Aegis-Nexus Site-01 Softlock Immunity & Lifecycle Events:
+ * - First-join WorldStartChoiceScreen modal trigger (Ordinary Survival vs Prologue!)
+ * - Chunk-keyed build (<= 280/t) & ruin (<= 128/t) draining on ServerTick + ChunkEvent.Load
+ * - Cryo-Ward 4.5s wakeup -> Locker Wing 2.2s fade-to-black -> Seed-Zero Vault 2.5s pickup
+ * - Dormant PDA AI -> Base Core T0 transfer on placement
+ * - Scoped keepInventory, checkpoint respawn, soulbound Seed-Zero Case, straggler TP, DC bypass
+ *
+ * ZERO client imports!
+ */
+public class PrologueEvents {
+    private static final int WAKEUP_DURATION_TICKS = 90;  // 4.5s light-adaptation wakeup
+    private static final int BRIEFING_AUTO_TICKS = 1200;  // 60s safety fallback
+    private static final int STRAGGLER_WARN_TICKS = 160;  // 8s warning before auto-TP
+    private static final int GENERATING_MAX_TICKS = 200;  // 10s anti-stall cap on unloaded edge chunks
+    private static int generatingTicks = 0;
+
+    private static final Map<UUID, Integer> STRAGGLER_TIMERS = new HashMap<>();
+    private static final Map<UUID, List<ItemStack>> DEATH_INV_SNAPSHOT = new HashMap<>();
+    private static final Map<UUID, List<ItemStack>> STASHED_INVENTORY = new HashMap<>();
+
+    public static void clearTransientState() {
+        STRAGGLER_TIMERS.clear();
+        DEATH_INV_SNAPSHOT.clear();
+        STASHED_INVENTORY.clear();
+        generatingTicks = 0;
+    }
+
+    public static void stashAndClearInventory(ServerPlayer sp) {
+        UUID uid = sp.getUUID();
+        if (!STASHED_INVENTORY.containsKey(uid)) {
+            List<ItemStack> snap = new ArrayList<>();
+            Inventory inv = sp.getInventory();
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                snap.add(inv.getItem(i).copy());
+            }
+            STASHED_INVENTORY.put(uid, snap);
+        }
+        sp.getInventory().clearContent();
+        sp.inventoryMenu.broadcastChanges();
+    }
+
+    public static void restoreStashedInventory(ServerPlayer sp) {
+        List<ItemStack> snap = STASHED_INVENTORY.remove(sp.getUUID());
+        if (snap == null) return;
+        Inventory inv = sp.getInventory();
+        for (ItemStack st : snap) {
+            if (!st.isEmpty() && !inv.add(st)) {
+                sp.drop(st, false);
+            }
+        }
+        sp.inventoryMenu.broadcastChanges();
+    }
+
+    public static List<ServerPlayer> getOnlineParticipants(ServerLevel sl, PrologueSavedData data) {
+        List<ServerPlayer> out = new ArrayList<>();
+        MinecraftServer server = sl.getServer();
+        if (server == null) return out;
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            if (data.getParticipants().isEmpty() || data.getParticipants().contains(sp.getUUID())
+                    || data.containsPos(sl, sp.blockPosition())) {
+                out.add(sp);
+            }
+        }
+        return out;
+    }
+
+    public static void syncAvatarFlags(ServerLevel sl, ServerPlayer subject, PrologueSavedData data) {
+        boolean cryo = data.isWearingCryoSuit(subject.getUUID());
+        boolean backCase = data.isCarryingBackCase(subject.getUUID());
+        for (ServerPlayer viewer : sl.getServer().getPlayerList().getPlayers()) {
+            PrologueMeltdownDirector.emitAvatarSync(sl, viewer, subject.getUUID(), cryo, backCase);
+        }
+    }
+
+    /**
+     * Handles the first-join WorldStartChoiceScreen decision cleanly on the server.
+     */
+    public static void handleWorldStartChoice(ServerPlayer sp, boolean startPrologue, String callsign, boolean coopMode) {
+        if (!(sp.level() instanceof ServerLevel sl)) return;
+        PrologueSavedData data = PrologueSavedData.get(sl);
+        data.setStartChoicePending(false);
+        data.setCallsign(callsign == null || callsign.isBlank() ? sp.getGameProfile().getName() : callsign);
+        data.setCoopMode(coopMode);
+
+        if (!startPrologue) {
+            data.setPrologueChosen(false);
+            data.setPdaAiTransferred(true); // Normal survival = full PDA unlocked!
+            PrologueMeltdownDirector.emitPdaDormant(sl, sp, false);
+            sp.displayClientMessage(Component.translatable("message.basenexus.start.survival_selected"), false);
+            return;
+        }
+
+        data.setPrologueChosen(true);
+        data.setPdaAiTransferred(false);
+        PrologueMeltdownDirector.emitPdaDormant(sl, sp, true);
+        beginPrologueRun(sl, sp, PrologueSavedData.DEFAULT_MELTDOWN_TICKS / 20, !coopMode);
+        // V17: stays in State.GENERATING showing opaque dark PrologueLoadingScreen (0->100%)
+        // until build completes, then Solo skips directly to WAKEUP and Co-op enters LOBBY!
+    }
+
+    public static void beginPrologueRun(ServerLevel sl, ServerPlayer host, int durationSeconds) {
+        beginPrologueRun(sl, host, durationSeconds, false);
+    }
+
+    public static void beginPrologueRun(ServerLevel sl, ServerPlayer host, int durationSeconds, boolean soloMode) {
+        PrologueSavedData data = PrologueSavedData.get(sl);
+        clearTransientState();
+        PrologueStructurePlacer.beginPlacement(sl, data, host.blockPosition());
+        data.setPrologueChosen(true);
+        data.setStartChoicePending(false);
+        data.setCoopMode(!soloMode);
+        data.setMeltdownDurationTicks(durationSeconds * 20);
+        data.setState(PrologueSavedData.State.GENERATING);
+        data.setHostUuid(host.getUUID());
+        data.setLobbyTicks(0);
+        generatingTicks = 0;
+
+        List<ServerPlayer> online = sl.getServer().getPlayerList().getPlayers();
+        List<BlockPos> pods = data.getCryoPodPositions();
+        for (int i = 0; i < online.size(); i++) {
+            ServerPlayer sp = online.get(i);
+            data.addParticipant(sp.getUUID());
+            // V18 Survival horror start: stash/clear starting flashlight & guidebook so player wakes up empty-handed!
+            stashAndClearInventory(sp);
+            data.setWearingCryoSuit(sp.getUUID(), true);
+            data.setCarryingBackCase(sp.getUUID(), false);
+            syncAvatarFlags(sl, sp, data);
+            PrologueMeltdownDirector.emitPdaDormant(sl, sp, !data.isPdaAiTransferred());
+
+            BlockPos podPos = pods.isEmpty() ? data.getCheckpointPos(PrologueSavedData.Checkpoint.CRYO)
+                    : pods.get(i % pods.size());
+            BlockPos standPos = podPos;
+            float yaw = i % 2 == 0 ? -90.0F : 90.0F;
+            if (!pods.isEmpty() && sl.getBlockState(podPos).hasProperty(CryoPodBlock.FACING)) {
+                Direction facing = sl.getBlockState(podPos).getValue(CryoPodBlock.FACING);
+                standPos = podPos.relative(facing);
+                yaw = facing.toYRot();
+            }
+            sp.teleportTo(sl, standPos.getX() + 0.5D, standPos.getY(), standPos.getZ() + 0.5D, yaw, 0.0F);
+            sp.fallDistance = 0.0F;
+        }
+        if (!soloMode) {
+            PrologueMeltdownDirector.emitLobbySync(sl, data);
+        }
+    }
+
+    public static void handleLobbyAction(ServerPlayer sp, int actionId) {
+        if (!(sp.level() instanceof ServerLevel sl)) return;
+        PrologueSavedData data = PrologueSavedData.get(sl);
+        if (data.getState() != PrologueSavedData.State.LOBBY) return;
+
+        if (actionId == 0) {
+            boolean nextReady = !data.isReady(sp.getUUID());
+            data.markReady(sp.getUUID(), nextReady);
+            sp.displayClientMessage(Component.translatable(nextReady
+                    ? "message.basenexus.prologue.ready_on"
+                    : "message.basenexus.prologue.ready_off"), true);
+            tryAdvanceFromLobby(sl, data);
+        } else if (actionId == 1) {
+            boolean isHost = sp.hasPermissions(2)
+                    || (data.getHostUuid() != null && data.getHostUuid().equals(sp.getUUID()));
+            if (isHost) {
+                startWakeupSequence(sl, data);
+            } else {
+                sp.displayClientMessage(Component.translatable("message.basenexus.prologue.host_only"), true);
+            }
+        }
+        PrologueMeltdownDirector.emitLobbySync(sl, data);
+    }
+
+    public static void tryAdvanceFromLobby(ServerLevel sl, PrologueSavedData data) {
+        if (data.getState() != PrologueSavedData.State.LOBBY) return;
+        List<ServerPlayer> players = getOnlineParticipants(sl, data);
+        if (players.isEmpty()) return;
+        boolean allReady = players.stream().allMatch(p -> data.isReady(p.getUUID()));
+        if (allReady) {
+            startWakeupSequence(sl, data);
+        }
+    }
+
+    public static void startWakeupSequence(ServerLevel sl, PrologueSavedData data) {
+        if (data.hasPendingBuild()) {
+            PrologueStructurePlacer.flushBuildQueue(sl, data);
+        }
+        PrologueStructurePlacer.finalizePlacedBlockEntities(sl, data);
+
+        data.setState(PrologueSavedData.State.WAKEUP);
+        data.setWakeupTicks(0);
+
+        List<ServerPlayer> players = getOnlineParticipants(sl, data);
+        List<BlockPos> pods = data.getCryoPodPositions();
+        for (int i = 0; i < players.size(); i++) {
+            ServerPlayer sp = players.get(i);
+            if (i < pods.size() && sl.getBlockEntity(pods.get(i)) instanceof CryoPodBlockEntity pod) {
+                pod.triggerWakeup(sp);
+            }
+            sp.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 70, 1, false, false));
+            sp.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 4, false, false));
+        }
+
+        PrologueMeltdownDirector.emitCallsignCueAll(sl, data,
+                PrologueMeltdownDirector.CUE_CRYO_WAKE, "ALLIED", 0x2EE6FF, 12600);
+        PrologueMeltdownDirector.emitEffectAll(sl, data, "cryo_wakeup", WAKEUP_DURATION_TICKS, 1.0F);
+        PrologueMeltdownDirector.emitLobbySync(sl, data);
+    }
+
+    public static void onKitClaimed(ServerLevel sl, ServerPlayer sp, PrologueSavedData data) {
+        // Clear cryo-suit visual + 2.2s fade-to-black dressing (NO inventory GUI!)
+        // Triggers helmet_equip animation so guard skins visibly re-equip helmet/visor at the locker!
+        data.setWearingCryoSuit(sp.getUUID(), false);
+        syncAvatarFlags(sl, sp, data);
+        PrologueMeltdownDirector.emitEffectPlayer(sl, sp, "locker_fade", 44, 1.0F);
+        PrologueMeltdownDirector.emitEffectPlayer(sl, sp, "helmet_equip", 32, 1.0F);
+        PrologueMeltdownDirector.emitCuePlayer(sl, sp,
+                PrologueMeltdownDirector.CUE_LOCKER_DRESSED, "ALLIED", 0x2EE6FF, 8000);
+        PrologueMeltdownDirector.emitWaypoint(sl, sp, "waypoint.basenexus.seed_zero_case",
+                data.getSeedZeroPedestalPos(), 0xFFB020);
+
+        if (data.getState() != PrologueSavedData.State.BRIEFING) return;
+        List<ServerPlayer> players = getOnlineParticipants(sl, data);
+        boolean allClaimed = !players.isEmpty() && players.stream().allMatch(p -> data.hasClaimedKit(p.getUUID()));
+        if (allClaimed) {
+            PrologueMeltdownDirector.startMeltdown(sl, data);
+        }
+    }
+
+    public static void onBaseCoreT0Placed(ServerLevel sl, ServerPlayer sp, BlockPos corePos) {
+        PrologueSavedData data = PrologueSavedData.get(sl);
+        if (!data.isPrologueChosen() || data.isPdaAiTransferred()) return;
+
+        data.setPdaAiTransferred(true);
+        data.setCarryingBackCase(sp.getUUID(), false);
+        syncAvatarFlags(sl, sp, data);
+        sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING,
+                corePos.getX() + 0.5D, corePos.getY() + 1.1D, corePos.getZ() + 0.5D, 40, 0.7, 0.9, 0.7, 0.18);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                corePos.getX() + 0.5D, corePos.getY() + 1.2D, corePos.getZ() + 0.5D, 24, 0.6, 0.6, 0.6, 0.12);
+        sl.playSound(null, corePos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.4F, 1.25F);
+        PrologueMeltdownDirector.emitAriaTransfer(sl, sp, data);
+    }
+
+    public static void ensureSeedZeroCase(ServerPlayer sp, PrologueSavedData data) {
+        boolean hasCase = false;
+        Inventory inv = sp.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (inv.getItem(i).getItem() instanceof SeedZeroCaseItem) {
+                hasCase = true;
+                break;
+            }
+        }
+        if (!hasCase) {
+            ItemStack st = new ItemStack(BaseNexusMod.SEED_ZERO_CASE.get());
+            if (!inv.add(st)) {
+                sp.drop(st, false);
+            }
+            data.markSeedZeroGranted(sp.getUUID());
+            data.setCarryingBackCase(sp.getUUID(), true);
+            if (sp.level() instanceof ServerLevel sl) {
+                syncAvatarFlags(sl, sp, data);
+            }
+            sp.inventoryMenu.broadcastChanges();
+        }
+    }
+
+    public static void claimSeedZeroFromPedestal(ServerLevel sl, ServerPlayer sp, BlockPos pos) {
+        PrologueSavedData data = PrologueSavedData.get(sl);
+        if (sl.getBlockEntity(pos) instanceof com.basenexus.block.SeedZeroPedestalBlockEntity ped) {
+            ped.releaseCase();
+        }
+        if (data.isCasePickedUp()) return;
+        data.setCasePickedUp(true);
+        ensureSeedZeroCase(sp, data);
+        PrologueMeltdownDirector.emitCueAll(sl, data,
+                PrologueMeltdownDirector.CUE_SEED_ZERO_PICKUP, "ALLIED", 0xFFB020, 7500);
+        PrologueMeltdownDirector.emitEffectPlayer(sl, sp, "case_pickup", 50, 1.0F);
+        PrologueMeltdownDirector.emitWaypoint(sl, sp, "waypoint.basenexus.exit",
+                data.getDeconControllerPos(), 0x28E08B);
+        sp.displayClientMessage(Component.translatable("message.basenexus.seed_zero.picked_up"), false);
+        if (data.getState() == PrologueSavedData.State.BRIEFING) {
+            PrologueMeltdownDirector.startMeltdown(sl, data);
+        }
+    }
+
+    public static boolean tryCutWeldBolt(ServerLevel sl, ServerPlayer sp, BlockPos pos) {
+        PrologueSavedData data = PrologueSavedData.get(sl);
+        if (!data.isActiveRun()) return false;
+        if (!data.getDeconWeldBoltPositions().contains(pos)) return false;
+        if (data.getCutWeldBolts().contains(pos)) return true;
+
+        data.markBoltCut(pos);
+        sl.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+        sl.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D,
+                20, 0.25, 0.25, 0.25, 0.06);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D,
+                24, 0.35, 0.35, 0.35, 0.12);
+        SoundEvent sfx = BuiltInRegistries.SOUND_EVENT
+                .getOptional(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "cutter_weld"))
+                .orElse(SoundEvents.LAVA_EXTINGUISH);
+        sl.playSound(null, pos, sfx, SoundSource.BLOCKS, 1.1F, 1.2F);
+        PrologueMeltdownDirector.emitSfx(sl, sp, "cutter_weld", pos);
+
+        int cut = data.getDeconBoltsCutCount();
+        int total = data.getDeconWeldBoltPositions().size();
+        sp.displayClientMessage(Component.translatable("message.basenexus.prologue.bolt_cut", cut, total), true);
+
+        if (cut >= total && data.isDeconHacked()) {
+            PrologueMeltdownDirector.unlockDeconAirlock(sl, data);
+        }
+        return true;
+    }
+
+    // -------------------------------------------------------------------------
+    // Game Event Listeners
+    // -------------------------------------------------------------------------
+
+    @SubscribeEvent
+    public void onServerTick(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
+        ServerLevel overworld = server.overworld();
+        if (overworld == null) return;
+
+        PrologueSavedData data = PrologueSavedData.get(overworld);
+        ServerLevel dimLevel = server.getLevel(ResourceKey.create(Registries.DIMENSION, data.getDimensionId()));
+        ServerLevel sl = dimLevel != null ? dimLevel : overworld;
+
+        // 1. Chunk-keyed build & ruin draining (loaded chunks ONLY, <= 280 build / <= 128 ruin per tick!)
+        if (data.hasPendingBuild()) {
+            PrologueStructurePlacer.drainLoadedBuilds(sl, data);
+        }
+        if (data.hasPendingRuin()) {
+            PrologueStructurePlacer.drainLoadedRuins(sl, data);
+        }
+
+        if (!data.isActiveRun()) return;
+
+        switch (data.getState()) {
+            case GENERATING -> {
+                generatingTicks++;
+                if (generatingTicks % 4 == 0) {
+                    PrologueMeltdownDirector.emitLobbySync(sl, data);
+                }
+                if (!data.hasPendingBuild() || generatingTicks >= GENERATING_MAX_TICKS) {
+                    PrologueStructurePlacer.finalizePlacedBlockEntities(sl, data);
+                    generatingTicks = 0;
+                    if (data.isCoopMode()) {
+                        data.setState(PrologueSavedData.State.LOBBY);
+                        data.setLobbyTicks(0);
+                        PrologueMeltdownDirector.emitLobbySync(sl, data);
+                    } else {
+                        startWakeupSequence(sl, data);
+                    }
+                }
+            }
+            case LOBBY -> {
+                int lt = data.getLobbyTicks() + 1;
+                data.setLobbyTicks(lt);
+                if (lt % 20 == 0) {
+                    PrologueMeltdownDirector.emitLobbySync(sl, data);
+                    tryAdvanceFromLobby(sl, data);
+                }
+            }
+            case WAKEUP -> {
+                int wt = data.getWakeupTicks() + 1;
+                data.setWakeupTicks(wt);
+                if (wt >= WAKEUP_DURATION_TICKS) {
+                    data.setState(PrologueSavedData.State.BRIEFING);
+                    data.setBriefingTicks(0);
+                    for (ServerPlayer sp : getOnlineParticipants(sl, data)) {
+                        sp.displayClientMessage(Component.translatable("message.basenexus.prologue.grab_locker"), false);
+                        PrologueMeltdownDirector.emitWaypoint(sl, sp, "waypoint.basenexus.locker",
+                                data.getLockerRoomPos(), 0x2EE6FF);
+                    }
+                    PrologueMeltdownDirector.emitLobbySync(sl, data);
+                }
+            }
+            case BRIEFING -> {
+                int bt = data.getBriefingTicks() + 1;
+                data.setBriefingTicks(bt);
+                if (bt >= BRIEFING_AUTO_TICKS) {
+                    PrologueMeltdownDirector.startMeltdown(sl, data);
+                }
+            }
+            case MELTDOWN -> {
+                PrologueMeltdownDirector.tick(sl, data);
+                tickStragglerGuard(sl, data);
+                if (data.isCasePickedUp() && overworld.getGameTime() % 40L == 0L) {
+                    for (ServerPlayer sp : getOnlineParticipants(sl, data)) {
+                        ensureSeedZeroCase(sp, data);
+                    }
+                }
+            }
+            default -> {}
+        }
+    }
+
+    @SubscribeEvent
+    public void onChunkLoad(ChunkEvent.Load event) {
+        if (!(event.getLevel() instanceof ServerLevel sl)) return;
+        PrologueSavedData data = PrologueSavedData.get(sl);
+        if (!sl.dimension().location().equals(data.getDimensionId())) return;
+        long ck = ChunkPos.asLong(event.getChunk().getPos().x, event.getChunk().getPos().z);
+        if (data.hasPendingBuildInChunk(ck)) {
+            data.drainBuildChunk(sl, ck, PrologueStructurePlacer.BUILD_BLOCKS_PER_TICK, PrologueStructurePlacer.BUILD_FLAGS);
+            if (!data.hasPendingBuild()) {
+                PrologueStructurePlacer.finalizePlacedBlockEntities(sl, data);
+            }
+        }
+        if (data.hasPendingRuinInChunk(ck)) {
+            data.drainRuinChunk(sl, ck, PrologueStructurePlacer.RUIN_BLOCKS_PER_TICK, PrologueStructurePlacer.RUIN_FLAGS);
+        }
+    }
+
+    private static void tickStragglerGuard(ServerLevel sl, PrologueSavedData data) {
+        // V18: NEVER auto-teleport players before Seed-Zero Case is picked up (keep bulkhead locked w/ waypoint instead!)
+        if (!data.isCasePickedUp()) return;
+        PrologueSavedData.Checkpoint cp = data.getCheckpoint();
+        if (cp == PrologueSavedData.Checkpoint.CRYO) return;
+
+        BlockPos targetPos = data.getCheckpointPos(cp);
+        for (ServerPlayer sp : getOnlineParticipants(sl, data)) {
+            boolean behind = switch (cp) {
+                case GALLERY -> sp.getY() < data.getSurfaceY() - 3 && sp.getZ() > data.getGalleryGatePos().getZ() + 4;
+                case DECON -> sp.getY() < data.getSurfaceY() - 3 && sp.getX() < data.getDeconControllerPos().getX() - 8;
+                case LIFT -> sp.getY() < data.getSurfaceY() - 3 && sp.getX() < data.getLiftBottomAnchor().getX() - 6;
+                case SURFACE -> sp.getY() < data.getLiftTopAnchor().getY() - 6;
+                default -> false;
+            };
+            UUID uid = sp.getUUID();
+            if (!behind) {
+                STRAGGLER_TIMERS.remove(uid);
+                continue;
+            }
+            int ticks = STRAGGLER_TIMERS.getOrDefault(uid, 0) + 1;
+            STRAGGLER_TIMERS.put(uid, ticks);
+            if (ticks % 20 == 0 && ticks < STRAGGLER_WARN_TICKS) {
+                sp.displayClientMessage(Component.translatable("message.basenexus.prologue.straggler_warn",
+                        (STRAGGLER_WARN_TICKS - ticks) / 20), true);
+            }
+            if (ticks >= STRAGGLER_WARN_TICKS) {
+                STRAGGLER_TIMERS.remove(uid);
+                sp.teleportTo(sl, targetPos.getX() + 0.5D, targetPos.getY(), targetPos.getZ() + 0.5D, -90.0F, 0.0F);
+                sp.fallDistance = 0.0F;
+                sp.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 60, 4, false, false));
+                sp.displayClientMessage(Component.translatable("message.basenexus.prologue.straggler_tp"), true);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (!(event.getLevel() instanceof ServerLevel sl) || !(event.getEntity() instanceof ServerPlayer sp)) return;
+        PrologueSavedData data = PrologueSavedData.get(sl);
+        if (!data.isActiveRun()) return;
+
+        BlockPos pos = event.getPos();
+        ItemStack held = event.getItemStack();
+
+        // 1. Seed-Zero Vault pedestal 2.5s pickup cinematic!
+        if (pos.equals(data.getSeedZeroPedestalPos())
+                || sl.getBlockState(pos).is(BaseNexusMod.SEED_ZERO_PEDESTAL_BLOCK.get())) {
+            if (!data.isCasePickedUp()) {
+                claimSeedZeroFromPedestal(sl, sp, pos);
+            }
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.CONSUME);
+            return;
+        }
+
+        // 2. Thermal cutter cuts welded bolts with 0 durability cost
+        if (data.getDeconWeldBoltPositions().contains(pos) && held.getItem() instanceof ThermalCutterItem) {
+            if (tryCutWeldBolt(sl, sp, pos)) {
+                event.setCanceled(true);
+                event.setCancellationResult(InteractionResult.CONSUME);
+            }
+            return;
+        }
+
+        // 3. Decon airlock controller
+        if (pos.equals(data.getDeconControllerPos())) {
+            if (held.getItem() instanceof HackingDeviceItem) {
+                if (!data.isDeconHacked()) {
+                    data.setDeconHacked(true);
+                    sl.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.4F);
+                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D,
+                            18, 0.4, 0.4, 0.4, 0.08);
+                    sp.displayClientMessage(Component.translatable("message.basenexus.prologue.decon_hacked"), true);
+                    if (data.getDeconBoltsCutCount() >= data.getDeconWeldBoltPositions().size()) {
+                        PrologueMeltdownDirector.unlockDeconAirlock(sl, data);
+                    }
+                }
+                event.setCanceled(true);
+                event.setCancellationResult(InteractionResult.CONSUME);
+            } else if (!data.isDeconUnlocked() && !data.isDeconBypassActive()) {
+                data.setDeconBypassActive(true);
+                sp.displayClientMessage(Component.translatable("message.basenexus.prologue.decon_bypass_start"), false);
+                event.setCanceled(true);
+                event.setCancellationResult(InteractionResult.CONSUME);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onItemToss(ItemTossEvent event) {
+        if (!(event.getPlayer() instanceof ServerPlayer sp) || !(sp.level() instanceof ServerLevel sl)) return;
+        if (!PrologueSavedData.isPrologueActive(sl)) return;
+        ItemStack stack = event.getEntity().getItem();
+        if (stack.getItem() instanceof SeedZeroCaseItem) {
+            event.setCanceled(true);
+            sp.getInventory().add(stack.copy());
+            sp.inventoryMenu.broadcastChanges();
+            sp.displayClientMessage(Component.translatable("message.basenexus.seed_zero.soulbound"), true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onLivingDeath(LivingDeathEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer sp) || !(sp.level() instanceof ServerLevel sl)) return;
+        if (!PrologueSavedData.isPrologueActive(sl)) return;
+        List<ItemStack> saved = new ArrayList<>();
+        Inventory inv = sp.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            saved.add(inv.getItem(i).copy());
+        }
+        DEATH_INV_SNAPSHOT.put(sp.getUUID(), saved);
+    }
+
+    @SubscribeEvent
+    public void onLivingDrops(LivingDropsEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer sp) || !(sp.level() instanceof ServerLevel sl)) return;
+        if (!PrologueSavedData.isPrologueActive(sl)) return;
+        event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public void onPlayerClone(PlayerEvent.Clone event) {
+        if (!event.isWasDeath() || !(event.getEntity() instanceof ServerPlayer newPlayer)) return;
+        List<ItemStack> saved = DEATH_INV_SNAPSHOT.remove(newPlayer.getUUID());
+        if (saved != null) {
+            Inventory inv = newPlayer.getInventory();
+            for (int i = 0; i < Math.min(inv.getContainerSize(), saved.size()); i++) {
+                inv.setItem(i, saved.get(i));
+            }
+            newPlayer.inventoryMenu.broadcastChanges();
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer sp) || !(sp.level() instanceof ServerLevel sl)) return;
+        PrologueSavedData data = PrologueSavedData.get(sl);
+        if (!data.isActiveRun()) return;
+        BlockPos cp = data.getCheckpointPos(data.getCheckpoint());
+        sp.teleportTo(sl, cp.getX() + 0.5D, cp.getY(), cp.getZ() + 0.5D, -90.0F, 0.0F);
+        sp.fallDistance = 0.0F;
+        sp.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 60, 4, false, false));
+        syncAvatarFlags(sl, sp, data);
+        if (data.isCasePickedUp()) ensureSeedZeroCase(sp, data);
+        sp.displayClientMessage(Component.translatable("message.basenexus.prologue.respawned"), true);
+    }
+
+    @SubscribeEvent
+    public void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer sp) || !(sp.level() instanceof ServerLevel sl)) return;
+        PrologueSavedData data = PrologueSavedData.get(sl);
+
+        // First-join WorldStartChoiceScreen modal!
+        if (data.isStartChoicePending()) {
+            PrologueMeltdownDirector.emitWorldStartChoice(sl, sp);
+            return;
+        }
+
+        PrologueMeltdownDirector.emitPdaDormant(sl, sp, PrologueSavedData.isPdaAiDormant(sl));
+        if (data.getState() == PrologueSavedData.State.ESCAPED) {
+            PrologueMeltdownDirector.emitCraterVaultSync(sl, sp, data);
+            syncAvatarFlags(sl, sp, data);
+            return;
+        }
+        if (!data.isActiveRun()) return;
+
+        data.addParticipant(sp.getUUID());
+        BlockPos cp = data.getCheckpointPos(data.getCheckpoint());
+        sp.teleportTo(sl, cp.getX() + 0.5D, cp.getY(), cp.getZ() + 0.5D, -90.0F, 0.0F);
+        sp.fallDistance = 0.0F;
+        sp.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 60, 4, false, false));
+
+        if (data.getState() != PrologueSavedData.State.LOBBY && !data.hasClaimedKit(sp.getUUID())) {
+            TacticalLockerBlockEntity.grantRoleKit(sp, LockerRole.SOLO_OVERRIDE, data);
+            data.markKitClaimed(sp.getUUID(), PrologueSavedData.Role.SOLO_OVERRIDE);
+        } else if (data.getState() == PrologueSavedData.State.LOBBY) {
+            data.setWearingCryoSuit(sp.getUUID(), true);
+        }
+        syncAvatarFlags(sl, sp, data);
+        if (data.isCasePickedUp()) ensureSeedZeroCase(sp, data);
+        PrologueMeltdownDirector.emitLobbySync(sl, data);
+        PrologueMeltdownDirector.emitCraterVaultSync(sl, sp, data);
+    }
+
+    @SubscribeEvent
+    public void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer sp) || !(sp.level() instanceof ServerLevel sl)) return;
+        PrologueSavedData data = PrologueSavedData.get(sl);
+        if (!data.isActiveRun()) return;
+
+        int remaining = 0;
+        for (ServerPlayer other : getOnlineParticipants(sl, data)) {
+            if (!other.getUUID().equals(sp.getUUID())) remaining++;
+        }
+        if (remaining <= 1) {
+            data.setPartnerDisconnected(true);
+            data.setDeconBypassActive(true);
+            for (ServerPlayer other : getOnlineParticipants(sl, data)) {
+                if (!other.getUUID().equals(sp.getUUID())) {
+                    other.displayClientMessage(Component.translatable("message.basenexus.prologue.partner_dc_bypass"), false);
+                }
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onExplosionStart(ExplosionEvent.Start event) {
+        if (!(event.getLevel() instanceof ServerLevel sl)) return;
+        BlockPos expPos = BlockPos.containing(event.getExplosion().center());
+        if (PrologueSavedData.isInsideActiveSector01(sl, expPos)) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public void onBlockBreak(BlockEvent.BreakEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel sl)) return;
+        if (!(event.getPlayer() instanceof ServerPlayer sp) || sp.isCreative()) return;
+        BlockPos pos = event.getPos();
+        if (!PrologueSavedData.isInsideActiveSector01(sl, pos)) return;
+
+        PrologueSavedData data = PrologueSavedData.get(sl);
+        if (data.getDeconWeldBoltPositions().contains(pos)) {
+            sp.displayClientMessage(Component.translatable("message.basenexus.prologue.use_thermal_cutter"), true);
+            event.setCanceled(true);
+            return;
+        }
+        if (pos.equals(data.getSeedZeroPedestalPos())) {
+            event.setCanceled(true);
+            return;
+        }
+        BlockState state = event.getState();
+        if (state.is(Blocks.GLASS) || state.is(Blocks.LIGHT_BLUE_STAINED_GLASS) || state.is(Blocks.RED_STAINED_GLASS)
+                || state.is(Blocks.IRON_BLOCK) || state.is(Blocks.WHITE_CONCRETE) || state.is(Blocks.GRAY_CONCRETE)
+                || state.is(Blocks.DEEPSLATE_BRICKS) || state.is(Blocks.DEEPSLATE_TILES)
+                || state.is(BaseNexusMod.SHIELD_GATE_BLOCK.get())
+                || state.is(BaseNexusMod.PROLOGUE_BULKHEAD_DOOR_BLOCK.get())
+                || state.is(BaseNexusMod.DECON_CHAMBER_BLOCK.get())
+                || state.is(BaseNexusMod.CRYO_POD_BLOCK.get())
+                || state.is(BaseNexusMod.TACTICAL_LOCKER_BLOCK.get())) {
+            event.setCanceled(true);
+        }
+    }
+}

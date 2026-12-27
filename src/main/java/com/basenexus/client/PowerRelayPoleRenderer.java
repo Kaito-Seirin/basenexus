@@ -8,10 +8,12 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
+import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
 public class PowerRelayPoleRenderer extends GeoBlockRenderer<PowerRelayPoleBlockEntity> {
     public PowerRelayPoleRenderer(BlockEntityRendererProvider.Context ctx) {
         super(new PowerRelayPoleModel());
+        addRenderLayer(new AutoGlowingGeoLayer<>(this));
     }
 
     @Override

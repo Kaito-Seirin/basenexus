@@ -10,10 +10,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
+import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
 public class ArkBeaconRenderer extends GeoBlockRenderer<ArkBeaconBlockEntity> {
     public ArkBeaconRenderer(BlockEntityRendererProvider.Context ctx) {
         super(new ArkBeaconModel());
+        addRenderLayer(new AutoGlowingGeoLayer<>(this));
     }
 
     @Override

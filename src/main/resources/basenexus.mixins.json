@@ -4,7 +4,8 @@
   "package": "com.basenexus.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "RtsCameraMixin"
+    "RtsCameraMixin",
+    "AbstractClientPlayerCryoMixin"
   ],
   "injectors": {
     "defaultRequire": 1

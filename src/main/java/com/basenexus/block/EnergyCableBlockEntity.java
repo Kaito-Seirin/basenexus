@@ -411,8 +411,25 @@ public class EnergyCableBlockEntity extends BlockEntity {
         }
         if (sporeHazard && sl.random.nextFloat() < 0.12F) {
             be.setMyceliumInfected(true);
-            SelfDestructSequence.broadcastVoice(sl, pos, 48.0D, "basenexus.sd.voice.err_mycelium_cable");
+            broadcastMyceliumCableWarning(sl, pos);
         }
+    }
+
+    private static final java.util.Map<net.minecraft.resources.ResourceKey<Level>, Long> LAST_MYCELIUM_VOICE_TICK =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long MYCELIUM_VOICE_COOLDOWN_TICKS = 2400L; // 2 minutes per dimension
+
+    private static void broadcastMyceliumCableWarning(ServerLevel sl, BlockPos pos) {
+        if (com.basenexus.prologue.PrologueSavedData.isPrologueActive(sl)) {
+            return;
+        }
+        long now = sl.getGameTime();
+        Long last = LAST_MYCELIUM_VOICE_TICK.get(sl.dimension());
+        if (last != null && now - last < MYCELIUM_VOICE_COOLDOWN_TICKS && now >= last) {
+            return;
+        }
+        LAST_MYCELIUM_VOICE_TICK.put(sl.dimension(), now);
+        SelfDestructSequence.broadcastVoice(sl, pos, 48.0D, "basenexus.sd.voice.err_mycelium_cable");
     }
 
     private static boolean isMyceliumOrSporeBlock(BlockState bs) {

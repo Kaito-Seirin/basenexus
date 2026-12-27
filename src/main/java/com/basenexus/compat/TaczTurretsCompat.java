@@ -88,6 +88,18 @@ public final class TaczTurretsCompat {
 
     public static final String TAG_DESIGNATED_UNTIL = "basenexus_designated_until";
 
+    public enum TurretPriorityMode {
+        NEAREST,
+        AERIAL_FIRST,
+        SPORE_PRIORITY,
+        DESIGNATED_ONLY;
+
+        public static TurretPriorityMode fromIndex(int idx) {
+            TurretPriorityMode[] vals = values();
+            return vals[Math.floorMod(idx, vals.length)];
+        }
+    }
+
     public static void markLaserDesignated(LivingEntity target, ServerLevel sl, int durationTicks) {
         if (target == null || !target.isAlive()) return;
         target.getPersistentData().putLong(TAG_DESIGNATED_UNTIL, sl.getGameTime() + Math.max(20, durationTicks));
@@ -107,32 +119,76 @@ public final class TaczTurretsCompat {
     }
 
     public static double getThreatPriorityScore(net.minecraft.world.entity.Mob threat, BlockPos origin) {
-        double score = 0.0D;
-        if (isLaserDesignated(threat)) score += 1_000_000.0D;
+        return getThreatPriorityScore(threat, origin, TurretPriorityMode.SPORE_PRIORITY.ordinal());
+    }
+
+    public static double getThreatPriorityScore(net.minecraft.world.entity.Mob threat, BlockPos origin, int modeIdx) {
+        TurretPriorityMode mode = TurretPriorityMode.fromIndex(modeIdx);
+        boolean designated = isLaserDesignated(threat);
         boolean spore = ModIntegrations.isSporeEntity(threat);
         boolean aerial = isAerialThreat(threat);
-        if (spore && aerial) score += 500_000.0D;
-        else if (aerial) score += 250_000.0D;
-        else if (spore) score += 50_000.0D;
-        score += threat.getMaxHealth() * 100.0D;
         double distSq = threat.distanceToSqr(origin.getX() + 0.5D, origin.getY() + 0.5D, origin.getZ() + 0.5D);
-        score -= Math.min(10_000.0D, distSq);
+        double distPenalty = Math.min(10_000.0D, distSq);
+
+        if (mode == TurretPriorityMode.DESIGNATED_ONLY) {
+            return designated ? (1_000_000.0D - distPenalty) : Double.NEGATIVE_INFINITY;
+        }
+        double score = designated ? 1_000_000.0D : 0.0D;
+        switch (mode) {
+            case NEAREST -> score += -distPenalty * 10.0D + threat.getMaxHealth() * 5.0D;
+            case AERIAL_FIRST -> score += (aerial ? 600_000.0D : 0.0D) + (spore ? 100_000.0D : 0.0D) - distPenalty;
+            case SPORE_PRIORITY -> {
+                if (spore && aerial) score += 500_000.0D;
+                else if (aerial) score += 250_000.0D;
+                else if (spore) score += 50_000.0D;
+                score += threat.getMaxHealth() * 100.0D - distPenalty;
+            }
+            default -> {}
+        }
         return score;
     }
 
     @Nullable
     public static net.minecraft.world.entity.Mob selectPriorityThreat(List<? extends net.minecraft.world.entity.Mob> threats, BlockPos origin) {
+        return selectPriorityThreat(threats, origin, TurretPriorityMode.SPORE_PRIORITY.ordinal());
+    }
+
+    @Nullable
+    public static net.minecraft.world.entity.Mob selectPriorityThreat(List<? extends net.minecraft.world.entity.Mob> threats, BlockPos origin, int modeIdx) {
         net.minecraft.world.entity.Mob best = null;
         double bestScore = Double.NEGATIVE_INFINITY;
         for (net.minecraft.world.entity.Mob m : threats) {
             if (m == null || !m.isAlive()) continue;
-            double s = getThreatPriorityScore(m, origin);
-            if (s > bestScore) {
+            double s = getThreatPriorityScore(m, origin, modeIdx);
+            if (s > bestScore && Double.isFinite(s)) {
                 bestScore = s;
                 best = m;
             }
         }
         return best;
+    }
+
+    /**
+     * Summarizes friendly tacz_turrets within radius: [total, lowAmmo (<64), noFe (<=0 and no rotation)].
+     */
+    public static int[] summarizeTurrets(ServerLevel sl, BlockPos center, double radius, @Nullable BaseCoreBlockEntity core) {
+        ensureInit();
+        int[] stats = new int[]{0, 0, 0};
+        if (!available) return stats;
+        for (Entity e : sl.getEntitiesOfClass(Entity.class, new AABB(center).inflate(radius), turretClass::isInstance)) {
+            if (!e.isAlive()) continue;
+            if (core != null && !core.isEntityAlly(e)) continue;
+            stats[0]++;
+            try {
+                boolean hasGun = Boolean.TRUE.equals(mHasGun.invoke(e));
+                boolean infAmmo = Boolean.TRUE.equals(mHasInfiniteAmmo.invoke(e));
+                if (hasGun && !infAmmo && countTurretAmmo(e) < 64) stats[1]++;
+                Object esObj = mGetEnergyStorage.invoke(e);
+                boolean rot = Boolean.TRUE.equals(mHasRotation.invoke(e));
+                if (!rot && (!(esObj instanceof IEnergyStorage es) || es.getEnergyStored() <= 0)) stats[2]++;
+            } catch (Throwable ignored) {}
+        }
+        return stats;
     }
 
     /**

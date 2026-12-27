@@ -3,6 +3,8 @@ package com.basenexus.client;
 import com.basenexus.BaseNexusMod;
 import com.basenexus.block.BaseCoreBlockEntity;
 import com.basenexus.block.BaseCoreRegistry;
+import com.basenexus.block.InfectedCoreRegistry;
+import com.basenexus.block.OutpostNodeBlockEntity;
 import com.basenexus.block.ShieldGateBlockEntity;
 import com.basenexus.block.ShieldShapeHelper;
 import com.basenexus.config.BaseNexusConfig;
@@ -23,6 +25,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
 import software.bernie.geckolib.renderer.GeoRenderer;
 import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
@@ -44,6 +47,8 @@ public class BaseCoreRenderer extends GeoBlockRenderer<BaseCoreBlockEntity> {
             ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/core_damage_stage2.png"),
             ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/core_damage_stage3.png")
     };
+
+    private float lastCrystalYOffset = 0.0F;
 
     public BaseCoreRenderer(BlockEntityRendererProvider.Context ctx) {
         super(new BaseCoreModel());
@@ -86,20 +91,83 @@ public class BaseCoreRenderer extends GeoBlockRenderer<BaseCoreBlockEntity> {
     public void preRender(PoseStack poseStack, BaseCoreBlockEntity animatable, BakedGeoModel model,
                           MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender,
                           float partialTick, int packedLight, int packedOverlay, int colour) {
+        if (!isReRender) {
+            int tier = animatable.getTier();
+            model.getBone("crystal").ifPresent(b ->
+                    this.lastCrystalYOffset = (b.getPivotY() + b.getPosY()) / 16.0F - CoreBeamRenderHelper.getCrystalBaseY(tier));
+        }
         int safeLight = (packedLight & 0xFFFF) < 0x80 ? 0x00D000D0 : packedLight;
         super.preRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, safeLight, packedOverlay, colour);
+    }
+
+    @Override
+    public void renderRecursively(PoseStack poseStack, BaseCoreBlockEntity animatable, GeoBone bone,
+                                  RenderType renderType, MultiBufferSource bufferSource, VertexConsumer buffer,
+                                  boolean isReRender, float partialTick, int packedLight, int packedOverlay, int colour) {
+        int outColour = colour;
+        if (animatable.isEmergencyBlackoutMode()) {
+            int a = (colour >>> 24) & 0xFF;
+            float dim = "crystal".equals(bone.getName()) ? 0.22F : 0.34F;
+            int cr = Math.min(255, Math.round(((colour >>> 16) & 0xFF) * (dim + 0.08F)));
+            int cg = Math.round(((colour >>> 8) & 0xFF) * dim);
+            int cb = Math.round((colour & 0xFF) * (dim * 0.55F));
+            outColour = (a << 24) | (cr << 16) | (cg << 8) | cb;
+        } else if (animatable.isUpgrading() && "crystal".equals(bone.getName())) {
+            int a = (colour >>> 24) & 0xFF;
+            int cr = Math.round(((colour >>> 16) & 0xFF) * 0.62F);
+            int cg = Math.round(((colour >>> 8) & 0xFF) * 0.65F);
+            int cb = Math.round((colour & 0xFF) * 0.72F);
+            outColour = (a << 24) | (cr << 16) | (cg << 8) | cb;
+        }
+        super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer,
+                isReRender, partialTick, packedLight, packedOverlay, outColour);
+    }
+
+    private static float getScaffoldScaleForTier(int tier) {
+        return switch (tier) {
+            case 0 -> 1.00F;
+            case 1 -> 1.85F;
+            case 2 -> 2.00F;
+            case 3 -> 2.15F;
+            case 4 -> 2.50F;
+            default -> 3.00F;
+        };
     }
 
     @Override
     public void defaultRender(PoseStack poseStack, BaseCoreBlockEntity animatable, MultiBufferSource bufferSource,
                               RenderType renderType, VertexConsumer buffer, float yaw, float partialTick, int packedLight) {
         int safeLight = (packedLight & 0xFFFF) < 0x80 ? 0x00D000D0 : packedLight;
+        this.lastCrystalYOffset = 0.0F;
         poseStack.pushPose();
-        if (animatable.getTier() >= 1) {
+        int tier = animatable.getTier();
+        if (tier >= 1) {
             poseStack.translate(0.0D, -1.0D, 0.0D);
         }
         super.defaultRender(poseStack, animatable, bufferSource, renderType, buffer, yaw, partialTick, safeLight);
+
+        boolean upgrading = animatable.isUpgrading() && !animatable.isDestroyed();
+        if (upgrading) {
+            int totalTicks = animatable.getUpgradeTotalTicks();
+            int remainingTicks = animatable.getUpgradeTicksRemaining();
+            float progress01 = totalTicks > 0
+                    ? Math.max(0.0F, Math.min(1.0F, 1.0F - (remainingTicks / (float) totalTicks)))
+                    : 0.0F;
+            float scaffoldScale = getScaffoldScaleForTier(tier);
+            UpgradeScaffoldRenderer.renderOver(poseStack, bufferSource, safeLight, OverlayTexture.NO_OVERLAY,
+                    partialTick, scaffoldScale, scaffoldScale, progress01);
+        }
+
         if (animatable.isInoperable() || RenderLodHelper.getLodTier(animatable.getBlockPos()) >= 1) {
+            poseStack.popPose();
+            return;
+        }
+
+        // Dark Emergency Blackout Mode (0 FE -> dim amber beacons only)
+        if (animatable.isEmergencyBlackoutMode()) {
+            float time = (System.currentTimeMillis() % 100000L) / 1000.0F;
+            float beaconPulse = 0.25F + 0.75F * Math.max(0.0F, (float) Math.sin(time * 2.8F));
+            renderBlackoutBeacons(poseStack, bufferSource, tier, beaconPulse);
             poseStack.popPose();
             return;
         }
@@ -118,9 +186,19 @@ public class BaseCoreRenderer extends GeoBlockRenderer<BaseCoreBlockEntity> {
         float r = ((color >> 16) & 0xFF) / 255.0F;
         float g = ((color >> 8) & 0xFF) / 255.0F;
         float b = (color & 0xFF) / 255.0F;
+        float powerMul = Math.max(0.0F, Math.min(1.0F, animatable.getPowerMultiplier()));
+        if (upgrading && !sdActive) {
+            float dim = 0.58F + 0.42F * powerMul;
+            r *= dim;
+            g *= dim;
+            b *= dim;
+        }
         float time = (System.currentTimeMillis() % 100000L) / 1000.0F;
         float alpha = (sdActive ? (0.38F + sdBeat * 0.36F) : (animatable.hasModule(com.basenexus.item.BaseModuleItem.ModuleType.OVERDRIVE) ? 0.34F : 0.20F))
                 + 0.06F * (float) Math.sin(time * 3.5F);
+        if (upgrading && !sdActive) {
+            alpha *= (0.55F + 0.45F * powerMul);
+        }
         float beamHalf = animatable.hasModule(com.basenexus.item.BaseModuleItem.ModuleType.OVERDRIVE) ? 0.22F : 0.14F;
         float y0 = animatable.getTier() == 0 ? 0.82F : (animatable.getTier() >= 4 ? 1.35F : 1.00F);
         float y1 = animatable.getTier() == 0 ? 1.62F : (animatable.getTier() >= 5 ? 3.85F : (animatable.getTier() == 4 ? 3.15F : 2.50F));
@@ -245,48 +323,79 @@ public class BaseCoreRenderer extends GeoBlockRenderer<BaseCoreBlockEntity> {
             vc.addVertex(pose.pose(), ix1, haloY, iz1).setColor(r, g, b, alpha * 0.85F).setUv(0.0F, 1.0F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(pose, 0, 1, 0);
         }
 
-        // 3. Energy arcs/beams between crystal & stabilizer towers / pylons (8 pylons on T5!)
-        float crystalCenterY = (y0 + y1) * 0.50F;
-        int tier = animatable.getTier();
-        float[][] targets;
-        if (tier >= 5) {
-            targets = new float[][]{
-                    {0.95F, 2.85F, 0.95F}, {-0.95F, 2.85F, 0.95F}, {0.95F, 2.85F, -0.95F}, {-0.95F, 2.85F, -0.95F},
-                    {2.05F, 2.15F, 0.0F}, {-2.05F, 2.15F, 0.0F}, {0.0F, 2.15F, 2.05F}, {0.0F, 2.15F, -2.05F}
-            };
-        } else if (tier >= 1) {
-            float py = tier >= 4 ? 2.35F : 1.55F;
-            targets = new float[][]{
-                    {0.85F, py, 0.85F}, {-0.85F, py, 0.85F}, {0.85F, py, -0.85F}, {-0.85F, py, -0.85F}
-            };
-        } else {
-            targets = new float[][]{
-                    {0.42F, 0.72F, 0.42F}, {-0.42F, 0.72F, 0.42F}, {0.42F, 0.72F, -0.42F}, {-0.42F, 0.72F, -0.42F}
-            };
+        // 3. Stabilizer energy beams (crossed perpendicular quads, additive, zero X-seams)
+        float timeTicks = gameTime + partialTick;
+        float beamAlpha = sdActive ? (0.85F + sdBeat * 0.15F) : (upgrading ? (0.52F + 0.48F * powerMul) : 1.0F);
+        CoreBeamRenderHelper.drawStabilizerBeams(
+                poseStack, bufferSource, tier, this.lastCrystalYOffset,
+                r, g, b, beamAlpha, timeTicks
+        );
+
+        // 4. Electric overload arcs (>85% load / Overdrive / Overloaded)
+        if (animatable.isOverloadArcActive()) {
+            VertexConsumer arcVc = bufferSource.getBuffer(SHIELD_DOME_TYPE);
+            renderOverloadArcs(arcVc, pose, tier, y0, y1, time, animatable.isOverdriveSiege() || animatable.getLoadPercent() > 95);
         }
-        int arcSegs = 2;
-        float arcHalfW = beamHalf * 0.26F;
-        for (int ti = 0; ti < targets.length; ti++) {
-            float tx = targets[ti][0];
-            float ty = targets[ti][1];
-            float tz = targets[ti][2];
-            for (int s = 0; s < arcSegs; s++) {
-                float f0 = (float) s / arcSegs;
-                float f1 = (float) (s + 1) / arcSegs;
-                float j0 = (s == 0 || s == arcSegs) ? 0.0F : 0.06F * (float) Math.sin(time * 9.0F + ti * 1.7F + s * 2.1F);
-                float j1 = (s + 1 == arcSegs) ? 0.0F : 0.06F * (float) Math.sin(time * 9.0F + ti * 1.7F + (s + 1) * 2.1F);
-                float ax0 = tx * f0;
-                float ay0 = crystalCenterY + (ty - crystalCenterY) * f0 + j0;
-                float az0 = tz * f0;
-                float ax1 = tx * f1;
-                float ay1 = crystalCenterY + (ty - crystalCenterY) * f1 + j1;
-                float az1 = tz * f1;
-                drawContourRib(vc, pose, ax0, ay0, az0, ax1, ay1, az1,
-                        arcHalfW, r, g, b, Math.min(0.95F, alpha * 2.4F), (time * 0.6F + f0) % 1.0F);
+        poseStack.popPose();
+        poseStack.popPose();
+    }
+
+    private static void renderBlackoutBeacons(PoseStack poseStack, MultiBufferSource bufferSource, int tier, float pulse) {
+        poseStack.pushPose();
+        poseStack.translate(0.5D, 0.0D, 0.5D);
+        VertexConsumer vc = bufferSource.getBuffer(SHIELD_DOME_TYPE);
+        PoseStack.Pose pose = poseStack.last();
+        float span = tier >= 5 ? 1.85F : (tier >= 1 ? 1.05F : 0.42F);
+        float yBase = tier >= 1 ? 1.15F : 0.92F;
+        float rad = 0.08F + 0.05F * pulse;
+        float alpha = 0.35F + 0.48F * pulse;
+        float[][] offsets = {{-span, -span}, {span, -span}, {span, span}, {-span, span}};
+        for (float[] o : offsets) {
+            float ox = o[0];
+            float oz = o[1];
+            vc.addVertex(pose.pose(), ox - rad, yBase, oz).setColor(1.0F, 0.52F, 0.08F, alpha).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(pose, 0, 0, 1);
+            vc.addVertex(pose.pose(), ox + rad, yBase, oz).setColor(1.0F, 0.52F, 0.08F, alpha).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(pose, 0, 0, 1);
+            vc.addVertex(pose.pose(), ox + rad, yBase + rad * 2.0F, oz).setColor(1.0F, 0.62F, 0.14F, alpha).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(pose, 0, 0, 1);
+            vc.addVertex(pose.pose(), ox - rad, yBase + rad * 2.0F, oz).setColor(1.0F, 0.62F, 0.14F, alpha).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(pose, 0, 0, 1);
+            vc.addVertex(pose.pose(), ox, yBase, oz - rad).setColor(1.0F, 0.52F, 0.08F, alpha).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(pose, 1, 0, 0);
+            vc.addVertex(pose.pose(), ox, yBase, oz + rad).setColor(1.0F, 0.52F, 0.08F, alpha).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(pose, 1, 0, 0);
+            vc.addVertex(pose.pose(), ox, yBase + rad * 2.0F, oz + rad).setColor(1.0F, 0.62F, 0.14F, alpha).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(pose, 1, 0, 0);
+            vc.addVertex(pose.pose(), ox, yBase + rad * 2.0F, oz - rad).setColor(1.0F, 0.62F, 0.14F, alpha).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(pose, 1, 0, 0);
+        }
+        poseStack.popPose();
+    }
+
+    private static void renderOverloadArcs(VertexConsumer vc, PoseStack.Pose pose, int tier,
+                                           float y0, float y1, float time, boolean severe) {
+        int arcCount = severe ? 4 : 2;
+        int segs = 6;
+        float span = tier >= 5 ? 1.80F : (tier >= 1 ? 1.05F : 0.45F);
+        float halfW = severe ? 0.042F : 0.030F;
+        float r = severe ? 1.0F : 0.65F;
+        float g = severe ? 0.72F : 0.92F;
+        float b = severe ? 0.25F : 1.0F;
+        int seed = (int) (time * 18.0F);
+        for (int a = 0; a < arcCount; a++) {
+            float angle = (float) ((Math.PI * 2.0D * a) / arcCount) + time * 1.1F;
+            float sx = (float) Math.cos(angle) * span;
+            float sz = (float) Math.sin(angle) * span;
+            float sy = y0 + 0.15F;
+            float ex = 0.0F;
+            float ey = (y0 + y1) * 0.62F + (a % 2 == 0 ? 0.15F : -0.15F);
+            float ez = 0.0F;
+            float px = sx, py = sy, pz = sz;
+            for (int s = 1; s <= segs; s++) {
+                float t = s / (float) segs;
+                float jh = s == segs ? 0.0F : (quadFractureHash(seed * 31 + a * 13 + s * 7) - 0.5F) * 0.42F;
+                float jv = s == segs ? 0.0F : (quadFractureHash(seed * 17 + a * 29 + s * 11) - 0.5F) * 0.36F;
+                float nx = sx + (ex - sx) * t + jh;
+                float ny = sy + (ey - sy) * t + jv;
+                float nz = sz + (ez - sz) * t - jh * 0.8F;
+                float alpha = 0.65F + 0.30F * (float) Math.sin(time * 32.0F + s + a);
+                drawContourRib(vc, pose, px, py, pz, nx, ny, nz, halfW, r, g, b, alpha, t);
+                px = nx; py = ny; pz = nz;
             }
         }
-        poseStack.popPose();
-        poseStack.popPose();
     }
 
     @Override
@@ -314,7 +423,8 @@ public class BaseCoreRenderer extends GeoBlockRenderer<BaseCoreBlockEntity> {
         if (mc.level == null || !BaseNexusConfig.RENDER_SHIELD_DOME.get()) return;
 
         List<BaseCoreBlockEntity> cores = BaseCoreRegistry.getCores(mc.level);
-        if (cores.isEmpty()) return;
+        List<OutpostNodeBlockEntity> outposts = InfectedCoreRegistry.getOutpostNodes(mc.level);
+        if (cores.isEmpty() && outposts.isEmpty()) return;
 
         List<ShieldGateBlockEntity> gates = BaseCoreRegistry.getGates(mc.level);
         PoseStack poseStack = event.getPoseStack();
@@ -388,11 +498,24 @@ public class BaseCoreRenderer extends GeoBlockRenderer<BaseCoreBlockEntity> {
                             alpha = Math.min(0.96F, 0.65F + beatPulse * 0.24F);
                         }
                     } else if (stealth) {
+                        // Emerald stealth tint
                         domeType = SHIELD_STEALTH_TYPE;
-                        r *= 0.42F;
-                        g = Math.min(1.0F, g * 0.85F + 0.10F);
-                        b = Math.max(b, 0.90F);
-                        alpha = isAlly ? (0.26F + 0.05F * (float) Math.sin(time * 4.0F)) : 0.07F;
+                        r = 0.16F;
+                        g = 0.88F;
+                        b = 0.56F;
+                        alpha = isAlly ? (0.28F + 0.06F * (float) Math.sin(time * 4.0F)) : 0.07F;
+                    } else if (shieldFrac < 0.25F || core.isOverloaded()) {
+                        // Crimson breach / critical alert
+                        r = 1.0F;
+                        g = 0.18F + 0.08F * (float) Math.sin(time * 7.0F);
+                        b = 0.23F;
+                        alpha = Math.min(0.92F, pulse + 0.12F);
+                    } else if (core.isSiegeMode() || core.getOverheatProgress() >= 60.0F) {
+                        // Amber heat / siege state
+                        float blend = core.isSiegeMode() ? 0.75F : Math.min(1.0F, (core.getOverheatProgress() - 60.0F) / 40.0F);
+                        r = r + (1.0F - r) * blend;
+                        g = g + (0.69F - g) * blend;
+                        b = b + (0.125F - b) * blend;
                     }
 
                     int shapeMode = core.getShieldShapeMode();
@@ -419,6 +542,21 @@ public class BaseCoreRenderer extends GeoBlockRenderer<BaseCoreBlockEntity> {
             }
 
 
+        }
+
+        for (OutpostNodeBlockEntity node : outposts) {
+            if (!node.isMiniShieldActive()) continue;
+            BlockPos np = node.getBlockPos();
+            if (np.distToCenterSqr(cam.x, cam.y, cam.z) > 160.0D * 160.0D) continue;
+            float miniR = node.getMiniShieldRadius();
+            boolean blackout = node.isBlackoutMode();
+            float nr = blackout ? 1.0F : 0.18F;
+            float ng = blackout ? 0.62F : 0.86F;
+            float nb = blackout ? 0.12F : 1.0F;
+            float na = blackout ? 0.28F : (0.42F + 0.06F * (float) Math.sin(time * 2.2F));
+            renderSeamlessSphere(poseStack, bufferSource, SHIELD_DOME_TYPE, np, cam, miniR,
+                    nr, ng, nb, na, 16, 10, uvScrollU, uvScrollV, List.of(), 1.0F, 0.0F);
+            drewNormal = true;
         }
 
         if (drewNormal) {

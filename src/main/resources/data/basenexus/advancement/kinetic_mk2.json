@@ -1,0 +1,14 @@
+{
+  "parent": "basenexus:tier_1_online",
+  "display": {
+    "icon": { "id": "basenexus:kinetic_expander_card" },
+    "title": { "translate": "advancement.basenexus.kinetic_mk2.title" },
+    "description": { "translate": "advancement.basenexus.kinetic_mk2.desc" },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

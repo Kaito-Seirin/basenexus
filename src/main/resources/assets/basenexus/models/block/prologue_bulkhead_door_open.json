@@ -1,0 +1,33 @@
+{
+  "textures": {
+    "trim": "minecraft:block/iron_block",
+    "stripe": "minecraft:block/yellow_concrete",
+    "particle": "minecraft:block/deepslate_tiles"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 2],
+      "to": [2, 16, 14],
+      "faces": {
+        "north": { "uv": [0, 0, 2, 16], "texture": "#trim" },
+        "south": { "uv": [0, 0, 2, 16], "texture": "#trim" },
+        "east":  { "uv": [2, 0, 14, 16], "texture": "#stripe" },
+        "west":  { "uv": [2, 0, 14, 16], "texture": "#trim" },
+        "up":    { "uv": [0, 2, 2, 14], "texture": "#trim" },
+        "down":  { "uv": [0, 2, 2, 14], "texture": "#trim" }
+      }
+    },
+    {
+      "from": [14, 0, 2],
+      "to": [16, 16, 14],
+      "faces": {
+        "north": { "uv": [14, 0, 16, 16], "texture": "#trim" },
+        "south": { "uv": [14, 0, 16, 16], "texture": "#trim" },
+        "east":  { "uv": [2, 0, 14, 16], "texture": "#trim" },
+        "west":  { "uv": [2, 0, 14, 16], "texture": "#stripe" },
+        "up":    { "uv": [14, 2, 16, 14], "texture": "#trim" },
+        "down":  { "uv": [14, 2, 16, 14], "texture": "#trim" }
+      }
+    }
+  ]
+}

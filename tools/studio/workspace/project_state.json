@@ -1,0 +1,5635 @@
+{
+  "version": 1,
+  "savedAt": "2026-12-26T10:02:28.874Z",
+  "model": {
+    "name": "base_core",
+    "textureWidth": 256,
+    "textureHeight": 256,
+    "textureSlots": [
+      {
+        "id": "slot_base",
+        "name": "core_base",
+        "filename": "core_base.png",
+        "width": 256,
+        "height": 256,
+        "hasGlow": false
+      },
+      {
+        "id": "slot_crystal",
+        "name": "core_crystal",
+        "filename": "core_crystal.png",
+        "width": 64,
+        "height": 64,
+        "hasGlow": true
+      },
+      {
+        "id": "slot_emissive",
+        "name": "core_emissive",
+        "filename": "core_emissive.png",
+        "width": 64,
+        "height": 64,
+        "hasGlow": true
+      }
+    ],
+    "bones": [
+      {
+        "id": "foundation",
+        "name": "foundation",
+        "parent": null,
+        "tier": 0,
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "visible": true,
+        "textureSlotId": "slot_base"
+      },
+      {
+        "id": "crystal_core",
+        "name": "crystal_core",
+        "parent": "foundation",
+        "tier": 0,
+        "pivot": [
+          0,
+          24,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "visible": true,
+        "textureSlotId": "slot_crystal"
+      },
+      {
+        "id": "ports",
+        "name": "ports",
+        "parent": "foundation",
+        "tier": 0,
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "visible": true,
+        "textureSlotId": "slot_base"
+      },
+      {
+        "id": "pylons",
+        "name": "pylons",
+        "parent": "foundation",
+        "tier": 1,
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "visible": true,
+        "textureSlotId": "slot_base"
+      },
+      {
+        "id": "ring_t1",
+        "name": "ring_t1",
+        "parent": "foundation",
+        "tier": 1,
+        "pivot": [
+          0,
+          23,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "visible": true,
+        "textureSlotId": "slot_emissive"
+      },
+      {
+        "id": "ring_t2",
+        "name": "ring_t2",
+        "parent": "foundation",
+        "tier": 2,
+        "pivot": [
+          0,
+          27,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "visible": true,
+        "textureSlotId": "slot_emissive"
+      },
+      {
+        "id": "armor_t3",
+        "name": "armor_t3",
+        "parent": "foundation",
+        "tier": 3,
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "visible": true,
+        "textureSlotId": "slot_base"
+      },
+      {
+        "id": "conduits_t4",
+        "name": "conduits_t4",
+        "parent": "foundation",
+        "tier": 4,
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "visible": true,
+        "textureSlotId": "slot_base"
+      },
+      {
+        "id": "crown_t5",
+        "name": "crown_t5",
+        "parent": "foundation",
+        "tier": 5,
+        "pivot": [
+          0,
+          40,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "visible": true,
+        "textureSlotId": "slot_base"
+      },
+      {
+        "id": "bone_63",
+        "name": "bone_10",
+        "parent": "crystal_core",
+        "tier": 0,
+        "pivot": [
+          0,
+          12,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "visible": true,
+        "textureSlotId": "slot_crystal"
+      },
+      {
+        "id": "bone_65",
+        "name": "bone_11",
+        "parent": "crystal_core",
+        "tier": 0,
+        "pivot": [
+          0,
+          12,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "visible": true,
+        "textureSlotId": "slot_crystal"
+      }
+    ],
+    "cuboids": [
+      {
+        "id": "cube_2",
+        "name": "base_slab",
+        "boneId": "foundation",
+        "tier": 0,
+        "origin": [
+          -22,
+          0,
+          -22
+        ],
+        "size": [
+          44,
+          4,
+          44
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "steel_4688",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              67,
+              79
+            ],
+            "uv_size": [
+              44,
+              4
+            ]
+          },
+          "south": {
+            "uv": [
+              112,
+              79
+            ],
+            "uv_size": [
+              44,
+              4
+            ]
+          },
+          "east": {
+            "uv": [
+              157,
+              79
+            ],
+            "uv_size": [
+              44,
+              4
+            ]
+          },
+          "west": {
+            "uv": [
+              202,
+              79
+            ],
+            "uv_size": [
+              44,
+              4
+            ]
+          },
+          "up": {
+            "uv": [
+              1,
+              1
+            ],
+            "uv_size": [
+              44,
+              44
+            ]
+          },
+          "down": {
+            "uv": [
+              46,
+              1
+            ],
+            "uv_size": [
+              44,
+              44
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_3",
+        "name": "mid_plinth",
+        "boneId": "foundation",
+        "tier": 0,
+        "origin": [
+          -18,
+          4,
+          -18
+        ],
+        "size": [
+          36,
+          4,
+          36
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              1,
+              86
+            ],
+            "uv_size": [
+              36,
+              4
+            ]
+          },
+          "south": {
+            "uv": [
+              38,
+              86
+            ],
+            "uv_size": [
+              36,
+              4
+            ]
+          },
+          "east": {
+            "uv": [
+              75,
+              86
+            ],
+            "uv_size": [
+              36,
+              4
+            ]
+          },
+          "west": {
+            "uv": [
+              112,
+              86
+            ],
+            "uv_size": [
+              36,
+              4
+            ]
+          },
+          "up": {
+            "uv": [
+              91,
+              1
+            ],
+            "uv_size": [
+              36,
+              36
+            ]
+          },
+          "down": {
+            "uv": [
+              128,
+              1
+            ],
+            "uv_size": [
+              36,
+              36
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_4",
+        "name": "upper_plinth",
+        "boneId": "foundation",
+        "tier": 0,
+        "origin": [
+          -12,
+          8,
+          -12
+        ],
+        "size": [
+          24,
+          3,
+          24
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "steel_4688",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              189,
+              86
+            ],
+            "uv_size": [
+              24,
+              3
+            ]
+          },
+          "south": {
+            "uv": [
+              214,
+              86
+            ],
+            "uv_size": [
+              24,
+              3
+            ]
+          },
+          "east": {
+            "uv": [
+              1,
+              91
+            ],
+            "uv_size": [
+              24,
+              3
+            ]
+          },
+          "west": {
+            "uv": [
+              26,
+              91
+            ],
+            "uv_size": [
+              24,
+              3
+            ]
+          },
+          "up": {
+            "uv": [
+              177,
+              1
+            ],
+            "uv_size": [
+              24,
+              24
+            ]
+          },
+          "down": {
+            "uv": [
+              202,
+              1
+            ],
+            "uv_size": [
+              24,
+              24
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_5",
+        "name": "emitter_pedestal",
+        "boneId": "foundation",
+        "tier": 0,
+        "origin": [
+          -7,
+          11,
+          -7
+        ],
+        "size": [
+          14,
+          3,
+          14
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              51,
+              91
+            ],
+            "uv_size": [
+              14,
+              3
+            ]
+          },
+          "south": {
+            "uv": [
+              66,
+              91
+            ],
+            "uv_size": [
+              14,
+              3
+            ]
+          },
+          "east": {
+            "uv": [
+              81,
+              91
+            ],
+            "uv_size": [
+              14,
+              3
+            ]
+          },
+          "west": {
+            "uv": [
+              96,
+              91
+            ],
+            "uv_size": [
+              14,
+              3
+            ]
+          },
+          "up": {
+            "uv": [
+              227,
+              1
+            ],
+            "uv_size": [
+              14,
+              14
+            ]
+          },
+          "down": {
+            "uv": [
+              1,
+              46
+            ],
+            "uv_size": [
+              14,
+              14
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_6",
+        "name": "emitter_trim",
+        "boneId": "foundation",
+        "tier": 0,
+        "origin": [
+          -5,
+          14,
+          -5
+        ],
+        "size": [
+          10,
+          1,
+          10
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "emissive",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              52,
+              104
+            ],
+            "uv_size": [
+              10,
+              1
+            ]
+          },
+          "south": {
+            "uv": [
+              63,
+              104
+            ],
+            "uv_size": [
+              10,
+              1
+            ]
+          },
+          "east": {
+            "uv": [
+              74,
+              104
+            ],
+            "uv_size": [
+              10,
+              1
+            ]
+          },
+          "west": {
+            "uv": [
+              85,
+              104
+            ],
+            "uv_size": [
+              10,
+              1
+            ]
+          },
+          "up": {
+            "uv": [
+              128,
+              46
+            ],
+            "uv_size": [
+              10,
+              10
+            ]
+          },
+          "down": {
+            "uv": [
+              139,
+              46
+            ],
+            "uv_size": [
+              10,
+              10
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_7",
+        "name": "core_crystal_main",
+        "boneId": "crystal_core",
+        "tier": 0,
+        "origin": [
+          -4,
+          19,
+          -4
+        ],
+        "size": [
+          8,
+          10,
+          8
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          45,
+          0
+        ],
+        "pivot": [
+          0,
+          24,
+          0
+        ],
+        "material": "crystal",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              1,
+              1
+            ],
+            "uv_size": [
+              8,
+              10
+            ]
+          },
+          "south": {
+            "uv": [
+              10,
+              1
+            ],
+            "uv_size": [
+              8,
+              10
+            ]
+          },
+          "east": {
+            "uv": [
+              19,
+              1
+            ],
+            "uv_size": [
+              8,
+              10
+            ]
+          },
+          "west": {
+            "uv": [
+              28,
+              1
+            ],
+            "uv_size": [
+              8,
+              10
+            ]
+          },
+          "up": {
+            "uv": [
+              37,
+              1
+            ],
+            "uv_size": [
+              8,
+              8
+            ]
+          },
+          "down": {
+            "uv": [
+              46,
+              1
+            ],
+            "uv_size": [
+              8,
+              8
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_8",
+        "name": "core_crystal_tilt",
+        "boneId": "crystal_core",
+        "tier": 0,
+        "origin": [
+          -3.5,
+          20.5,
+          -3.5
+        ],
+        "size": [
+          7,
+          7,
+          7
+        ],
+        "inflate": 0,
+        "rotation": [
+          35,
+          0,
+          35
+        ],
+        "pivot": [
+          0,
+          24,
+          0
+        ],
+        "material": "crystal",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              46,
+              12
+            ],
+            "uv_size": [
+              7,
+              7
+            ]
+          },
+          "south": {
+            "uv": [
+              54,
+              12
+            ],
+            "uv_size": [
+              7,
+              7
+            ]
+          },
+          "east": {
+            "uv": [
+              1,
+              21
+            ],
+            "uv_size": [
+              7,
+              7
+            ]
+          },
+          "west": {
+            "uv": [
+              9,
+              21
+            ],
+            "uv_size": [
+              7,
+              7
+            ]
+          },
+          "up": {
+            "uv": [
+              17,
+              21
+            ],
+            "uv_size": [
+              7,
+              7
+            ]
+          },
+          "down": {
+            "uv": [
+              25,
+              21
+            ],
+            "uv_size": [
+              7,
+              7
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_9",
+        "name": "core_seed_glow",
+        "boneId": "crystal_core",
+        "tier": 0,
+        "origin": [
+          -2,
+          22,
+          -2
+        ],
+        "size": [
+          4,
+          4,
+          4
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          45,
+          0
+        ],
+        "pivot": [
+          0,
+          24,
+          0
+        ],
+        "material": "emissive",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              33,
+              21
+            ],
+            "uv_size": [
+              4,
+              4
+            ]
+          },
+          "south": {
+            "uv": [
+              38,
+              21
+            ],
+            "uv_size": [
+              4,
+              4
+            ]
+          },
+          "east": {
+            "uv": [
+              43,
+              21
+            ],
+            "uv_size": [
+              4,
+              4
+            ]
+          },
+          "west": {
+            "uv": [
+              48,
+              21
+            ],
+            "uv_size": [
+              4,
+              4
+            ]
+          },
+          "up": {
+            "uv": [
+              53,
+              21
+            ],
+            "uv_size": [
+              4,
+              4
+            ]
+          },
+          "down": {
+            "uv": [
+              58,
+              21
+            ],
+            "uv_size": [
+              4,
+              4
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_10",
+        "name": "socket_fe_in",
+        "boneId": "ports",
+        "tier": 0,
+        "origin": [
+          -4,
+          2,
+          -24
+        ],
+        "size": [
+          8,
+          6,
+          3
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "steel_4688",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              96,
+              70
+            ],
+            "uv_size": [
+              8,
+              6
+            ]
+          },
+          "south": {
+            "uv": [
+              105,
+              70
+            ],
+            "uv_size": [
+              8,
+              6
+            ]
+          },
+          "east": {
+            "uv": [
+              15,
+              79
+            ],
+            "uv_size": [
+              3,
+              6
+            ]
+          },
+          "west": {
+            "uv": [
+              19,
+              79
+            ],
+            "uv_size": [
+              3,
+              6
+            ]
+          },
+          "up": {
+            "uv": [
+              111,
+              91
+            ],
+            "uv_size": [
+              8,
+              3
+            ]
+          },
+          "down": {
+            "uv": [
+              120,
+              91
+            ],
+            "uv_size": [
+              8,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_11",
+        "name": "socket_fe_out",
+        "boneId": "ports",
+        "tier": 0,
+        "origin": [
+          -4,
+          2,
+          21
+        ],
+        "size": [
+          8,
+          6,
+          3
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "steel_4688",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              114,
+              70
+            ],
+            "uv_size": [
+              8,
+              6
+            ]
+          },
+          "south": {
+            "uv": [
+              123,
+              70
+            ],
+            "uv_size": [
+              8,
+              6
+            ]
+          },
+          "east": {
+            "uv": [
+              23,
+              79
+            ],
+            "uv_size": [
+              3,
+              6
+            ]
+          },
+          "west": {
+            "uv": [
+              27,
+              79
+            ],
+            "uv_size": [
+              3,
+              6
+            ]
+          },
+          "up": {
+            "uv": [
+              129,
+              91
+            ],
+            "uv_size": [
+              8,
+              3
+            ]
+          },
+          "down": {
+            "uv": [
+              138,
+              91
+            ],
+            "uv_size": [
+              8,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_12",
+        "name": "socket_cable",
+        "boneId": "ports",
+        "tier": 0,
+        "origin": [
+          21,
+          2,
+          -4
+        ],
+        "size": [
+          3,
+          6,
+          8
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              31,
+              79
+            ],
+            "uv_size": [
+              3,
+              6
+            ]
+          },
+          "south": {
+            "uv": [
+              35,
+              79
+            ],
+            "uv_size": [
+              3,
+              6
+            ]
+          },
+          "east": {
+            "uv": [
+              132,
+              70
+            ],
+            "uv_size": [
+              8,
+              6
+            ]
+          },
+          "west": {
+            "uv": [
+              141,
+              70
+            ],
+            "uv_size": [
+              8,
+              6
+            ]
+          },
+          "up": {
+            "uv": [
+              8,
+              70
+            ],
+            "uv_size": [
+              3,
+              8
+            ]
+          },
+          "down": {
+            "uv": [
+              12,
+              70
+            ],
+            "uv_size": [
+              3,
+              8
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_13",
+        "name": "socket_net",
+        "boneId": "ports",
+        "tier": 0,
+        "origin": [
+          -24,
+          2,
+          -4
+        ],
+        "size": [
+          3,
+          6,
+          8
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              39,
+              79
+            ],
+            "uv_size": [
+              3,
+              6
+            ]
+          },
+          "south": {
+            "uv": [
+              43,
+              79
+            ],
+            "uv_size": [
+              3,
+              6
+            ]
+          },
+          "east": {
+            "uv": [
+              150,
+              70
+            ],
+            "uv_size": [
+              8,
+              6
+            ]
+          },
+          "west": {
+            "uv": [
+              159,
+              70
+            ],
+            "uv_size": [
+              8,
+              6
+            ]
+          },
+          "up": {
+            "uv": [
+              16,
+              70
+            ],
+            "uv_size": [
+              3,
+              8
+            ]
+          },
+          "down": {
+            "uv": [
+              20,
+              70
+            ],
+            "uv_size": [
+              3,
+              8
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_14",
+        "name": "socket_fluid",
+        "boneId": "ports",
+        "tier": 0,
+        "origin": [
+          11,
+          2,
+          -23
+        ],
+        "size": [
+          6,
+          5,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "emissive",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              47,
+              79
+            ],
+            "uv_size": [
+              6,
+              5
+            ]
+          },
+          "south": {
+            "uv": [
+              54,
+              79
+            ],
+            "uv_size": [
+              6,
+              5
+            ]
+          },
+          "east": {
+            "uv": [
+              61,
+              79
+            ],
+            "uv_size": [
+              2,
+              5
+            ]
+          },
+          "west": {
+            "uv": [
+              64,
+              79
+            ],
+            "uv_size": [
+              2,
+              5
+            ]
+          },
+          "up": {
+            "uv": [
+              56,
+              101
+            ],
+            "uv_size": [
+              6,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              63,
+              101
+            ],
+            "uv_size": [
+              6,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_15",
+        "name": "pylon_nw_base",
+        "boneId": "pylons",
+        "tier": 1,
+        "origin": [
+          -19,
+          4,
+          -19
+        ],
+        "size": [
+          6,
+          8,
+          6
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "steel_4688",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              146,
+              61
+            ],
+            "uv_size": [
+              6,
+              8
+            ]
+          },
+          "south": {
+            "uv": [
+              153,
+              61
+            ],
+            "uv_size": [
+              6,
+              8
+            ]
+          },
+          "east": {
+            "uv": [
+              160,
+              61
+            ],
+            "uv_size": [
+              6,
+              8
+            ]
+          },
+          "west": {
+            "uv": [
+              167,
+              61
+            ],
+            "uv_size": [
+              6,
+              8
+            ]
+          },
+          "up": {
+            "uv": [
+              168,
+              70
+            ],
+            "uv_size": [
+              6,
+              6
+            ]
+          },
+          "down": {
+            "uv": [
+              175,
+              70
+            ],
+            "uv_size": [
+              6,
+              6
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_16",
+        "name": "pylon_nw_shaft",
+        "boneId": "pylons",
+        "tier": 1,
+        "origin": [
+          -18,
+          12,
+          -18
+        ],
+        "size": [
+          4,
+          14,
+          4
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              16,
+              46
+            ],
+            "uv_size": [
+              4,
+              14
+            ]
+          },
+          "south": {
+            "uv": [
+              21,
+              46
+            ],
+            "uv_size": [
+              4,
+              14
+            ]
+          },
+          "east": {
+            "uv": [
+              26,
+              46
+            ],
+            "uv_size": [
+              4,
+              14
+            ]
+          },
+          "west": {
+            "uv": [
+              31,
+              46
+            ],
+            "uv_size": [
+              4,
+              14
+            ]
+          },
+          "up": {
+            "uv": [
+              149,
+              86
+            ],
+            "uv_size": [
+              4,
+              4
+            ]
+          },
+          "down": {
+            "uv": [
+              154,
+              86
+            ],
+            "uv_size": [
+              4,
+              4
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_17",
+        "name": "pylon_nw_lamp",
+        "boneId": "pylons",
+        "tier": 1,
+        "origin": [
+          -17.5,
+          26,
+          -17.5
+        ],
+        "size": [
+          3,
+          3,
+          3
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "emissive",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              147,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "south": {
+            "uv": [
+              151,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "east": {
+            "uv": [
+              155,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "west": {
+            "uv": [
+              159,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "up": {
+            "uv": [
+              163,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "down": {
+            "uv": [
+              167,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_18",
+        "name": "pylon_ne_base",
+        "boneId": "pylons",
+        "tier": 1,
+        "origin": [
+          13,
+          4,
+          -19
+        ],
+        "size": [
+          6,
+          8,
+          6
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "steel_4688",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              174,
+              61
+            ],
+            "uv_size": [
+              6,
+              8
+            ]
+          },
+          "south": {
+            "uv": [
+              181,
+              61
+            ],
+            "uv_size": [
+              6,
+              8
+            ]
+          },
+          "east": {
+            "uv": [
+              188,
+              61
+            ],
+            "uv_size": [
+              6,
+              8
+            ]
+          },
+          "west": {
+            "uv": [
+              195,
+              61
+            ],
+            "uv_size": [
+              6,
+              8
+            ]
+          },
+          "up": {
+            "uv": [
+              182,
+              70
+            ],
+            "uv_size": [
+              6,
+              6
+            ]
+          },
+          "down": {
+            "uv": [
+              189,
+              70
+            ],
+            "uv_size": [
+              6,
+              6
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_19",
+        "name": "pylon_ne_shaft",
+        "boneId": "pylons",
+        "tier": 1,
+        "origin": [
+          14,
+          12,
+          -18
+        ],
+        "size": [
+          4,
+          14,
+          4
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              36,
+              46
+            ],
+            "uv_size": [
+              4,
+              14
+            ]
+          },
+          "south": {
+            "uv": [
+              41,
+              46
+            ],
+            "uv_size": [
+              4,
+              14
+            ]
+          },
+          "east": {
+            "uv": [
+              46,
+              46
+            ],
+            "uv_size": [
+              4,
+              14
+            ]
+          },
+          "west": {
+            "uv": [
+              51,
+              46
+            ],
+            "uv_size": [
+              4,
+              14
+            ]
+          },
+          "up": {
+            "uv": [
+              159,
+              86
+            ],
+            "uv_size": [
+              4,
+              4
+            ]
+          },
+          "down": {
+            "uv": [
+              164,
+              86
+            ],
+            "uv_size": [
+              4,
+              4
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_20",
+        "name": "pylon_ne_lamp",
+        "boneId": "pylons",
+        "tier": 1,
+        "origin": [
+          14.5,
+          26,
+          -17.5
+        ],
+        "size": [
+          3,
+          3,
+          3
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "emissive",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              171,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "south": {
+            "uv": [
+              175,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "east": {
+            "uv": [
+              179,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "west": {
+            "uv": [
+              183,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "up": {
+            "uv": [
+              187,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "down": {
+            "uv": [
+              191,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_21",
+        "name": "pylon_sw_base",
+        "boneId": "pylons",
+        "tier": 1,
+        "origin": [
+          -19,
+          4,
+          13
+        ],
+        "size": [
+          6,
+          8,
+          6
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "steel_4688",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              202,
+              61
+            ],
+            "uv_size": [
+              6,
+              8
+            ]
+          },
+          "south": {
+            "uv": [
+              209,
+              61
+            ],
+            "uv_size": [
+              6,
+              8
+            ]
+          },
+          "east": {
+            "uv": [
+              216,
+              61
+            ],
+            "uv_size": [
+              6,
+              8
+            ]
+          },
+          "west": {
+            "uv": [
+              223,
+              61
+            ],
+            "uv_size": [
+              6,
+              8
+            ]
+          },
+          "up": {
+            "uv": [
+              196,
+              70
+            ],
+            "uv_size": [
+              6,
+              6
+            ]
+          },
+          "down": {
+            "uv": [
+              203,
+              70
+            ],
+            "uv_size": [
+              6,
+              6
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_22",
+        "name": "pylon_sw_shaft",
+        "boneId": "pylons",
+        "tier": 1,
+        "origin": [
+          -18,
+          12,
+          14
+        ],
+        "size": [
+          4,
+          14,
+          4
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              56,
+              46
+            ],
+            "uv_size": [
+              4,
+              14
+            ]
+          },
+          "south": {
+            "uv": [
+              61,
+              46
+            ],
+            "uv_size": [
+              4,
+              14
+            ]
+          },
+          "east": {
+            "uv": [
+              66,
+              46
+            ],
+            "uv_size": [
+              4,
+              14
+            ]
+          },
+          "west": {
+            "uv": [
+              71,
+              46
+            ],
+            "uv_size": [
+              4,
+              14
+            ]
+          },
+          "up": {
+            "uv": [
+              169,
+              86
+            ],
+            "uv_size": [
+              4,
+              4
+            ]
+          },
+          "down": {
+            "uv": [
+              174,
+              86
+            ],
+            "uv_size": [
+              4,
+              4
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_23",
+        "name": "pylon_sw_lamp",
+        "boneId": "pylons",
+        "tier": 1,
+        "origin": [
+          -17.5,
+          26,
+          14.5
+        ],
+        "size": [
+          3,
+          3,
+          3
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "emissive",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              195,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "south": {
+            "uv": [
+              199,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "east": {
+            "uv": [
+              203,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "west": {
+            "uv": [
+              207,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "up": {
+            "uv": [
+              211,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "down": {
+            "uv": [
+              215,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_24",
+        "name": "pylon_se_base",
+        "boneId": "pylons",
+        "tier": 1,
+        "origin": [
+          13,
+          4,
+          13
+        ],
+        "size": [
+          6,
+          8,
+          6
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "steel_4688",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              230,
+              61
+            ],
+            "uv_size": [
+              6,
+              8
+            ]
+          },
+          "south": {
+            "uv": [
+              237,
+              61
+            ],
+            "uv_size": [
+              6,
+              8
+            ]
+          },
+          "east": {
+            "uv": [
+              244,
+              61
+            ],
+            "uv_size": [
+              6,
+              8
+            ]
+          },
+          "west": {
+            "uv": [
+              1,
+              70
+            ],
+            "uv_size": [
+              6,
+              8
+            ]
+          },
+          "up": {
+            "uv": [
+              210,
+              70
+            ],
+            "uv_size": [
+              6,
+              6
+            ]
+          },
+          "down": {
+            "uv": [
+              217,
+              70
+            ],
+            "uv_size": [
+              6,
+              6
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_25",
+        "name": "pylon_se_shaft",
+        "boneId": "pylons",
+        "tier": 1,
+        "origin": [
+          14,
+          12,
+          14
+        ],
+        "size": [
+          4,
+          14,
+          4
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              76,
+              46
+            ],
+            "uv_size": [
+              4,
+              14
+            ]
+          },
+          "south": {
+            "uv": [
+              81,
+              46
+            ],
+            "uv_size": [
+              4,
+              14
+            ]
+          },
+          "east": {
+            "uv": [
+              86,
+              46
+            ],
+            "uv_size": [
+              4,
+              14
+            ]
+          },
+          "west": {
+            "uv": [
+              91,
+              46
+            ],
+            "uv_size": [
+              4,
+              14
+            ]
+          },
+          "up": {
+            "uv": [
+              179,
+              86
+            ],
+            "uv_size": [
+              4,
+              4
+            ]
+          },
+          "down": {
+            "uv": [
+              184,
+              86
+            ],
+            "uv_size": [
+              4,
+              4
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_26",
+        "name": "pylon_se_lamp",
+        "boneId": "pylons",
+        "tier": 1,
+        "origin": [
+          14.5,
+          26,
+          14.5
+        ],
+        "size": [
+          3,
+          3,
+          3
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "emissive",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              219,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "south": {
+            "uv": [
+              223,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "east": {
+            "uv": [
+              227,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "west": {
+            "uv": [
+              231,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "up": {
+            "uv": [
+              235,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          },
+          "down": {
+            "uv": [
+              239,
+              91
+            ],
+            "uv_size": [
+              3,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_27",
+        "name": "ring_t1_n",
+        "boneId": "ring_t1",
+        "tier": 1,
+        "origin": [
+          -10,
+          22,
+          -10
+        ],
+        "size": [
+          20,
+          2,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          23,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              1,
+              38
+            ],
+            "uv_size": [
+              20,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              22,
+              38
+            ],
+            "uv_size": [
+              20,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              38,
+              53
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              41,
+              53
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              43,
+              38
+            ],
+            "uv_size": [
+              20,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              1,
+              41
+            ],
+            "uv_size": [
+              20,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_28",
+        "name": "ring_t1_s",
+        "boneId": "ring_t1",
+        "tier": 1,
+        "origin": [
+          -10,
+          22,
+          8
+        ],
+        "size": [
+          20,
+          2,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          23,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              22,
+              41
+            ],
+            "uv_size": [
+              20,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              43,
+              41
+            ],
+            "uv_size": [
+              20,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              44,
+              53
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              47,
+              53
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              1,
+              44
+            ],
+            "uv_size": [
+              20,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              22,
+              44
+            ],
+            "uv_size": [
+              20,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_29",
+        "name": "ring_t1_w",
+        "boneId": "ring_t1",
+        "tier": 1,
+        "origin": [
+          -10,
+          22,
+          -8
+        ],
+        "size": [
+          2,
+          2,
+          16
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          23,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              50,
+              53
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              53,
+              53
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              1,
+              50
+            ],
+            "uv_size": [
+              16,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              18,
+              50
+            ],
+            "uv_size": [
+              16,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              13,
+              1
+            ],
+            "uv_size": [
+              2,
+              16
+            ]
+          },
+          "down": {
+            "uv": [
+              16,
+              1
+            ],
+            "uv_size": [
+              2,
+              16
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_30",
+        "name": "ring_t1_e",
+        "boneId": "ring_t1",
+        "tier": 1,
+        "origin": [
+          8,
+          22,
+          -8
+        ],
+        "size": [
+          2,
+          2,
+          16
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          23,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              56,
+              53
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              59,
+              53
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              35,
+              50
+            ],
+            "uv_size": [
+              16,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              1,
+              53
+            ],
+            "uv_size": [
+              16,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              19,
+              1
+            ],
+            "uv_size": [
+              2,
+              16
+            ]
+          },
+          "down": {
+            "uv": [
+              22,
+              1
+            ],
+            "uv_size": [
+              2,
+              16
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_31",
+        "name": "ring_t2_n",
+        "boneId": "ring_t2",
+        "tier": 2,
+        "origin": [
+          -12,
+          26,
+          -12
+        ],
+        "size": [
+          24,
+          2,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          27,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              1,
+              26
+            ],
+            "uv_size": [
+              24,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              26,
+              26
+            ],
+            "uv_size": [
+              24,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              1,
+              56
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              4,
+              56
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              1,
+              29
+            ],
+            "uv_size": [
+              24,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              26,
+              29
+            ],
+            "uv_size": [
+              24,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_32",
+        "name": "ring_t2_s",
+        "boneId": "ring_t2",
+        "tier": 2,
+        "origin": [
+          -12,
+          26,
+          10
+        ],
+        "size": [
+          24,
+          2,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          27,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              1,
+              32
+            ],
+            "uv_size": [
+              24,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              26,
+              32
+            ],
+            "uv_size": [
+              24,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              7,
+              56
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              10,
+              56
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              1,
+              35
+            ],
+            "uv_size": [
+              24,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              26,
+              35
+            ],
+            "uv_size": [
+              24,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_33",
+        "name": "ring_t2_w",
+        "boneId": "ring_t2",
+        "tier": 2,
+        "origin": [
+          -12,
+          26,
+          -10
+        ],
+        "size": [
+          2,
+          2,
+          20
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          27,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              13,
+              56
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              16,
+              56
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              43,
+              44
+            ],
+            "uv_size": [
+              20,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              1,
+              47
+            ],
+            "uv_size": [
+              20,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              1,
+              1
+            ],
+            "uv_size": [
+              2,
+              20
+            ]
+          },
+          "down": {
+            "uv": [
+              4,
+              1
+            ],
+            "uv_size": [
+              2,
+              20
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_34",
+        "name": "ring_t2_e",
+        "boneId": "ring_t2",
+        "tier": 2,
+        "origin": [
+          10,
+          26,
+          -10
+        ],
+        "size": [
+          2,
+          2,
+          20
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          27,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              19,
+              56
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              22,
+              56
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              22,
+              47
+            ],
+            "uv_size": [
+              20,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              43,
+              47
+            ],
+            "uv_size": [
+              20,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              7,
+              1
+            ],
+            "uv_size": [
+              2,
+              20
+            ]
+          },
+          "down": {
+            "uv": [
+              10,
+              1
+            ],
+            "uv_size": [
+              2,
+              20
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_35",
+        "name": "ring_t2_node_n",
+        "boneId": "ring_t2",
+        "tier": 2,
+        "origin": [
+          -2,
+          25.5,
+          -13
+        ],
+        "size": [
+          4,
+          3,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          27,
+          0
+        ],
+        "material": "crystal",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              37,
+              1
+            ],
+            "uv_size": [
+              4,
+              3
+            ]
+          },
+          "south": {
+            "uv": [
+              42,
+              1
+            ],
+            "uv_size": [
+              4,
+              3
+            ]
+          },
+          "east": {
+            "uv": [
+              16,
+              22
+            ],
+            "uv_size": [
+              2,
+              3
+            ]
+          },
+          "west": {
+            "uv": [
+              19,
+              22
+            ],
+            "uv_size": [
+              2,
+              3
+            ]
+          },
+          "up": {
+            "uv": [
+              18,
+              53
+            ],
+            "uv_size": [
+              4,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              23,
+              53
+            ],
+            "uv_size": [
+              4,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_36",
+        "name": "ring_t2_node_s",
+        "boneId": "ring_t2",
+        "tier": 2,
+        "origin": [
+          -2,
+          25.5,
+          11
+        ],
+        "size": [
+          4,
+          3,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          27,
+          0
+        ],
+        "material": "crystal",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              47,
+              1
+            ],
+            "uv_size": [
+              4,
+              3
+            ]
+          },
+          "south": {
+            "uv": [
+              52,
+              1
+            ],
+            "uv_size": [
+              4,
+              3
+            ]
+          },
+          "east": {
+            "uv": [
+              22,
+              22
+            ],
+            "uv_size": [
+              2,
+              3
+            ]
+          },
+          "west": {
+            "uv": [
+              25,
+              22
+            ],
+            "uv_size": [
+              2,
+              3
+            ]
+          },
+          "up": {
+            "uv": [
+              28,
+              53
+            ],
+            "uv_size": [
+              4,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              33,
+              53
+            ],
+            "uv_size": [
+              4,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_37",
+        "name": "ring_t2_node_w",
+        "boneId": "ring_t2",
+        "tier": 2,
+        "origin": [
+          -13,
+          25.5,
+          -2
+        ],
+        "size": [
+          2,
+          3,
+          4
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          27,
+          0
+        ],
+        "material": "crystal",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              28,
+              22
+            ],
+            "uv_size": [
+              2,
+              3
+            ]
+          },
+          "south": {
+            "uv": [
+              31,
+              22
+            ],
+            "uv_size": [
+              2,
+              3
+            ]
+          },
+          "east": {
+            "uv": [
+              57,
+              1
+            ],
+            "uv_size": [
+              4,
+              3
+            ]
+          },
+          "west": {
+            "uv": [
+              1,
+              22
+            ],
+            "uv_size": [
+              4,
+              3
+            ]
+          },
+          "up": {
+            "uv": [
+              25,
+              1
+            ],
+            "uv_size": [
+              2,
+              4
+            ]
+          },
+          "down": {
+            "uv": [
+              28,
+              1
+            ],
+            "uv_size": [
+              2,
+              4
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_38",
+        "name": "ring_t2_node_e",
+        "boneId": "ring_t2",
+        "tier": 2,
+        "origin": [
+          11,
+          25.5,
+          -2
+        ],
+        "size": [
+          2,
+          3,
+          4
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          27,
+          0
+        ],
+        "material": "crystal",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              34,
+              22
+            ],
+            "uv_size": [
+              2,
+              3
+            ]
+          },
+          "south": {
+            "uv": [
+              37,
+              22
+            ],
+            "uv_size": [
+              2,
+              3
+            ]
+          },
+          "east": {
+            "uv": [
+              6,
+              22
+            ],
+            "uv_size": [
+              4,
+              3
+            ]
+          },
+          "west": {
+            "uv": [
+              11,
+              22
+            ],
+            "uv_size": [
+              4,
+              3
+            ]
+          },
+          "up": {
+            "uv": [
+              31,
+              1
+            ],
+            "uv_size": [
+              2,
+              4
+            ]
+          },
+          "down": {
+            "uv": [
+              34,
+              1
+            ],
+            "uv_size": [
+              2,
+              4
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_39",
+        "name": "armor_shield_n",
+        "boneId": "armor_t3",
+        "tier": 3,
+        "origin": [
+          -14,
+          11,
+          -21
+        ],
+        "size": [
+          28,
+          8,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "steel_4688",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              150,
+              46
+            ],
+            "uv_size": [
+              28,
+              8
+            ]
+          },
+          "south": {
+            "uv": [
+              179,
+              46
+            ],
+            "uv_size": [
+              28,
+              8
+            ]
+          },
+          "east": {
+            "uv": [
+              24,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "west": {
+            "uv": [
+              27,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "up": {
+            "uv": [
+              1,
+              95
+            ],
+            "uv_size": [
+              28,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              30,
+              95
+            ],
+            "uv_size": [
+              28,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_40",
+        "name": "armor_shield_s",
+        "boneId": "armor_t3",
+        "tier": 3,
+        "origin": [
+          -14,
+          11,
+          19
+        ],
+        "size": [
+          28,
+          8,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "steel_4688",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              208,
+              46
+            ],
+            "uv_size": [
+              28,
+              8
+            ]
+          },
+          "south": {
+            "uv": [
+              1,
+              61
+            ],
+            "uv_size": [
+              28,
+              8
+            ]
+          },
+          "east": {
+            "uv": [
+              30,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "west": {
+            "uv": [
+              33,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "up": {
+            "uv": [
+              59,
+              95
+            ],
+            "uv_size": [
+              28,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              88,
+              95
+            ],
+            "uv_size": [
+              28,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_41",
+        "name": "armor_shield_w",
+        "boneId": "armor_t3",
+        "tier": 3,
+        "origin": [
+          -21,
+          11,
+          -14
+        ],
+        "size": [
+          2,
+          8,
+          28
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "steel_4688",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              36,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "south": {
+            "uv": [
+              39,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "east": {
+            "uv": [
+              30,
+              61
+            ],
+            "uv_size": [
+              28,
+              8
+            ]
+          },
+          "west": {
+            "uv": [
+              59,
+              61
+            ],
+            "uv_size": [
+              28,
+              8
+            ]
+          },
+          "up": {
+            "uv": [
+              165,
+              1
+            ],
+            "uv_size": [
+              2,
+              28
+            ]
+          },
+          "down": {
+            "uv": [
+              168,
+              1
+            ],
+            "uv_size": [
+              2,
+              28
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_42",
+        "name": "armor_shield_e",
+        "boneId": "armor_t3",
+        "tier": 3,
+        "origin": [
+          19,
+          11,
+          -14
+        ],
+        "size": [
+          2,
+          8,
+          28
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "steel_4688",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              42,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "south": {
+            "uv": [
+              45,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "east": {
+            "uv": [
+              88,
+              61
+            ],
+            "uv_size": [
+              28,
+              8
+            ]
+          },
+          "west": {
+            "uv": [
+              117,
+              61
+            ],
+            "uv_size": [
+              28,
+              8
+            ]
+          },
+          "up": {
+            "uv": [
+              171,
+              1
+            ],
+            "uv_size": [
+              2,
+              28
+            ]
+          },
+          "down": {
+            "uv": [
+              174,
+              1
+            ],
+            "uv_size": [
+              2,
+              28
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_43",
+        "name": "armor_slit_n",
+        "boneId": "armor_t3",
+        "tier": 3,
+        "origin": [
+          -8,
+          14,
+          -21.5
+        ],
+        "size": [
+          16,
+          1,
+          1
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "emissive",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              162,
+              101
+            ],
+            "uv_size": [
+              16,
+              1
+            ]
+          },
+          "south": {
+            "uv": [
+              179,
+              101
+            ],
+            "uv_size": [
+              16,
+              1
+            ]
+          },
+          "east": {
+            "uv": [
+              96,
+              104
+            ],
+            "uv_size": [
+              1,
+              1
+            ]
+          },
+          "west": {
+            "uv": [
+              98,
+              104
+            ],
+            "uv_size": [
+              1,
+              1
+            ]
+          },
+          "up": {
+            "uv": [
+              196,
+              101
+            ],
+            "uv_size": [
+              16,
+              1
+            ]
+          },
+          "down": {
+            "uv": [
+              213,
+              101
+            ],
+            "uv_size": [
+              16,
+              1
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_44",
+        "name": "armor_slit_s",
+        "boneId": "armor_t3",
+        "tier": 3,
+        "origin": [
+          -8,
+          14,
+          20.5
+        ],
+        "size": [
+          16,
+          1,
+          1
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "emissive",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              230,
+              101
+            ],
+            "uv_size": [
+              16,
+              1
+            ]
+          },
+          "south": {
+            "uv": [
+              1,
+              104
+            ],
+            "uv_size": [
+              16,
+              1
+            ]
+          },
+          "east": {
+            "uv": [
+              100,
+              104
+            ],
+            "uv_size": [
+              1,
+              1
+            ]
+          },
+          "west": {
+            "uv": [
+              102,
+              104
+            ],
+            "uv_size": [
+              1,
+              1
+            ]
+          },
+          "up": {
+            "uv": [
+              18,
+              104
+            ],
+            "uv_size": [
+              16,
+              1
+            ]
+          },
+          "down": {
+            "uv": [
+              35,
+              104
+            ],
+            "uv_size": [
+              16,
+              1
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_45",
+        "name": "conduit_nw",
+        "boneId": "conduits_t4",
+        "tier": 4,
+        "origin": [
+          -16,
+          29,
+          -16
+        ],
+        "size": [
+          10,
+          2,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          -45,
+          0
+        ],
+        "pivot": [
+          -16,
+          30,
+          -16
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              132,
+              98
+            ],
+            "uv_size": [
+              10,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              143,
+              98
+            ],
+            "uv_size": [
+              10,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              90,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              93,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              154,
+              98
+            ],
+            "uv_size": [
+              10,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              165,
+              98
+            ],
+            "uv_size": [
+              10,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_46",
+        "name": "conduit_ne",
+        "boneId": "conduits_t4",
+        "tier": 4,
+        "origin": [
+          6,
+          29,
+          -16
+        ],
+        "size": [
+          10,
+          2,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          45,
+          0
+        ],
+        "pivot": [
+          16,
+          30,
+          -16
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              176,
+              98
+            ],
+            "uv_size": [
+              10,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              187,
+              98
+            ],
+            "uv_size": [
+              10,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              96,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              99,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              198,
+              98
+            ],
+            "uv_size": [
+              10,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              209,
+              98
+            ],
+            "uv_size": [
+              10,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_47",
+        "name": "conduit_sw",
+        "boneId": "conduits_t4",
+        "tier": 4,
+        "origin": [
+          -16,
+          29,
+          14
+        ],
+        "size": [
+          10,
+          2,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          45,
+          0
+        ],
+        "pivot": [
+          -16,
+          30,
+          16
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              220,
+              98
+            ],
+            "uv_size": [
+              10,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              231,
+              98
+            ],
+            "uv_size": [
+              10,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              102,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              105,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              242,
+              98
+            ],
+            "uv_size": [
+              10,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              1,
+              101
+            ],
+            "uv_size": [
+              10,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_48",
+        "name": "conduit_se",
+        "boneId": "conduits_t4",
+        "tier": 4,
+        "origin": [
+          6,
+          29,
+          14
+        ],
+        "size": [
+          10,
+          2,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          -45,
+          0
+        ],
+        "pivot": [
+          16,
+          30,
+          16
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              12,
+              101
+            ],
+            "uv_size": [
+              10,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              23,
+              101
+            ],
+            "uv_size": [
+              10,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              108,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              111,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              34,
+              101
+            ],
+            "uv_size": [
+              10,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              45,
+              101
+            ],
+            "uv_size": [
+              10,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_49",
+        "name": "conduit_bus_n",
+        "boneId": "conduits_t4",
+        "tier": 4,
+        "origin": [
+          -2,
+          31,
+          -14
+        ],
+        "size": [
+          4,
+          2,
+          12
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "emissive",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              70,
+              101
+            ],
+            "uv_size": [
+              4,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              75,
+              101
+            ],
+            "uv_size": [
+              4,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              80,
+              98
+            ],
+            "uv_size": [
+              12,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              93,
+              98
+            ],
+            "uv_size": [
+              12,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              108,
+              46
+            ],
+            "uv_size": [
+              4,
+              12
+            ]
+          },
+          "down": {
+            "uv": [
+              113,
+              46
+            ],
+            "uv_size": [
+              4,
+              12
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_50",
+        "name": "conduit_bus_s",
+        "boneId": "conduits_t4",
+        "tier": 4,
+        "origin": [
+          -2,
+          31,
+          2
+        ],
+        "size": [
+          4,
+          2,
+          12
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "material": "emissive",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              80,
+              101
+            ],
+            "uv_size": [
+              4,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              85,
+              101
+            ],
+            "uv_size": [
+              4,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              106,
+              98
+            ],
+            "uv_size": [
+              12,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              119,
+              98
+            ],
+            "uv_size": [
+              12,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              118,
+              46
+            ],
+            "uv_size": [
+              4,
+              12
+            ]
+          },
+          "down": {
+            "uv": [
+              123,
+              46
+            ],
+            "uv_size": [
+              4,
+              12
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_51",
+        "name": "crown_halo_n",
+        "boneId": "crown_t5",
+        "tier": 5,
+        "origin": [
+          -9,
+          39,
+          -9
+        ],
+        "size": [
+          18,
+          2,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          40,
+          0
+        ],
+        "material": "steel_4688",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              117,
+              95
+            ],
+            "uv_size": [
+              18,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              136,
+              95
+            ],
+            "uv_size": [
+              18,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              114,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              117,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              155,
+              95
+            ],
+            "uv_size": [
+              18,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              174,
+              95
+            ],
+            "uv_size": [
+              18,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_52",
+        "name": "crown_halo_s",
+        "boneId": "crown_t5",
+        "tier": 5,
+        "origin": [
+          -9,
+          39,
+          7
+        ],
+        "size": [
+          18,
+          2,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          40,
+          0
+        ],
+        "material": "steel_4688",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              193,
+              95
+            ],
+            "uv_size": [
+              18,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              212,
+              95
+            ],
+            "uv_size": [
+              18,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              120,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              123,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              231,
+              95
+            ],
+            "uv_size": [
+              18,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              1,
+              98
+            ],
+            "uv_size": [
+              18,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_53",
+        "name": "crown_halo_w",
+        "boneId": "crown_t5",
+        "tier": 5,
+        "origin": [
+          -9,
+          39,
+          -7
+        ],
+        "size": [
+          2,
+          2,
+          14
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          40,
+          0
+        ],
+        "material": "steel_4688",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              126,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              129,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              20,
+              98
+            ],
+            "uv_size": [
+              14,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              35,
+              98
+            ],
+            "uv_size": [
+              14,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              96,
+              46
+            ],
+            "uv_size": [
+              2,
+              14
+            ]
+          },
+          "down": {
+            "uv": [
+              99,
+              46
+            ],
+            "uv_size": [
+              2,
+              14
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_54",
+        "name": "crown_halo_e",
+        "boneId": "crown_t5",
+        "tier": 5,
+        "origin": [
+          7,
+          39,
+          -7
+        ],
+        "size": [
+          2,
+          2,
+          14
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          40,
+          0
+        ],
+        "material": "steel_4688",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              132,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "south": {
+            "uv": [
+              135,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "east": {
+            "uv": [
+              50,
+              98
+            ],
+            "uv_size": [
+              14,
+              2
+            ]
+          },
+          "west": {
+            "uv": [
+              65,
+              98
+            ],
+            "uv_size": [
+              14,
+              2
+            ]
+          },
+          "up": {
+            "uv": [
+              102,
+              46
+            ],
+            "uv_size": [
+              2,
+              14
+            ]
+          },
+          "down": {
+            "uv": [
+              105,
+              46
+            ],
+            "uv_size": [
+              2,
+              14
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_55",
+        "name": "crown_spire_nw",
+        "boneId": "crown_t5",
+        "tier": 5,
+        "origin": [
+          -8,
+          41,
+          -8
+        ],
+        "size": [
+          2,
+          8,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          40,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              48,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "south": {
+            "uv": [
+              51,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "east": {
+            "uv": [
+              54,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "west": {
+            "uv": [
+              57,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "up": {
+            "uv": [
+              138,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              141,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_56",
+        "name": "crown_spire_ne",
+        "boneId": "crown_t5",
+        "tier": 5,
+        "origin": [
+          6,
+          41,
+          -8
+        ],
+        "size": [
+          2,
+          8,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          40,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              60,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "south": {
+            "uv": [
+              63,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "east": {
+            "uv": [
+              66,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "west": {
+            "uv": [
+              69,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "up": {
+            "uv": [
+              144,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              147,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_57",
+        "name": "crown_spire_sw",
+        "boneId": "crown_t5",
+        "tier": 5,
+        "origin": [
+          -8,
+          41,
+          6
+        ],
+        "size": [
+          2,
+          8,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          40,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              72,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "south": {
+            "uv": [
+              75,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "east": {
+            "uv": [
+              78,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "west": {
+            "uv": [
+              81,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "up": {
+            "uv": [
+              150,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              153,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_58",
+        "name": "crown_spire_se",
+        "boneId": "crown_t5",
+        "tier": 5,
+        "origin": [
+          6,
+          41,
+          6
+        ],
+        "size": [
+          2,
+          8,
+          2
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          40,
+          0
+        ],
+        "material": "titanium",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              84,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "south": {
+            "uv": [
+              87,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "east": {
+            "uv": [
+              90,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "west": {
+            "uv": [
+              93,
+              70
+            ],
+            "uv_size": [
+              2,
+              8
+            ]
+          },
+          "up": {
+            "uv": [
+              156,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          },
+          "down": {
+            "uv": [
+              159,
+              101
+            ],
+            "uv_size": [
+              2,
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "cube_59",
+        "name": "crown_zenith_gem",
+        "boneId": "crown_t5",
+        "tier": 5,
+        "origin": [
+          -3,
+          43,
+          -3
+        ],
+        "size": [
+          6,
+          6,
+          6
+        ],
+        "inflate": 0,
+        "rotation": [
+          0,
+          45,
+          0
+        ],
+        "pivot": [
+          0,
+          46,
+          0
+        ],
+        "material": "emissive",
+        "textureSlotId": null,
+        "uv": {
+          "north": {
+            "uv": [
+              224,
+              70
+            ],
+            "uv_size": [
+              6,
+              6
+            ]
+          },
+          "south": {
+            "uv": [
+              231,
+              70
+            ],
+            "uv_size": [
+              6,
+              6
+            ]
+          },
+          "east": {
+            "uv": [
+              238,
+              70
+            ],
+            "uv_size": [
+              6,
+              6
+            ]
+          },
+          "west": {
+            "uv": [
+              245,
+              70
+            ],
+            "uv_size": [
+              6,
+              6
+            ]
+          },
+          "up": {
+            "uv": [
+              1,
+              79
+            ],
+            "uv_size": [
+              6,
+              6
+            ]
+          },
+          "down": {
+            "uv": [
+              8,
+              79
+            ],
+            "uv_size": [
+              6,
+              6
+            ]
+          }
+        }
+      }
+    ],
+    "ports": [
+      {
+        "id": "port_fe_in",
+        "name": "FE_IN_NORTH",
+        "kind": "FE_IN",
+        "pos": [
+          0,
+          5,
+          -24
+        ],
+        "dir": "north",
+        "tier": 0
+      },
+      {
+        "id": "port_fe_out",
+        "name": "FE_OUT_SOUTH",
+        "kind": "FE_OUT",
+        "pos": [
+          0,
+          5,
+          24
+        ],
+        "dir": "south",
+        "tier": 0
+      },
+      {
+        "id": "port_cable",
+        "name": "CABLE_EAST",
+        "kind": "CABLE",
+        "pos": [
+          24,
+          5,
+          0
+        ],
+        "dir": "east",
+        "tier": 1
+      },
+      {
+        "id": "port_net",
+        "name": "NET_WEST",
+        "kind": "NET",
+        "pos": [
+          -24,
+          5,
+          0
+        ],
+        "dir": "west",
+        "tier": 1
+      },
+      {
+        "id": "port_fluid",
+        "name": "FLUID_COOLANT",
+        "kind": "FLUID",
+        "pos": [
+          14,
+          4.5,
+          -23
+        ],
+        "dir": "north",
+        "tier": 2
+      }
+    ]
+  },
+  "audio": {
+    "activeClip": null,
+    "fx": {
+      "preset": "raw",
+      "trimStart": 0,
+      "trimEnd": 0,
+      "gainDb": 0,
+      "pitchSemitones": 0,
+      "speed": 1,
+      "highpassHz": 0,
+      "lowpassHz": 0,
+      "echoDelayMs": 0,
+      "echoDecay": 0,
+      "distortion": 0,
+      "fadeInSec": 0,
+      "fadeOutSec": 0,
+      "loudnorm": false
+    },
+    "loop": false,
+    "bypass": false,
+    "customPresets": {}
+  },
+  "ui": {
+    "studioMode": "3d",
+    "activeSlotId": "slot_crystal",
+    "activeBoneId": "crystal_core",
+    "gridKey": "5",
+    "stitchExport": false,
+    "texMode": "uv",
+    "texLayer": "albedo",
+    "selectedFace": "all",
+    "tierVisibility": {
+      "0": true,
+      "1": true,
+      "2": true,
+      "3": true,
+      "4": true,
+      "5": true
+    },
+    "audioFilter": "all",
+    "audioOutFormat": "wav_16k_mono",
+    "audioOutDest": "workspace"
+  },
+  "tools": {},
+  "slotsPngFiles": {
+    "slot_base": {
+      "albedo": "slot_base.png",
+      "glow": "slot_base_glowmask.png"
+    },
+    "slot_crystal": {
+      "albedo": "slot_crystal.png",
+      "glow": "slot_crystal_glowmask.png"
+    },
+    "slot_emissive": {
+      "albedo": "slot_emissive.png",
+      "glow": "slot_emissive_glowmask.png"
+    }
+  }
+}

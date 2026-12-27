@@ -119,10 +119,17 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
             sl.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.25F);
             emitDistressFlare(sl, true);
             int alerted = alertNearbyHostiles(sl, player, 32.0D);
-            String extra = alerted > 0 ? " (§f+" + alerted + " §eпоблизости)" : "";
-            player.displayClientMessage(Component.literal(
-                    "§c[Сигнал бедствия] §eШум и дымовая ракета привлекли ближайший отряд врагов" + extra + " — обороняйте периметр!"), false);
-            spawnDefenseWave(sl, player, 2 + sl.random.nextInt(2));
+            int threatTier = computeThreatTier(sl);
+            if (threatTier == 0) {
+                player.displayClientMessage(Component.literal(
+                        "§a[Чёрный ящик] §7Дневное окно безопасно: паразитическая активность поблизости отсутствует. Сигнал привлёк только ближайших врагов (§f" + alerted + "§7)."), false);
+            } else {
+                String extra = alerted > 0 ? " (§f+" + alerted + " §eпоблизости)" : "";
+                player.displayClientMessage(Component.literal(
+                        "§c[Сигнал бедствия] §eУровень угрозы §fT" + threatTier + "§e: шум и дымовая ракета привлекли врагов" + extra + " — обороняйте периметр!"), false);
+                int initialCount = threatTier == 1 ? 1 : (threatTier == 2 ? 2 : (2 + sl.random.nextInt(2)));
+                spawnDefenseWave(sl, player, initialCount, threatTier);
+            }
         }
         player.displayClientMessage(Component.literal("§6[Чёрный ящик] §eЗапущена расшифровка (15с)! Защищайте точку!"), true);
     }
@@ -164,8 +171,11 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
                     sp.displayClientMessage(Component.literal("§e[Чёрный ящик] Расшифровка: §f" + sec + "с"), true);
                 }
                 if (box.extractionTicks == 140) {
-                    ServerPlayer target = box.findExtractor(sl);
-                    box.spawnDefenseWave(sl, target, 2);
+                    int threatTier = box.computeThreatTier(sl);
+                    if (threatTier >= 2) {
+                        ServerPlayer target = box.findExtractor(sl);
+                        box.spawnDefenseWave(sl, target, threatTier >= 3 ? 2 : 1, threatTier);
+                    }
                 }
             }
             if (box.extractionTicks <= 0) {
@@ -212,17 +222,50 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
         return alerted;
     }
 
-    private void spawnDefenseWave(ServerLevel sl, @Nullable ServerPlayer target, int count) {
+    private int computeThreatTier(ServerLevel sl) {
+        long day = sl.getDayTime() / 24000L;
+        boolean isDay = sl.isDay();
+        boolean hasInfectedCore = InfectedCoreRegistry.findNearestInfectedCore(sl, worldPosition, 160.0D) != null;
+        int nearbySporeMobs = 0;
+        if (ModIntegrations.hasSpore()) {
+            for (Mob mob : sl.getEntitiesOfClass(Mob.class, new AABB(worldPosition).inflate(64.0D))) {
+                ResourceLocation key = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType());
+                String ns = key.getNamespace();
+                if (ns.equals("spore") || ns.equals("sporewithin")) {
+                    nearbySporeMobs++;
+                    if (nearbySporeMobs >= 4) break;
+                }
+            }
+        }
+        if (hasInfectedCore || nearbySporeMobs >= 4 || (ModIntegrations.hasSpore() && day >= 7L)) {
+            return 3; // Late game / active hive
+        }
+        if (nearbySporeMobs > 0 || (day >= 3L && !isDay) || day >= 5L) {
+            return 2; // Mid game / early Spore activity
+        }
+        if (day < 2L && isDay && nearbySporeMobs == 0) {
+            return 0; // Fresh world safe daylight extraction
+        }
+        return 1; // Early game night / low vanilla threat
+    }
+
+    private void spawnDefenseWave(ServerLevel sl, @Nullable ServerPlayer target, int count, int threatTier) {
+        if (threatTier <= 0 || count <= 0) return;
         double baseAngle = sl.random.nextDouble() * Math.PI * 2.0D;
         int spawned = 0;
         for (int i = 0; i < count; i++) {
             BlockPos spawnPos = findSafePerimeterSpawn(sl, target, baseAngle + (i - (count - 1) * 0.5D) * 0.35D);
             if (spawnPos == null) continue;
 
-            // Form a small Spore/mycelium mound at the emergence site with ground-break particles
-            spawnEmergenceMound(sl, spawnPos);
+            // Form a small Spore/mycelium mound at emergence site only when parasitic threat exists
+            if (threatTier >= 2) {
+                spawnEmergenceMound(sl, spawnPos);
+            } else {
+                sl.sendParticles(ParticleTypes.SMOKE, spawnPos.getX() + 0.5, spawnPos.getY() + 0.4, spawnPos.getZ() + 0.5,
+                        10, 0.3, 0.3, 0.3, 0.03);
+            }
 
-            Mob mob = createThreatMob(sl);
+            Mob mob = createThreatMob(sl, threatTier);
             if (mob != null) {
                 mob.moveTo(spawnPos.getX() + 0.5, spawnPos.getY() + 0.1, spawnPos.getZ() + 0.5, sl.random.nextFloat() * 360.0F, 0.0F);
                 mob.finalizeSpawn(sl, sl.getCurrentDifficultyAt(mob.blockPosition()), MobSpawnType.EVENT, null);
@@ -234,8 +277,9 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
             }
         }
         if (spawned > 0) {
+            String src = threatTier >= 2 ? "Из спорового бугра по периметру" : "Из тени по периметру";
             for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, new AABB(worldPosition).inflate(32.0D))) {
-                sp.displayClientMessage(Component.literal("§c[Тревога] §eИз спорового бугра по периметру прорываются враги (" + spawned + ")!"), false);
+                sp.displayClientMessage(Component.literal("§c[Тревога] §e" + src + " приближаются враги (" + spawned + ")!"), false);
             }
         }
     }
@@ -292,18 +336,29 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
     }
 
     @Nullable
-    private static Mob createThreatMob(ServerLevel sl) {
-        if (ModIntegrations.hasSpore() || ModIntegrations.hasHordes()) {
+    private static Mob createThreatMob(ServerLevel sl, int threatTier) {
+        // NEVER spawn hordes:zombie_player / husk_player / drowned_player — Atlas-Lib 1.1.14
+        // crashes offline clients with NPE in PlayerTextureRenderer.getSkinType().
+        if (threatTier >= 2 && ModIntegrations.hasSpore()) {
             List<EntityType<?>> candidates = new ArrayList<>();
-            String[] preferred = {
-                    "spore:inf_human", "spore:inf_villager", "spore:inf_wanderer",
-                    "spore:knight", "spore:griefer", "spore:scamper",
-                    "hordes:zombie_player", "hordes:husk_player", "hordes:drowned_player"
+            String[] basicSpore = {
+                    "spore:inf_human", "spore:inf_villager", "spore:inf_wanderer"
             };
-            for (String id : preferred) {
+            String[] evolvedSpore = {
+                    "spore:knight", "spore:griefer", "spore:scamper"
+            };
+            for (String id : basicSpore) {
                 ResourceLocation rl = ResourceLocation.tryParse(id);
                 if (rl != null && BuiltInRegistries.ENTITY_TYPE.containsKey(rl)) {
                     candidates.add(BuiltInRegistries.ENTITY_TYPE.get(rl));
+                }
+            }
+            if (threatTier >= 3) {
+                for (String id : evolvedSpore) {
+                    ResourceLocation rl = ResourceLocation.tryParse(id);
+                    if (rl != null && BuiltInRegistries.ENTITY_TYPE.containsKey(rl)) {
+                        candidates.add(BuiltInRegistries.ENTITY_TYPE.get(rl));
+                    }
                 }
             }
             if (candidates.isEmpty()) {
@@ -312,15 +367,15 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
                     ResourceLocation key = BuiltInRegistries.ENTITY_TYPE.getKey(type);
                     String ns = key.getNamespace();
                     String path = key.getPath();
-                    if ((ns.equals("spore") || ns.equals("sporewithin") || ns.equals("hordes") || ns.equals("thehordes"))
-                            && !path.contains("nest") && !path.contains("mound") && !path.contains("organ")
-                            && !path.contains("tumor") && !path.contains("proto") && !path.contains("calamity")
-                            && !path.contains("sieger") && !path.contains("howitzer")) {
+                    if ((ns.equals("spore") || ns.equals("sporewithin"))
+                            && !path.contains("player") && !path.contains("nest") && !path.contains("mound")
+                            && !path.contains("organ") && !path.contains("tumor") && !path.contains("proto")
+                            && !path.contains("calamity") && !path.contains("sieger") && !path.contains("howitzer")) {
                         candidates.add(type);
                     }
                 }
             }
-            if (!candidates.isEmpty()) {
+            if (!candidates.isEmpty() && (threatTier >= 3 || sl.random.nextFloat() < 0.55F)) {
                 EntityType<?> chosen = candidates.get(sl.random.nextInt(candidates.size()));
                 if (chosen.create(sl) instanceof Mob m) {
                     return m;
@@ -328,6 +383,9 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
             }
         }
         float r = sl.random.nextFloat();
+        if (threatTier == 1) {
+            return r < 0.25F ? EntityType.HUSK.create(sl) : EntityType.ZOMBIE.create(sl);
+        }
         if (r < 0.30F) return EntityType.SKELETON.create(sl);
         if (r < 0.55F) return EntityType.HUSK.create(sl);
         return EntityType.ZOMBIE.create(sl);

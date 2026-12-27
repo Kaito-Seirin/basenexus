@@ -7,12 +7,12 @@ import software.bernie.geckolib.model.GeoModel;
 
 public class InfectedCoreModel extends GeoModel<InfectedCoreBlockEntity> {
     private static final ResourceLocation[] GEO_TIERS = new ResourceLocation[]{
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "geo/block/base_core_t0.geo.json"),
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "geo/block/base_core_t1.geo.json"),
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "geo/block/base_core_t2.geo.json"),
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "geo/block/base_core_t3.geo.json"),
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "geo/block/base_core_t4.geo.json"),
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "geo/block/base_core_t5.geo.json")
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "geo/block/infected_core_t0.geo.json"),
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "geo/block/infected_core_t1.geo.json"),
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "geo/block/infected_core_t2.geo.json"),
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "geo/block/infected_core_t3.geo.json"),
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "geo/block/infected_core_t4.geo.json"),
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "geo/block/infected_core_t5.geo.json")
     };
     private static final ResourceLocation[] TEX_TIERS = new ResourceLocation[]{
             ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/infected_core_t0.png"),
@@ -23,12 +23,12 @@ public class InfectedCoreModel extends GeoModel<InfectedCoreBlockEntity> {
             ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/infected_core_t5.png")
     };
     private static final ResourceLocation[] ANIM_TIERS = new ResourceLocation[]{
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "animations/block/base_core_t0.animation.json"),
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "animations/block/base_core_t1.animation.json"),
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "animations/block/base_core_t2.animation.json"),
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "animations/block/base_core_t3.animation.json"),
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "animations/block/base_core_t4.animation.json"),
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "animations/block/base_core_t5.animation.json")
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "animations/block/infected_core_t0.animation.json"),
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "animations/block/infected_core_t1.animation.json"),
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "animations/block/infected_core_t2.animation.json"),
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "animations/block/infected_core_t3.animation.json"),
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "animations/block/infected_core_t4.animation.json"),
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "animations/block/infected_core_t5.animation.json")
     };
 
     private static int clampTier(InfectedCoreBlockEntity animatable) {

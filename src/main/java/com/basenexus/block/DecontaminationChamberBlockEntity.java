@@ -61,7 +61,8 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
     public static final int FE_PER_TICK = 50;
     public static final int TANK_CAPACITY = 8_000;
     public static final int FLUID_PER_CYCLE = 500;
-    public static final int CYCLE_DURATION = 300; // 15 seconds
+    public static final int CYCLE_DURATION = 300; // 15 seconds (regular survival base decon)
+    public static final int PROLOGUE_MIST_DURATION = 140; // 7s clean mist/SFX walk-in cycle in Site-01!
 
     private static final ResourceLocation TFMG_COOLING_FLUID = ResourceLocation.fromNamespaceAndPath("tfmg", "cooling_fluid");
     private static final ResourceLocation TFMG_NAPALM = ResourceLocation.fromNamespaceAndPath("tfmg", "napalm");
@@ -84,6 +85,9 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
     private int energyStored = 0;
     private int cycleTicks = 0;
     private boolean active = false;
+    private boolean prologueMistActive = false;
+    private int prologueMistTicks = 0;
+    private int prologueCyclesCompleted = 0;
 
     private final IEnergyStorage energyStorage = new IEnergyStorage() {
         @Override
@@ -156,16 +160,34 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
         return cycleTicks;
     }
 
+    private boolean disassembling = false;
+
     public void assembleMultiblock(ServerLevel sl) {
-        MultiblockHelper.assembleBox(sl, worldPosition, dummies, 1, 0, 2, 1);
+        if (disassembling) return;
+        disassembling = true;
+        try {
+            MultiblockHelper.assembleBox(sl, worldPosition, dummies, 1, 0, 2, 1);
+        } finally {
+            disassembling = false;
+        }
         markDirtyAndSync();
     }
 
     public void disassembleMultiblock(ServerLevel sl) {
-        MultiblockHelper.disassembleBox(sl, dummies);
+        if (disassembling) return;
+        disassembling = true;
+        try {
+            MultiblockHelper.disassembleBox(sl, dummies);
+        } finally {
+            disassembling = false;
+        }
     }
 
     public void tryStartCycle(@Nullable Player player) {
+        if (level instanceof ServerLevel sl && com.basenexus.prologue.PrologueSavedData.isInsideActiveSector01(sl, worldPosition)) {
+            tryStartPrologueMist(sl, player);
+            return;
+        }
         if (active) {
             if (player != null) {
                 int secLeft = (CYCLE_DURATION - cycleTicks + 19) / 20;
@@ -198,11 +220,80 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
         markDirtyAndSync();
     }
 
+    public void tryStartPrologueMist(ServerLevel sl, @Nullable Player player) {
+        if (prologueMistActive) {
+            if (player != null) {
+                int secLeft = (PROLOGUE_MIST_DURATION - prologueMistTicks + 19) / 20;
+                player.displayClientMessage(Component.translatable("message.basenexus.decon.mist_progress", secLeft), true);
+            }
+            return;
+        }
+        prologueMistActive = true;
+        prologueMistTicks = 0;
+        active = true;
+        sl.playSound(null, worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.0F, 0.9F);
+        if (player != null) {
+            player.displayClientMessage(Component.translatable("message.basenexus.decon.mist_start"), true);
+        }
+        markDirtyAndSync();
+    }
+
     public static void tickServer(Level level, BlockPos pos, BlockState state, DecontaminationChamberBlockEntity chamber) {
         if (!(level instanceof ServerLevel sl)) return;
 
-        AABB interiorBox = new AABB(pos.getX() - 0.6D, pos.getY(), pos.getZ() - 0.6D,
-                pos.getX() + 1.6D, pos.getY() + 2.8D, pos.getZ() + 1.6D);
+        AABB interiorBox = new AABB(pos.getX() - 0.8D, pos.getY() - 0.2D, pos.getZ() - 0.8D,
+                pos.getX() + 1.8D, pos.getY() + 2.8D, pos.getZ() + 1.8D);
+
+        // V17 Site-01 flush walk-in decontamination mist cycle (6-8s = 7s, 1x Solo / 2x Co-op!)
+        if (com.basenexus.prologue.PrologueSavedData.isInsideActiveSector01(sl, pos)) {
+            var data = com.basenexus.prologue.PrologueSavedData.get(sl);
+            int requiredCycles = data.isCoopMode() && !data.isPartnerDisconnected() ? 2 : 1;
+            if (!chamber.prologueMistActive) {
+                if (!data.isDeconUnlocked() && chamber.prologueCyclesCompleted < requiredCycles
+                        && sl.getGameTime() % 10L == 0L) {
+                    List<ServerPlayer> inside = sl.getEntitiesOfClass(ServerPlayer.class, interiorBox);
+                    if (!inside.isEmpty()) {
+                        chamber.tryStartPrologueMist(sl, inside.get(0));
+                    }
+                }
+                return;
+            }
+            chamber.prologueMistTicks++;
+            if (sl.getGameTime() % 3L == 0L) {
+                double cx = pos.getX() + 0.5D;
+                double cy = pos.getY() + 1.2D;
+                double cz = pos.getZ() + 0.5D;
+                sl.sendParticles(ParticleTypes.CLOUD, cx, cy, cz, 6, 0.55, 0.65, 0.55, 0.03);
+                sl.sendParticles(ParticleTypes.END_ROD, cx, cy + 0.3D, cz, 2, 0.45, 0.4, 0.45, 0.01);
+            }
+            if (chamber.prologueMistTicks % 20 == 1) {
+                int secLeft = Math.max(1, (PROLOGUE_MIST_DURATION - chamber.prologueMistTicks + 19) / 20);
+                sl.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.75F, 1.1F);
+                for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, interiorBox)) {
+                    sp.displayClientMessage(Component.translatable("message.basenexus.decon.mist_progress", secLeft), true);
+                }
+            }
+            if (chamber.prologueMistTicks >= PROLOGUE_MIST_DURATION) {
+                chamber.prologueMistActive = false;
+                chamber.prologueMistTicks = 0;
+                chamber.active = false;
+                chamber.prologueCyclesCompleted++;
+                sl.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.3F);
+                for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, interiorBox)) {
+                    curePlayer(sp);
+                }
+                if (chamber.prologueCyclesCompleted >= requiredCycles) {
+                    com.basenexus.prologue.PrologueMeltdownDirector.unlockDeconAirlock(sl, data);
+                } else {
+                    for (ServerPlayer sp : com.basenexus.prologue.PrologueEvents.getOnlineParticipants(sl, data)) {
+                        sp.displayClientMessage(Component.translatable("message.basenexus.decon.cycle_coop",
+                                chamber.prologueCyclesCompleted, requiredCycles), false);
+                    }
+                }
+                chamber.markDirtyAndSync();
+            }
+            return;
+        }
 
         if (!chamber.active) {
             if (sl.getGameTime() % 10L == 0L
@@ -381,10 +472,20 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
 
     @Override
     public void onDummyBroken(BlockPos dummyPos) {
-        if (level instanceof ServerLevel sl) {
-            disassembleMultiblock(sl);
-            sl.destroyBlock(worldPosition, true);
-        }
+        if (disassembling || !(level instanceof ServerLevel sl)) return;
+        disassembleMultiblock(sl);
+        sl.destroyBlock(worldPosition, true);
+    }
+
+    private static final VoxelShape ROOF_HEADROOM_SHAPE = Block.box(0, 8, 0, 16, 16, 16);
+    private static final VoxelShape WALL_NEG_X = Block.box(9, 0, 0, 16, 16, 16);
+    private static final VoxelShape WALL_POS_X = Block.box(0, 0, 0, 7, 16, 16);
+    private static final VoxelShape WALL_NEG_Z = Block.box(0, 0, 9, 16, 16, 16);
+    private static final VoxelShape WALL_POS_Z = Block.box(0, 0, 0, 16, 16, 7);
+
+    @Override
+    public VoxelShape getDummyShape(BlockPos dummyPos, BlockState state, BlockGetter level, CollisionContext ctx) {
+        return getDummyCollisionShape(dummyPos, state, level, ctx);
     }
 
     @Override
@@ -392,18 +493,47 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
         int dx = dummyPos.getX() - worldPosition.getX();
         int dy = dummyPos.getY() - worldPosition.getY();
         int dz = dummyPos.getZ() - worldPosition.getZ();
-        if (dy >= 1) {
+        Direction facing = getBlockState().hasProperty(DecontaminationChamberBlock.FACING)
+                ? getBlockState().getValue(DecontaminationChamberBlock.FACING)
+                : Direction.NORTH;
+        Direction right = facing.getClockWise();
+        int depthDot = dx * facing.getStepX() + dz * facing.getStepZ();
+        int sideDot = dx * right.getStepX() + dz * right.getStepZ();
+        boolean isDoorway = sideDot == 0 && Math.abs(depthDot) == 1;
+        boolean isSideWall = depthDot == 0 && Math.abs(sideDot) == 1;
+
+        if (dy == 0) {
+            if (isDoorway || (dx == 0 && dz == 0)) {
+                return DecontaminationChamberBlock.FLOOR_SHAPE;
+            }
+            if (isSideWall) {
+                return sideWallShape(dx, dz);
+            }
+            return Shapes.block();
+        }
+        if (dy == 1) {
             if (dx == 0 && dz == 0) {
                 return Shapes.empty();
             }
-            Direction facing = getBlockState().hasProperty(DecontaminationChamberBlock.FACING)
-                    ? getBlockState().getValue(DecontaminationChamberBlock.FACING)
-                    : Direction.NORTH;
-            if (!active && dx == facing.getStepX() && dz == facing.getStepZ()) {
+            if (isDoorway && !active) {
                 return Shapes.empty();
             }
+            if (isSideWall) {
+                return sideWallShape(dx, dz);
+            }
+            return Shapes.block();
+        }
+        if (dy == 2 && (dx == 0 && dz == 0 || isDoorway)) {
+            return ROOF_HEADROOM_SHAPE;
         }
         return Shapes.block();
+    }
+
+    private static VoxelShape sideWallShape(int dx, int dz) {
+        if (dx < 0) return WALL_NEG_X;
+        if (dx > 0) return WALL_POS_X;
+        if (dz < 0) return WALL_NEG_Z;
+        return WALL_POS_Z;
     }
 
     @Override
@@ -430,6 +560,9 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
         tag.putInt("Energy", energyStored);
         tag.putInt("CycleTicks", cycleTicks);
         tag.putBoolean("Active", active);
+        tag.putBoolean("PrologueMist", prologueMistActive);
+        tag.putInt("PrologueMistTicks", prologueMistTicks);
+        tag.putInt("PrologueCycles", prologueCyclesCompleted);
         fluidTank.writeToNBT(registries, tag);
         MultiblockHelper.saveDummies(tag, dummies);
     }
@@ -440,6 +573,9 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
         energyStored = Math.max(0, Math.min(MAX_ENERGY, tag.getInt("Energy")));
         cycleTicks = Math.max(0, tag.getInt("CycleTicks"));
         active = tag.getBoolean("Active");
+        prologueMistActive = tag.getBoolean("PrologueMist");
+        prologueMistTicks = tag.getInt("PrologueMistTicks");
+        prologueCyclesCompleted = tag.getInt("PrologueCycles");
         fluidTank.readFromNBT(registries, tag);
         MultiblockHelper.loadDummies(tag, dummies);
     }

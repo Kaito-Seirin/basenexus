@@ -79,6 +79,11 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
     private int nearestHostileDist = 0;
     private int waveEtaSec = 0;
     private long lastPingTick = -200L;
+    @Nullable
+    private BlockPos protoCorePos = null;
+    private int protoCoreTier = 0;
+    private boolean protoCoreBreached = false;
+    private long lastProtoAlertTick = -1200L;
 
     private long lastAlarmTick = -200L;
     private long lastAlertBroadcastTick = -400L;
@@ -216,7 +221,7 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
     private static final VoxelShape BASE_RIM_SHAPE = Block.box(0, 0, 0, 16, 7, 16);
     private static final VoxelShape MAST_SHAPE = Block.box(3, 0, 3, 13, 16, 13);
     private static final VoxelShape HEAD_SHAPE = Block.box(1, 0, 1, 15, 16, 15);
-    private static final VoxelShape TOP_SHAPE = Block.box(2, 0, 2, 14, 6, 14);
+    private static final VoxelShape TOP_SHAPE = Block.box(1, 0, 1, 15, 14.5, 15);
 
     @Override
     public VoxelShape getDummyShape(BlockPos dummyPos, BlockState state, BlockGetter lvl, CollisionContext ctx) {
@@ -422,6 +427,31 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
             be.generatePoiSignal(sl, null);
         }
 
+        // Cache nearest Proto-Hivemind Infected Core every 5s (no per-tick scan)
+        if (sl.getGameTime() % 100L == 0L) {
+            InfectedCoreBlockEntity proto = InfectedCoreRegistry.findNearestInfectedCore(sl, pos, r + 256.0D);
+            if (proto != null) {
+                boolean isNew = !proto.getBlockPos().equals(be.protoCorePos);
+                be.protoCorePos = proto.getBlockPos().immutable();
+                be.protoCoreTier = proto.getTier();
+                be.protoCoreBreached = proto.hasActiveBreach();
+                if (isNew && core != null && sl.getGameTime() - be.lastProtoAlertTick >= 1200L) {
+                    be.lastProtoAlertTick = sl.getGameTime();
+                    Component protoMsg = Component.translatable("message.basenexus.recon.proto_detected",
+                            be.protoCoreTier, be.protoCorePos.getX(), be.protoCorePos.getY(), be.protoCorePos.getZ());
+                    for (ServerPlayer sp : sl.players()) {
+                        if (core.isOwnerOrAlly(sp.getUUID())) {
+                            sp.sendSystemMessage(protoMsg);
+                        }
+                    }
+                }
+            } else {
+                be.protoCorePos = null;
+                be.protoCoreTier = 0;
+                be.protoCoreBreached = false;
+            }
+        }
+
         if (be.sirenEnabled && intruders > 0 && sl.getGameTime() - be.lastAlarmTick >= 140L) {
             be.lastAlarmTick = sl.getGameTime();
             sl.playSound(null, pos, BaseNexusMod.SIREN_ALARM_SOUND.get(), SoundSource.BLOCKS, 1.1F, 1.0F);
@@ -479,6 +509,11 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
             sp.displayClientMessage(Component.literal("§b[Радар] §aКритический HP! Вызваны боевые/эвакуационные дроны Нексуса!"), true);
         }
     }
+
+    @Nullable
+    public BlockPos getNearestProtoCorePos() { return protoCorePos; }
+    public int getNearestProtoCoreTier() { return protoCoreTier; }
+    public boolean isNearestProtoCoreBreached() { return protoCoreBreached; }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {

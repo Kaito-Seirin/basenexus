@@ -122,19 +122,20 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
         super(BaseNexusMod.SHIELD_GATE_BE.get(), pos, state);
     }
 
-    private static final VoxelShape HEADER_NS = Block.box(0, 0, 3, 16, 8, 13);
-    private static final VoxelShape HEADER_EW = Block.box(3, 0, 0, 13, 8, 16);
-    private static final VoxelShape POST_1X2_NEG_NS = Block.box(10, 0, 3, 16, 16, 13);
-    private static final VoxelShape POST_1X2_POS_NS = Block.box(0, 0, 3, 6, 16, 13);
-    private static final VoxelShape POST_1X2_NEG_EW = Block.box(3, 0, 10, 13, 16, 16);
-    private static final VoxelShape POST_1X2_POS_EW = Block.box(3, 0, 0, 13, 16, 6);
-    private static final VoxelShape POST_WIDE_NEG_NS = Block.box(2, 0, 3, 8, 16, 13);
-    private static final VoxelShape POST_WIDE_POS_NS = Block.box(8, 0, 3, 14, 16, 13);
-    private static final VoxelShape POST_WIDE_NEG_EW = Block.box(3, 0, 2, 13, 16, 8);
-    private static final VoxelShape POST_WIDE_POS_EW = Block.box(3, 0, 8, 13, 16, 14);
+    private static final VoxelShape HEADER_NS = Block.box(0, 0, 2, 16, 11, 14);
+    private static final VoxelShape HEADER_EW = Block.box(2, 0, 0, 14, 11, 16);
+    private static final VoxelShape POST_1X2_NEG_NS = Block.box(7, 0, 2, 16, 16, 14);
+    private static final VoxelShape POST_1X2_POS_NS = Block.box(0, 0, 2, 9, 16, 14);
+    private static final VoxelShape POST_1X2_NEG_EW = Block.box(2, 0, 7, 14, 16, 16);
+    private static final VoxelShape POST_1X2_POS_EW = Block.box(2, 0, 0, 14, 16, 9);
+    private static final VoxelShape POST_WIDE_NEG_NS = Block.box(0, 0, 2, 10, 16, 14);
+    private static final VoxelShape POST_WIDE_POS_NS = Block.box(6, 0, 2, 16, 16, 14);
+    private static final VoxelShape POST_WIDE_NEG_EW = Block.box(2, 0, 0, 14, 16, 10);
+    private static final VoxelShape POST_WIDE_POS_EW = Block.box(2, 0, 6, 14, 16, 16);
 
     private final List<BlockPos> gateDummies = new ArrayList<>();
     private boolean disassembling = false;
+    private boolean pendingRebuildFrame = false;
 
     public void rebuildGateFrame() {
         if (!(level instanceof ServerLevel sl)) return;
@@ -184,7 +185,7 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
                         setChanged();
                     }
                 }
-                rebuildGateFrame();
+                this.pendingRebuildFrame = true;
             }
         }
     }
@@ -336,9 +337,9 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
         double dy = wy - gy;
         if (dy < -0.05D || dy > gateHeight + 0.05D) return false;
 
-        double yaw = getYawToCore();
-        double nx = Math.cos(yaw);
-        double nz = Math.sin(yaw);
+        Direction dir = getBlockState().getValue(ShieldGateBlock.FACING);
+        double nx = dir.getStepX();
+        double nz = dir.getStepZ();
         double tx = -nz;
         double tz = nx;
 
@@ -539,6 +540,13 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
 
     public static void tickServer(Level level, BlockPos pos, BlockState state, ShieldGateBlockEntity gate) {
         if (!(level instanceof ServerLevel sl)) return;
+        if (gate.pendingRebuildFrame) {
+            BaseCoreBlockEntity checkCore = gate.getLinkedCore();
+            gate.pendingRebuildFrame = false;
+            if (checkCore == null || gate.placedRadius <= 0 || checkCore.getShieldRadius() == gate.placedRadius) {
+                gate.rebuildGateFrame();
+            }
+        }
         if (gate.alarmCooldownTicks > 0) gate.alarmCooldownTicks--;
         if (gate.gateSoundCooldownTicks > 0) gate.gateSoundCooldownTicks--;
 
@@ -615,9 +623,11 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
 
             boolean hostileNear = false;
             if (allyNear && !infectedNear) {
-                AABB enemyBox = new AABB(pos).inflate(ENEMY_SCAN_RADIUS);
+                AABB enemyBox = new AABB(pos).inflate(ENEMY_SCAN_RADIUS, 4.0D, ENEMY_SCAN_RADIUS);
                 for (Mob m : sl.getEntitiesOfClass(Mob.class, enemyBox)) {
                     if ((m instanceof Enemy || ModIntegrations.isSporeEntity(m) || ModIntegrations.isHordeEntity(m)) && m.isAlive()) {
+                        if (Math.abs(m.getY() - pos.getY()) > 4.0D) continue;
+                        if (ShieldShapeHelper.isInside(core, m.position(), -0.5D)) continue;
                         hostileNear = true;
                         break;
                     }

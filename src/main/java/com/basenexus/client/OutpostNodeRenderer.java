@@ -10,10 +10,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
+import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
 public class OutpostNodeRenderer extends GeoBlockRenderer<OutpostNodeBlockEntity> {
     public OutpostNodeRenderer(BlockEntityRendererProvider.Context ctx) {
         super(new OutpostNodeModel());
+        addRenderLayer(new AutoGlowingGeoLayer<>(this));
     }
 
     @Override

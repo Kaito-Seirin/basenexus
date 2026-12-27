@@ -1,0 +1,395 @@
+{
+  "schemaVersion": 2,
+  "readingCharsPerSecond": 14.5,
+  "postLineGapMs": 2000,
+  "callsignDurationsMs": {
+    "name_kaito": 858,
+    "name_nikita": 943,
+    "name_kaito_nikita": 1349,
+    "name_specialist": 1007,
+    "name_specialists": 1050
+  },
+  "cues": {
+    "name_kaito": {
+      "channel": "FACILITY",
+      "sound": "basenexus:name_kaito",
+      "audioDurationMs": 858,
+      "segments": [
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 0,
+          "durationMs": 858,
+          "glitch": false,
+          "en": "Kaito.",
+          "ru": "Кайто."
+        }
+      ]
+    },
+    "name_nikita": {
+      "channel": "FACILITY",
+      "sound": "basenexus:name_nikita",
+      "audioDurationMs": 943,
+      "segments": [
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 0,
+          "durationMs": 943,
+          "glitch": false,
+          "en": "Nikita.",
+          "ru": "Никита."
+        }
+      ]
+    },
+    "name_kaito_nikita": {
+      "channel": "FACILITY",
+      "sound": "basenexus:name_kaito_nikita",
+      "audioDurationMs": 1349,
+      "segments": [
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 0,
+          "durationMs": 1349,
+          "glitch": false,
+          "en": "Kaito and Nikita.",
+          "ru": "Кайто и Никита."
+        }
+      ]
+    },
+    "name_specialist": {
+      "channel": "FACILITY",
+      "sound": "basenexus:name_specialist",
+      "audioDurationMs": 1007,
+      "segments": [
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 0,
+          "durationMs": 1007,
+          "glitch": false,
+          "en": "Specialist.",
+          "ru": "Специалист."
+        }
+      ]
+    },
+    "name_specialists": {
+      "channel": "FACILITY",
+      "sound": "basenexus:name_specialists",
+      "audioDurationMs": 1050,
+      "segments": [
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 0,
+          "durationMs": 1050,
+          "glitch": false,
+          "en": "Specialists.",
+          "ru": "Специалисты."
+        }
+      ]
+    },
+    "aria_immunity_wake": {
+      "channel": "FACILITY",
+      "sound": "basenexus:aria_immunity_wake",
+      "audioDurationMs": 12600,
+      "segments": [
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 0,
+          "durationMs": 2200,
+          "glitch": false,
+          "en": "Emergency Cryo-Protocol active.",
+          "ru": "Активирован экстренный крио-протокол."
+        },
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 2200,
+          "durationMs": 6800,
+          "glitch": false,
+          "en": "You are the last registered Aegis-Nexus personnel carrying congenital immunity to the Virex spore pathogen.",
+          "ru": "Вы — последний зарегистрированный персонал Aegis-Nexus с врождённым иммунитетом к спорам Virex."
+        },
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 9000,
+          "durationMs": 3600,
+          "glitch": false,
+          "en": "Follow the cyan beacons to your locker immediately.",
+          "ru": "Немедленно следуйте по бирюзовым маякам к вашему шкафчику."
+        }
+      ]
+    },
+    "aria_locker_dressed": {
+      "channel": "FACILITY",
+      "sound": "basenexus:aria_locker_dressed",
+      "audioDurationMs": 8000,
+      "segments": [
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 0,
+          "durationMs": 2200,
+          "glitch": false,
+          "en": "Biometric signature confirmed.",
+          "ru": "Биометрическая подпись подтверждена."
+        },
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 2200,
+          "durationMs": 5800,
+          "glitch": false,
+          "en": "Proceed to the vault chamber ahead — I have a final present prepared for you before perimeter failure.",
+          "ru": "Проследуйте в хранилище впереди — я приготовила вам последний подарок до прорыва периметра."
+        }
+      ]
+    },
+    "aria_seed_zero_pickup": {
+      "channel": "FACILITY",
+      "sound": "basenexus:aria_seed_zero_pickup",
+      "audioDurationMs": 7500,
+      "segments": [
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 0,
+          "durationMs": 3600,
+          "glitch": false,
+          "en": "That is Seed-Zero — a dormant Base Core T0 unit.",
+          "ru": "Это Seed-Zero — спящий модуль Базового Ядра T0."
+        },
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 3600,
+          "durationMs": 3900,
+          "glitch": false,
+          "en": "Strap it to your back and move. Do not drop it inside the complex.",
+          "ru": "Закрепите его на спине и двигайтесь. Не бросайте его внутри комплекса."
+        }
+      ]
+    },
+    "aria_t5_breach": {
+      "channel": "FACILITY",
+      "sound": "basenexus:aria_t5_breach",
+      "audioDurationMs": 13300,
+      "segments": [
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 0,
+          "durationMs": 5200,
+          "glitch": false,
+          "en": "Warning. Virex Bio-Systems pathogen has breached the West Perimeter.",
+          "ru": "Внимание. Патоген Virex Bio-Systems прорвал Западный периметр."
+        },
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 5200,
+          "durationMs": 2400,
+          "glitch": false,
+          "en": "Courtyard Security is engaging.",
+          "ru": "Охрана двора вступила в бой."
+        },
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 7600,
+          "durationMs": 5700,
+          "glitch": false,
+          "en": "Base Core T5 entering seven-minute thermal self-liquidation. Evacuate Site-01 immediately.",
+          "ru": "Ядро T5 переходит в 7-минутную тепловую самоликвидацию. Немедленно покиньте Site-01."
+        }
+      ]
+    },
+    "aria_core_t0_transfer": {
+      "channel": "FACILITY",
+      "sound": "basenexus:aria_core_t0_transfer",
+      "audioDurationMs": 12200,
+      "segments": [
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 0,
+          "durationMs": 2400,
+          "glitch": false,
+          "en": "Base Core T0 host detected.",
+          "ru": "Обнаружен хост Базового Ядра T0."
+        },
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 2400,
+          "durationMs": 5800,
+          "glitch": false,
+          "en": "Transferring A.R.I.A. consciousness from handheld PDA to primary crystal matrix.",
+          "ru": "Перенос сознания A.R.I.A. с портативного КПК в основную кристаллическую матрицу."
+        },
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 8200,
+          "durationMs": 4000,
+          "glitch": false,
+          "en": "Welcome back online — full tactical systems unlocked.",
+          "ru": "С возвращением в сеть — все тактические системы разблокированы."
+        }
+      ]
+    },
+    "prologue_cryo_wake": {
+      "channel": "FACILITY",
+      "sound": "basenexus:prologue_cryo_wake",
+      "audioDurationMs": 9800,
+      "segments": [
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 0,
+          "durationMs": 9775,
+          "glitch": false,
+          "en": "Cryo-seal disengaged. Neural drift within four percent. Welcome back, Specialist — please dress immediately. Sector-01 does not wait for coffee.",
+          "ru": "Крио-герметизация снята. Нейродрейф — в пределах 4%. С возвращением, специалист — немедленно оденьтесь. Сектор-01 не ждёт, пока вы выпьете кофе."
+        }
+      ]
+    },
+    "prologue_breach_alert": {
+      "channel": "FACILITY",
+      "sound": "basenexus:prologue_breach_alert",
+      "audioDurationMs": 11100,
+      "segments": [
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 0,
+          "durationMs": 11077,
+          "glitch": false,
+          "en": "Attention. Containment breach in Sub-Level Four. Base Core T5 entering thermal self-liquidation. Seven minutes to structural erasure. Evacuate via North Cargo Lift.",
+          "ru": "Внимание. Прорыв изоляции на подуровне 4. Ядро T5 переходит в тепловую самоликвидацию. До полного уничтожения сектора семь минут. Эвакуация через Северный грузовой лифт."
+        }
+      ]
+    },
+    "prologue_glass_bulkhead": {
+      "channel": "FACILITY",
+      "sound": "basenexus:prologue_glass_bulkhead",
+      "audioDurationMs": 9800,
+      "segments": [
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 0,
+          "durationMs": 5231,
+          "glitch": false,
+          "en": "Security Teams Alpha and Bravo, redirect fire to the torus ring — do not engage—",
+          "ru": "Группы охраны «Альфа» и «Браво», перенесите огонь на тороидальное кольцо — не вступайте—"
+        },
+        {
+          "speaker": "PROTOMIND",
+          "offsetMs": 5231,
+          "durationMs": 450,
+          "glitch": true,
+          "en": "///",
+          "ru": "///"
+        },
+        {
+          "speaker": "PROTOMIND",
+          "offsetMs": 5681,
+          "durationMs": 4042,
+          "glitch": true,
+          "en": "—let them grow. The ring tastes better warm.",
+          "ru": "—пусть растут. Горячим кольцо вкуснее."
+        }
+      ]
+    },
+    "prologue_decon_glitch": {
+      "channel": "FACILITY",
+      "sound": "basenexus:prologue_decon_glitch",
+      "audioDurationMs": 11800,
+      "segments": [
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 0,
+          "durationMs": 3375,
+          "glitch": false,
+          "en": "Airlock manual override authorized. Please proceed—",
+          "ru": "Ручное открытие шлюза разрешено. Проследуйте—"
+        },
+        {
+          "speaker": "PROTOMIND",
+          "offsetMs": 3375,
+          "durationMs": 450,
+          "glitch": true,
+          "en": "///",
+          "ru": "///"
+        },
+        {
+          "speaker": "PROTOMIND",
+          "offsetMs": 3825,
+          "durationMs": 7956,
+          "glitch": true,
+          "en": "—straight back downstairs. You brought our seed into the light. Return it, and I will stop counting your heartbeats.",
+          "ru": "—прямо обратно вниз. Вы вынесли наше семя на свет. Верните его — и я перестану считать удары ваших сердец."
+        }
+      ]
+    },
+    "prologue_lift_warning": {
+      "channel": "FACILITY",
+      "sound": "basenexus:prologue_lift_warning",
+      "audioDurationMs": 8900,
+      "segments": [
+        {
+          "speaker": "FACILITY",
+          "offsetMs": 0,
+          "durationMs": 8858,
+          "glitch": false,
+          "en": "T-minus ninety seconds. Coolant pressure terminal. If you are still reading this manifest… congratulations on outrunning your department head. Climb.",
+          "ru": "Минус девяносто секунд. Давление хладагента критическое. Если вы всё ещё читаете этот протокол… поздравляю, вы обогнали начальника отдела. Лезьте."
+        }
+      ]
+    },
+    "prologue_final_10s": {
+      "channel": "PROTOMIND",
+      "sound": "basenexus:prologue_final_10s",
+      "audioDurationMs": 8600,
+      "segments": [
+        {
+          "speaker": "PROTOMIND",
+          "offsetMs": 0,
+          "durationMs": 8560,
+          "glitch": true,
+          "en": "Ten. Nine. Run, little lanterns. Signal lost. Wait. No — I can still hear your Core humming above the ash.",
+          "ru": "Десять. Девять. Бегите, маленькие фонарики. Сигнал потерян. Стойте. Нет — я всё ещё слышу, как ваше Ядро гудит над пеплом."
+        }
+      ]
+    },
+    "npc_scientist_cryo": {
+      "channel": "NPC",
+      "sound": "",
+      "audioDurationMs": 3200,
+      "segments": [
+        {
+          "speaker": "SCIENTIST",
+          "offsetMs": 0,
+          "durationMs": 3200,
+          "glitch": false,
+          "en": "Grab your kit from the locker and move — containment isn't holding!",
+          "ru": "Хватайте снаряжение из шкафчика и двигайтесь — изоляция не выдерживает!"
+        }
+      ]
+    },
+    "npc_guard_breach": {
+      "channel": "NPC",
+      "sound": "",
+      "audioDurationMs": 3400,
+      "segments": [
+        {
+          "speaker": "GUARD",
+          "offsetMs": 0,
+          "durationMs": 3400,
+          "glitch": false,
+          "en": "Cut the weld bolts on the bulkhead! I'll keep them off your back!",
+          "ru": "Режьте сварные болты на переборке! Я прикрою вашу спину!"
+        }
+      ]
+    },
+    "npc_guard_lift": {
+      "channel": "NPC",
+      "sound": "",
+      "audioDurationMs": 3000,
+      "segments": [
+        {
+          "speaker": "GUARD",
+          "offsetMs": 0,
+          "durationMs": 3000,
+          "glitch": false,
+          "en": "North Cargo Lift is dead ahead — don't drop Seed-Zero!",
+          "ru": "Северный грузовой лифт прямо по курсу — не уроните Seed-Zero!"
+        }
+      ]
+    }
+  }
+}

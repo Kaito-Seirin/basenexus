@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 
 /**
  * 3D настенный голографический дисплей телеметрии прямо в мире (без открытия GUI).
@@ -42,19 +43,22 @@ public class TelemetryMonitorRenderer implements BlockEntityRenderer<TelemetryMo
 
         if (!be.isCoreLinked()) {
             drawLine(font, poseStack, bufferSource, "NEXUS TELEMETRY", -42, 0, 0x00E5FF, fullBright);
-            drawLine(font, poseStack, bufferSource, "НЕТ СВЯЗИ С ЯДРОМ", -44, 16, 0xFF5555, fullBright);
+            drawLine(font, poseStack, bufferSource, Component.translatable("gui.basenexus.telemetry.no_link").getString(), -44, 16, 0xFF5555, fullBright);
             poseStack.popPose();
             return;
         }
 
         int headerCol = be.isAlarmActive() ? 0xFF3322 : (be.isSiegeActive() ? 0xFFAA22 : 0x00F0FF);
-        String header = "NEXUS T" + be.getCoreTier() + (be.isAlarmActive() ? " [ТРЕВОГА!]" : (be.isSiegeActive() ? " [ОСАДА]" : " [OK]"));
+        String statusTag = be.isAlarmActive()
+                ? " " + Component.translatable("gui.basenexus.telemetry.alarm").getString()
+                : (be.isSiegeActive() ? " " + Component.translatable("gui.basenexus.telemetry.siege").getString() : " [OK]");
+        String header = "NEXUS T" + be.getCoreTier() + statusTag;
         drawLine(font, poseStack, bufferSource, header, -44, 0, headerCol, fullBright);
 
         drawLine(font, poseStack, bufferSource, String.format("HP : %3d%%", Math.round(be.getHpPct() * 100)), -44, 13, 0x55FF88, fullBright);
-        drawLine(font, poseStack, bufferSource, String.format("ЩИТ: %3d%%", Math.round(be.getShieldPct() * 100)), -44, 24, 0x55DDFF, fullBright);
+        drawLine(font, poseStack, bufferSource, Component.translatable("gui.basenexus.telemetry.shield").getString() + String.format(": %3d%%", Math.round(be.getShieldPct() * 100)), -44, 24, 0x55DDFF, fullBright);
         drawLine(font, poseStack, bufferSource, String.format("FE : %3d%%", Math.round(be.getFePct() * 100)), -44, 35, 0xFFDD44, fullBright);
-        drawLine(font, poseStack, bufferSource, "УГРОЗЫ: " + be.getThreatCount() + " | RTS: " + be.getQueueCount(), -44, 47,
+        drawLine(font, poseStack, bufferSource, Component.translatable("gui.basenexus.telemetry.threats").getString() + ": " + be.getThreatCount() + " | RTS: " + be.getQueueCount(), -44, 47,
                 be.getThreatCount() > 0 ? 0xFF6644 : 0xAACCFF, fullBright);
         drawLine(font, poseStack, bufferSource, "RS: " + TelemetryMonitorBlockEntity.modeName(be.getComparatorMode()) + " (" + be.getComparatorSignal() + ")", -44, 58, 0x88BBCC, fullBright);
         if (be.isJtacActive()) {

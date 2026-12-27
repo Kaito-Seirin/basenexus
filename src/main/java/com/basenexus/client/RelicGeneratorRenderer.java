@@ -7,10 +7,12 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
+import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
 public class RelicGeneratorRenderer extends GeoBlockRenderer<RelicGeneratorBlockEntity> {
     public RelicGeneratorRenderer(BlockEntityRendererProvider.Context ctx) {
         super(new RelicGeneratorModel());
+        addRenderLayer(new AutoGlowingGeoLayer<>(this));
     }
 
     @Override

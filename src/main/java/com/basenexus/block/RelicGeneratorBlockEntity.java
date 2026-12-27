@@ -172,9 +172,28 @@ public class RelicGeneratorBlockEntity extends BlockEntity implements GeoBlockEn
         }
     }
 
+    private static final VoxelShape SOLAR_PANEL_SHAPE = Block.box(0, 11, 0, 16, 14, 16);
+    private static final VoxelShape SOLAR_CENTER_TOP_SHAPE = Shapes.or(
+            Block.box(2, 0, 2, 14, 11, 14),
+            SOLAR_PANEL_SHAPE
+    );
+    private static final VoxelShape RTG_SHAPE = Block.box(1, 0, 1, 15, 16, 15);
+
     @Override
     public VoxelShape getDummyShape(BlockPos dummyPos, BlockState state, BlockGetter lvl, CollisionContext ctx) {
-        return Shapes.block();
+        int dx = dummyPos.getX() - worldPosition.getX();
+        int dy = dummyPos.getY() - worldPosition.getY();
+        int dz = dummyPos.getZ() - worldPosition.getZ();
+        return switch (getRelicType()) {
+            case SOLAR_ARRAY -> {
+                if (dy >= 1) {
+                    yield (dx == 0 && dz == 0) ? SOLAR_CENTER_TOP_SHAPE : SOLAR_PANEL_SHAPE;
+                }
+                yield Shapes.block();
+            }
+            case RTG_CORE -> RTG_SHAPE;
+            case QUANTUM_TAP -> Shapes.block();
+        };
     }
 
     @Override

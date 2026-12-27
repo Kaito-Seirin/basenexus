@@ -2,6 +2,8 @@ package com.basenexus.client;
 
 import com.basenexus.BaseNexusMod;
 import com.basenexus.block.ConstructionScaffoldBlock;
+import com.basenexus.block.InfectedCoreRegistry;
+import com.basenexus.block.OutpostNodeBlockEntity;
 import com.basenexus.block.PoleTier;
 import com.basenexus.block.PowerRelayPoleBlockEntity;
 import com.basenexus.block.RelicGeneratorBlockEntity;
@@ -21,8 +23,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import software.bernie.geckolib.cache.object.BakedGeoModel;
-import software.bernie.geckolib.cache.object.GeoBone;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -30,7 +30,6 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -46,8 +45,6 @@ public final class DroneLaserAndPowerLineRenderer {
     private static final RenderType WIRE_TYPE =
             RenderType.entityCutoutNoCull(ResourceLocation.withDefaultNamespace("textures/misc/white.png"));
     private static final float WIRE_HALF_WIDTH = 0.015F;
-    private static final PowerRelayPoleModel POLE_MODEL = new PowerRelayPoleModel();
-    private static final RelicGeneratorModel RELIC_MODEL = new RelicGeneratorModel();
     private static final List<BlockPos> CACHED_SCAFFOLDS = new ArrayList<>();
     private static long lastScaffoldScanTick = -100L;
 
@@ -158,6 +155,7 @@ public final class DroneLaserAndPowerLineRenderer {
                 double dist = Math.sqrt(edge.distSqr);
                 double sag = Math.min(3.5D, 0.35D + dist * 0.045D);
 
+                boolean lineEnergized = poleA.getTrippedCooldownTicks() <= 0 && poleB.getTrippedCooldownTicks() <= 0;
                 if (tierA.dualAnchor && tierB.dualAnchor) {
                     Vec3 aL = getPoleAnchor(poleA, "wire_anchor_l", -0.85D);
                     Vec3 bL = getPoleAnchor(poleB, "wire_anchor_l", -0.85D);
@@ -165,10 +163,18 @@ public final class DroneLaserAndPowerLineRenderer {
                     Vec3 bR = getPoleAnchor(poleB, "wire_anchor_r", 0.85D);
                     drawCatenary(wireVc, pose, aL, bL, sag, WIRE_HALF_WIDTH, 0.20F, 0.22F, 0.26F, 1.0F, 0.0F, 0x00B000B0);
                     drawCatenary(wireVc, pose, aR, bR, sag, WIRE_HALF_WIDTH, 0.20F, 0.22F, 0.26F, 1.0F, 0.0F, 0x00B000B0);
+                    if (lineEnergized) {
+                        double phaseL = wirePhase(aL, bL);
+                        drewBeams |= drawCatenaryPulse(vc, pose, cam, aL, bL, sag, WIRE_HALF_WIDTH, 0.22F, 0.86F, 1.0F, time, 0.42D, phaseL);
+                        drewBeams |= drawCatenaryPulse(vc, pose, cam, aR, bR, sag, WIRE_HALF_WIDTH, 0.22F, 0.86F, 1.0F, time, 0.42D, phaseL + 0.5D);
+                    }
                 } else {
                     Vec3 pA = getPoleAnchor(poleA, tierA.dualAnchor ? "wire_anchor_l" : "wire_anchor", 0.0D);
                     Vec3 pB = getPoleAnchor(poleB, tierB.dualAnchor ? "wire_anchor_l" : "wire_anchor", 0.0D);
                     drawCatenary(wireVc, pose, pA, pB, sag, WIRE_HALF_WIDTH, 0.26F, 0.24F, 0.22F, 1.0F, 0.0F, 0x00B000B0);
+                    if (lineEnergized) {
+                        drewBeams |= drawCatenaryPulse(vc, pose, cam, pA, pB, sag, WIRE_HALF_WIDTH, 0.35F, 0.82F, 1.0F, time, 0.38D, wirePhase(pA, pB));
+                    }
                 }
                 drewWires = true;
             }
@@ -193,23 +199,48 @@ public final class DroneLaserAndPowerLineRenderer {
             for (Map.Entry<BlockPos, Integer> entry : nearestPoleForTarget.entrySet()) {
                 BlockPos target = entry.getKey();
                 PowerRelayPoleBlockEntity poleA = visiblePoles.get(entry.getValue());
-                Vec3 anchorA = getPoleAnchor(poleA, poleA.getTier().dualAnchor ? "wire_anchor_l" : "wire_anchor", 0.0D);
-                Vec3 dst = new Vec3(target.getX() + 0.5D, target.getY() + 0.75D, target.getZ() + 0.5D);
+                Vec3 anchorA = CorePortAnchors.getPoleAnchor(poleA, poleA.getTier().dualAnchor ? "wire_anchor_l" : "wire_anchor", 0.0D);
+                Vec3 dst = CorePortAnchors.resolveDropTargetAnchor(mc.level, target, anchorA);
                 drawCatenary(wireVc, pose, anchorA, dst, 0.45D, WIRE_HALF_WIDTH, 0.42F, 0.26F, 0.17F, 1.0F, 0.0F, 0x00B000B0);
+                if (poleA.getTrippedCooldownTicks() <= 0) {
+                    drewBeams |= drawCatenaryPulse(vc, pose, cam, anchorA, dst, 0.45D, WIRE_HALF_WIDTH, 0.95F, 0.74F, 0.28F, time, 0.52D, wirePhase(anchorA, dst));
+                }
                 drewWires = true;
             }
         }
 
-        // 3. Free visual tether cables from near-core Relic Generators (<= 6 blocks) to Core
+        // 3. Free visual tether cables from near-core Relic Generators (<= 6 blocks) to Core (exact .geo.json port anchor)
         for (BlockPos relicPos : RelicGeneratorBlockEntity.getAllRelics(mc.level)) {
             if (relicPos.distToCenterSqr(cam.x, cam.y, cam.z) > 128.0D * 128.0D) continue;
             if (!(mc.level.getBlockEntity(relicPos) instanceof RelicGeneratorBlockEntity relic)) continue;
             BlockPos corePos = relic.getTetherCorePos();
             if (corePos == null) continue;
-            Vec3 src = getRelicAnchor(relic);
-            Vec3 dst = new Vec3(corePos.getX() + 0.5D, corePos.getY() + 0.85D, corePos.getZ() + 0.5D);
+            Vec3 src = CorePortAnchors.getRelicAnchor(relic);
+            Vec3 dst = CorePortAnchors.resolveDropTargetAnchor(mc.level, corePos, src);
             drawCatenary(wireVc, pose, src, dst, 0.35D, WIRE_HALF_WIDTH, 0.38F, 0.28F, 0.20F, 1.0F, 0.0F, 0x00B000B0);
+            drewBeams |= drawCatenaryPulse(vc, pose, cam, src, dst, 0.35D, WIRE_HALF_WIDTH, 0.30F, 0.92F, 0.78F, time, 0.56D, wirePhase(src, dst));
             drewWires = true;
+        }
+
+        // 3b. Autonomous Outpost Crystal mini-grid tether links to nearby relic generators & turrets
+        for (OutpostNodeBlockEntity node : InfectedCoreRegistry.getOutpostNodes(mc.level)) {
+            if (node.isCorrupted() || !node.isActive()) continue;
+            BlockPos np = node.getBlockPos();
+            if (np.distToCenterSqr(cam.x, cam.y, cam.z) > 128.0D * 128.0D) continue;
+            for (BlockPos rp : node.getLinkedRelicPositions()) {
+                Vec3 dst = CorePortAnchors.resolveDropTargetAnchor(mc.level, rp, Vec3.atCenterOf(np));
+                Vec3 src = CorePortAnchors.getOutpostAnchor(node, dst);
+                drawCatenary(wireVc, pose, src, dst, 0.30D, WIRE_HALF_WIDTH, 0.25F, 0.45F, 0.55F, 1.0F, 0.0F, 0x00B000B0);
+                drewBeams |= drawCatenaryPulse(vc, pose, cam, src, dst, 0.30D, WIRE_HALF_WIDTH, 0.22F, 0.90F, 1.0F, time, 0.50D, wirePhase(src, dst));
+                drewWires = true;
+            }
+            for (BlockPos tp : node.getLinkedTurretPositions()) {
+                Vec3 dst = CorePortAnchors.resolveDropTargetAnchor(mc.level, tp, Vec3.atCenterOf(np));
+                Vec3 src = CorePortAnchors.getOutpostAnchor(node, dst);
+                drawCatenary(wireVc, pose, src, dst, 0.25D, WIRE_HALF_WIDTH * 0.85F, 0.45F, 0.35F, 0.20F, 1.0F, 0.0F, 0x00B000B0);
+                drewBeams |= drawCatenaryPulse(vc, pose, cam, src, dst, 0.25D, WIRE_HALF_WIDTH * 0.85F, 1.0F, 0.72F, 0.20F, time, 0.62D, wirePhase(src, dst));
+                drewWires = true;
+            }
         }
 
         // 1b. Technological Construction Frame (glowing cyan wireframe + corner struts) around scaffolds & welded blocks
@@ -297,52 +328,17 @@ public final class DroneLaserAndPowerLineRenderer {
     }
 
     private static Vec3 getPoleAnchor(PowerRelayPoleBlockEntity pole, String boneName, double fallbackXOffset) {
-        BlockPos pos = pole.getBlockPos();
-        try {
-            BakedGeoModel baked = POLE_MODEL.getBakedModel(POLE_MODEL.getModelResource(pole));
-            if (baked != null) {
-                Optional<GeoBone> bone = baked.getBone(boneName);
-                if (bone.isEmpty() && !boneName.equals("wire_anchor")) {
-                    bone = baked.getBone("wire_anchor");
-                }
-                if (bone.isPresent()) {
-                    GeoBone b = bone.get();
-                    return new Vec3(
-                            pos.getX() + 0.5D - b.getPivotX() / 16.0D,
-                            pos.getY() + b.getPivotY() / 16.0D,
-                            pos.getZ() + 0.5D + b.getPivotZ() / 16.0D
-                    );
-                }
-            }
-        } catch (Throwable ignored) {}
-        return new Vec3(pos.getX() + 0.5D + fallbackXOffset, pos.getY() + pole.getTier().fallbackAnchorY, pos.getZ() + 0.5D);
+        return CorePortAnchors.getPoleAnchor(pole, boneName, fallbackXOffset);
     }
 
-    private static Vec3 getRelicAnchor(RelicGeneratorBlockEntity relic) {
-        BlockPos pos = relic.getBlockPos();
-        try {
-            BakedGeoModel baked = RELIC_MODEL.getBakedModel(RELIC_MODEL.getModelResource(relic));
-            if (baked != null) {
-                Optional<GeoBone> bone = baked.getBone("wire_anchor");
-                if (bone.isPresent()) {
-                    GeoBone b = bone.get();
-                    return new Vec3(
-                            pos.getX() + 0.5D - b.getPivotX() / 16.0D,
-                            pos.getY() + b.getPivotY() / 16.0D,
-                            pos.getZ() + 0.5D + b.getPivotZ() / 16.0D
-                    );
-                }
-            }
-        } catch (Throwable ignored) {}
-        return new Vec3(pos.getX() + 0.5D, pos.getY() + 1.25D, pos.getZ() + 0.5D);
-    }
+    private static final double PULSE_MAX_DIST_SQR = 64.0D * 64.0D;
+    private static final int CATENARY_SEGS = 8;
 
     private static void drawCatenary(VertexConsumer vc, PoseStack.Pose pose, Vec3 a, Vec3 b,
                                      double maxSag, float halfW, float r, float g, float bl, float alpha, float vOff, int light) {
-        int segs = 8;
-        for (int s = 0; s < segs; s++) {
-            double t0 = s / (double) segs;
-            double t1 = (s + 1) / (double) segs;
+        for (int s = 0; s < CATENARY_SEGS; s++) {
+            double t0 = s / (double) CATENARY_SEGS;
+            double t1 = (s + 1) / (double) CATENARY_SEGS;
             double sag0 = -Math.sin(t0 * Math.PI) * maxSag;
             double sag1 = -Math.sin(t1 * Math.PI) * maxSag;
             drawBeamQuadPair(vc, pose,
@@ -350,6 +346,89 @@ public final class DroneLaserAndPowerLineRenderer {
                     a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1 + sag1, a.z + (b.z - a.z) * t1,
                     halfW, r, g, bl, alpha, vOff, light);
         }
+    }
+
+    /**
+     * Рисует лёгкий бегущий светящийся импульс тока вдоль готовой линии catenary,
+     * только если камера находится в пределах {@code <= 64} блоков от отрезка.
+     */
+    private static boolean drawCatenaryPulse(VertexConsumer beamVc, PoseStack.Pose pose, Vec3 cam,
+                                             Vec3 a, Vec3 b, double maxSag, float baseHalfW,
+                                             float r, float g, float bl, float time, double speed, double phaseOffset) {
+        if (distanceToSegmentSqr(cam, a, b) > PULSE_MAX_DIST_SQR) {
+            return false;
+        }
+        double dist = a.distanceTo(b);
+        if (dist < 1.25D) {
+            return false;
+        }
+        int pulseCount = dist > 26.0D ? 2 : 1;
+        double pulseLenT = Math.max(0.045D, Math.min(0.14D, 1.45D / dist));
+        boolean drew = false;
+        for (int i = 0; i < pulseCount; i++) {
+            double head = (time * speed + phaseOffset + i / (double) pulseCount) % 1.0D;
+            if (head < 0.0D) head += 1.0D;
+            double tStart = Math.max(0.0D, head - pulseLenT);
+            double tEnd = Math.min(1.0D, head);
+            if (tEnd - tStart < 0.008D) continue;
+
+            float edgeFade = (float) Math.sin(head * Math.PI);
+            float haloAlpha = 0.34F * edgeFade;
+            float coreAlpha = 0.72F * edgeFade;
+            if (coreAlpha < 0.03F) continue;
+
+            double tMid = (tStart + tEnd) * 0.5D;
+            Vec3 p0 = sampleCatenaryPoint(a, b, maxSag, tStart);
+            Vec3 p1 = sampleCatenaryPoint(a, b, maxSag, tMid);
+            Vec3 p2 = sampleCatenaryPoint(a, b, maxSag, tEnd);
+            float vOff = time * 1.4F;
+
+            drawBeamQuadPair(beamVc, pose, p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, baseHalfW * 1.85F, r, g, bl, haloAlpha, vOff, 0xF000F0);
+            drawBeamQuadPair(beamVc, pose, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, baseHalfW * 1.85F, r, g, bl, haloAlpha, vOff, 0xF000F0);
+            drawBeamQuadPair(beamVc, pose, p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, baseHalfW * 1.15F, 0.88F, 0.96F, 1.0F, coreAlpha, vOff, 0xF000F0);
+            drawBeamQuadPair(beamVc, pose, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, baseHalfW * 1.15F, 0.88F, 0.96F, 1.0F, coreAlpha, vOff, 0xF000F0);
+            drew = true;
+        }
+        return drew;
+    }
+
+    private static Vec3 sampleCatenaryPoint(Vec3 a, Vec3 b, double maxSag, double t) {
+        double clamped = Math.max(0.0D, Math.min(1.0D, t));
+        double scaled = clamped * CATENARY_SEGS;
+        int s = Math.min(CATENARY_SEGS - 1, (int) scaled);
+        double localT = scaled - s;
+        double t0 = s / (double) CATENARY_SEGS;
+        double t1 = (s + 1) / (double) CATENARY_SEGS;
+        double sag0 = -Math.sin(t0 * Math.PI) * maxSag;
+        double sag1 = -Math.sin(t1 * Math.PI) * maxSag;
+        double sag = sag0 + (sag1 - sag0) * localT;
+        return new Vec3(
+                a.x + (b.x - a.x) * clamped,
+                a.y + (b.y - a.y) * clamped + sag,
+                a.z + (b.z - a.z) * clamped
+        );
+    }
+
+    private static double distanceToSegmentSqr(Vec3 p, Vec3 a, Vec3 b) {
+        double abx = b.x - a.x;
+        double aby = b.y - a.y;
+        double abz = b.z - a.z;
+        double lenSq = abx * abx + aby * aby + abz * abz;
+        if (lenSq < 1e-6D) return p.distanceToSqr(a);
+        double t = ((p.x - a.x) * abx + (p.y - a.y) * aby + (p.z - a.z) * abz) / lenSq;
+        t = Math.max(0.0D, Math.min(1.0D, t));
+        double cx = a.x + abx * t;
+        double cy = a.y + aby * t;
+        double cz = a.z + abz * t;
+        double dx = p.x - cx;
+        double dy = p.y - cy;
+        double dz = p.z - cz;
+        return dx * dx + dy * dy + dz * dz;
+    }
+
+    private static double wirePhase(Vec3 a, Vec3 b) {
+        double h = (a.x * 0.13D + a.z * 0.17D + b.x * 0.07D + b.z * 0.11D) % 1.0D;
+        return h < 0.0D ? h + 1.0D : h;
     }
 
     private static void drawBeamQuadPair(VertexConsumer vc, PoseStack.Pose pose,

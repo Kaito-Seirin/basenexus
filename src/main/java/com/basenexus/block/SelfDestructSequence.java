@@ -148,6 +148,12 @@ public final class SelfDestructSequence {
         this.armedTimer = 0;
         this.active = false;
         this.ticksRemaining = 0;
+        this.meltdownActive = false;
+        this.craterStep = 0;
+        this.craterMaxRadius = 0;
+        this.cablesMelted = 0;
+        this.cableMeltQueue.clear();
+        this.cableMeltVisited.clear();
     }
 
     public void armOrConfirm(ServerPlayer player, ServerLevel level, BlockPos pos) {
@@ -520,6 +526,28 @@ public final class SelfDestructSequence {
         tag.putInt("SdArmedTimer", armedTimer);
         tag.putBoolean("SdActive", active);
         tag.putInt("SdTicks", ticksRemaining);
+        tag.putBoolean("SdMeltdown", meltdownActive);
+        if (meltdownActive) {
+            tag.putInt("SdCraterStep", craterStep);
+            tag.putInt("SdCraterMaxR", craterMaxRadius);
+            tag.putInt("SdCablesMelted", cablesMelted);
+            int qCap = Math.min(cableMeltQueue.size(), 4096);
+            long[] qArr = new long[qCap];
+            int qi = 0;
+            for (BlockPos bp : cableMeltQueue) {
+                if (qi >= qCap) break;
+                qArr[qi++] = bp.asLong();
+            }
+            tag.putLongArray("SdMeltQueue", qArr);
+            int vCap = Math.min(cableMeltVisited.size(), 8192);
+            long[] vArr = new long[vCap];
+            int vi = 0;
+            for (BlockPos bp : cableMeltVisited) {
+                if (vi >= vCap) break;
+                vArr[vi++] = bp.asLong();
+            }
+            tag.putLongArray("SdMeltVisited", vArr);
+        }
     }
 
     public void load(CompoundTag tag) {
@@ -535,6 +563,22 @@ public final class SelfDestructSequence {
             }
         } else {
             phase = active ? Phase.SPINUP : (armed ? Phase.ARMED : Phase.IDLE);
+        }
+        meltdownActive = tag.getBoolean("SdMeltdown");
+        craterStep = tag.getInt("SdCraterStep");
+        craterMaxRadius = tag.getInt("SdCraterMaxR");
+        cablesMelted = tag.getInt("SdCablesMelted");
+        cableMeltQueue.clear();
+        cableMeltVisited.clear();
+        if (meltdownActive) {
+            for (long packed : tag.getLongArray("SdMeltQueue")) {
+                BlockPos imm = BlockPos.of(packed).immutable();
+                cableMeltQueue.add(imm);
+                cableMeltVisited.add(imm);
+            }
+            for (long packed : tag.getLongArray("SdMeltVisited")) {
+                cableMeltVisited.add(BlockPos.of(packed).immutable());
+            }
         }
     }
 

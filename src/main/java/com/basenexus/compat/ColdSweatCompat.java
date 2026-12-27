@@ -1,10 +1,21 @@
 package com.basenexus.compat;
 
 import com.basenexus.BaseNexusMod;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 
 import java.lang.reflect.Method;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Clean, cached reflection bridge for Cold Sweat 2.4.x (NeoForge 1.21.1).
@@ -26,7 +37,75 @@ public final class ColdSweatCompat {
     private static Object traitBase;
     private static double comfortableWorldTempMc = 0.78D; // ~22°C fallback in MC units
 
+    private static final long AIRLOCK_DEBOUNCE_TICKS = 40L;
+    private static final Map<UUID, AirlockState> AIRLOCK_STATES = new ConcurrentHashMap<>();
+
+    private static final class AirlockState {
+        ResourceKey<Level> dimension;
+        boolean inside;
+        long lastTransitionTick;
+
+        AirlockState(ResourceKey<Level> dimension, boolean inside, long lastTransitionTick) {
+            this.dimension = dimension;
+            this.inside = inside;
+            this.lastTransitionTick = lastTransitionTick;
+        }
+    }
+
     private ColdSweatCompat() {}
+
+    /**
+     * Tracks a player's outside <-> inside dome transition with a strict 40-tick debounce
+     * to prevent audio/particle/message spam when walking along the shield border.
+     * Safe to call even when Cold Sweat is not installed.
+     */
+    public static void trackDomeAirlock(ServerPlayer player, boolean insideDome) {
+        if (player == null || player.isSpectator() || !(player.level() instanceof ServerLevel sl)) return;
+        UUID id = player.getUUID();
+        long now = sl.getGameTime();
+        ResourceKey<Level> dim = sl.dimension();
+
+        AirlockState state = AIRLOCK_STATES.get(id);
+        if (state == null || !state.dimension.equals(dim)) {
+            AIRLOCK_STATES.put(id, new AirlockState(dim, insideDome, now));
+            return;
+        }
+
+        if (state.inside == insideDome) {
+            return;
+        }
+
+        long elapsed = now - state.lastTransitionTick;
+        boolean clockReset = now < state.lastTransitionTick;
+        if (!clockReset && elapsed < AIRLOCK_DEBOUNCE_TICKS) {
+            state.inside = insideDome;
+            state.lastTransitionTick = now;
+            return;
+        }
+
+        state.inside = insideDome;
+        state.lastTransitionTick = now;
+
+        if (insideDome) {
+            sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.16F, 1.85F);
+            sl.sendParticles(ParticleTypes.CLOUD,
+                    player.getX(), player.getY() + 0.85D, player.getZ(),
+                    8, 0.32D, 0.40D, 0.32D, 0.02D);
+            player.displayClientMessage(Component.translatable("message.basenexus.airlock.stabilized"), true);
+            stabilizePlayer(player);
+        }
+    }
+
+    public static boolean hasAirlockStates() {
+        return !AIRLOCK_STATES.isEmpty();
+    }
+
+    public static void clearPlayerState(UUID playerId) {
+        if (playerId != null) {
+            AIRLOCK_STATES.remove(playerId);
+        }
+    }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void ensureInit() {

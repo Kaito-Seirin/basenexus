@@ -1,21 +1,72 @@
 {
   "parent": "minecraft:builtin/entity",
   "display": {
-    "gui": {
+    "thirdperson_righthand": {
       "rotation": [
-        30,
-        225,
+        10,
+        16,
         0
       ],
       "translation": [
-        0,
-        -1.0,
-        0
+        0.0,
+        2.4,
+        0.5
       ],
       "scale": [
-        0.72,
-        0.72,
-        0.72
+        0.64,
+        0.64,
+        0.64
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        10,
+        16,
+        0
+      ],
+      "translation": [
+        0.0,
+        2.4,
+        0.5
+      ],
+      "scale": [
+        0.64,
+        0.64,
+        0.64
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        -22,
+        20,
+        0
+      ],
+      "translation": [
+        -0.2,
+        3.6,
+        0.0
+      ],
+      "scale": [
+        0.66,
+        0.66,
+        0.66
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        -22,
+        20,
+        0
+      ],
+      "translation": [
+        -0.2,
+        3.6,
+        0.0
+      ],
+      "scale": [
+        0.66,
+        0.66,
+        0.66
       ]
     },
     "ground": {
@@ -26,98 +77,47 @@
       ],
       "translation": [
         0,
-        2,
+        2.0,
         0
       ],
       "scale": [
-        0.36,
-        0.36,
-        0.36
+        0.42,
+        0.42,
+        0.42
+      ]
+    },
+    "gui": {
+      "rotation": [
+        26,
+        220,
+        0
+      ],
+      "translation": [
+        0.0,
+        -0.8,
+        0.0
+      ],
+      "scale": [
+        0.78,
+        0.78,
+        0.78
       ]
     },
     "fixed": {
       "rotation": [
         0,
-        0,
+        180,
         0
       ],
       "translation": [
         0,
-        0,
+        -0.6,
         0
       ],
       "scale": [
-        0.72,
-        0.72,
-        0.72
-      ]
-    },
-    "thirdperson_righthand": {
-      "rotation": [
-        65,
-        45,
-        0
-      ],
-      "translation": [
-        0,
-        1.5,
-        0
-      ],
-      "scale": [
-        0.45,
-        0.45,
-        0.45
-      ]
-    },
-    "thirdperson_lefthand": {
-      "rotation": [
-        65,
-        45,
-        0
-      ],
-      "translation": [
-        0,
-        1.5,
-        0
-      ],
-      "scale": [
-        0.45,
-        0.45,
-        0.45
-      ]
-    },
-    "firstperson_righthand": {
-      "rotation": [
-        0,
-        45,
-        0
-      ],
-      "translation": [
-        0,
-        0.5,
-        0
-      ],
-      "scale": [
-        0.45,
-        0.45,
-        0.45
-      ]
-    },
-    "firstperson_lefthand": {
-      "rotation": [
-        0,
-        225,
-        0
-      ],
-      "translation": [
-        0,
-        0.5,
-        0
-      ],
-      "scale": [
-        0.45,
-        0.45,
-        0.45
+        0.78,
+        0.78,
+        0.78
       ]
     }
   }

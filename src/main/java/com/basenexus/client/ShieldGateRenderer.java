@@ -165,13 +165,13 @@ public class ShieldGateRenderer extends GeoBlockRenderer<ShieldGateBlockEntity> 
             PoseStack.Pose collarPose = poseStack.last();
             float halfW = width * 0.5F;
             float rShield = Math.max(4.0F, core.getShieldRadius());
-            float wingDepth = Math.min(4.0F, Math.max(1.25F, (halfW * halfW + height * height * 0.25F) / (2.0F * rShield) + 0.85F));
+            float wingDepth = Math.min(1.6F, Math.max(0.55F, (halfW * halfW + height * height * 0.25F) / (2.0F * rShield) + 0.35F));
             BlockPos gp = gate.getBlockPos();
             BlockPos cp = core.getBlockPos();
             double dot = (gp.getX() - cp.getX()) * facing.getStepX() + (gp.getZ() - cp.getZ()) * facing.getStepZ();
             float zInner = dot >= 0.0D ? wingDepth : -wingDepth;
-            float zOuter = dot >= 0.0D ? -0.45F : 0.45F;
-            float wingAlpha = pulse * (stealth ? (isAlly ? 0.34F : 0.06F) : 0.82F);
+            float zOuter = dot >= 0.0D ? -0.10F : 0.10F;
+            float wingAlpha = pulse * (stealth ? (isAlly ? 0.26F : 0.05F) : 0.52F);
             VertexConsumer collarVc = bufferSource.getBuffer(GATE_ENERGY_TYPE);
 
             drawSideWingQuad(collarVc, collarPose, -halfW, 0.125F, height, zOuter, zInner, er, eg, eb, wingAlpha, uvScrollU, uvScrollV);

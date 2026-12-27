@@ -186,7 +186,13 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
     }
 
     public void setRole(Role role) {
+        Role prev = getRole();
         this.entityData.set(DATA_ROLE, role.ordinal());
+        if (prev == Role.BUILDER && role != Role.BUILDER && level() instanceof ServerLevel sl
+                && homeCorePos != BlockPos.ZERO && sl.isLoaded(homeCorePos)
+                && sl.getBlockEntity(homeCorePos) instanceof BaseCoreBlockEntity core) {
+            core.getDroneBuildQueue().releaseClaim(this.getUUID());
+        }
     }
 
     public boolean isWorking() {
@@ -499,40 +505,56 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
         double safeOrbitHeight = 6.5D + (coreTier >= 4 ? 2.5D : 0.0D);
 
         if (role == Role.BUILDER) {
+            BaseCoreBlockEntity builderCore = homeCore;
+            if (builderCore == null && (tickCount % 40 == 0 || homeCorePos == BlockPos.ZERO)) {
+                BaseCoreBlockEntity rebound = com.basenexus.block.BaseCoreRegistry.findNearestCore(sl, blockPosition(), 96.0D);
+                if (rebound != null) {
+                    builderCore = rebound;
+                    homeCorePos = rebound.getBlockPos().immutable();
+                }
+            }
             boolean buildingNow = false;
-            if (homeCore != null && !homeCore.getDroneBuildQueue().isEmpty()) {
-                DroneBuildQueue buildQueue = homeCore.getDroneBuildQueue();
+            if (builderCore != null && !builderCore.getDroneBuildQueue().isEmpty()) {
+                DroneBuildQueue buildQueue = builderCore.getDroneBuildQueue();
                 DroneBuildQueue.BuildTask task = buildQueue.claimTaskForDrone(this.getUUID());
                 if (task != null) {
                     buildingNow = true;
-                    double tx = task.pos.getX() + 0.5D;
-                    double ty = task.pos.getY() + 2.35D;
-                    double tz = task.pos.getZ() + 0.5D;
+                    // Subtle hover spread so 2/3/4+ swarm builders welding adjacent blocks stay visually distinct
+                    int swarmWorkers = buildQueue.getActiveDronesOnJob(task.jobId);
+                    double spreadAngle = (getId() * 2.1D) + (tickCount * 0.04D);
+                    double spreadRadius = swarmWorkers > 1 ? 0.55D : 0.0D;
+                    double tx = task.pos.getX() + 0.5D + Math.cos(spreadAngle) * spreadRadius;
+                    double ty = task.pos.getY() + 2.35D + ((getId() & 1) * 0.35D);
+                    double tz = task.pos.getZ() + 0.5D + Math.sin(spreadAngle) * spreadRadius;
                     steerSmoothly(tx, ty, tz, 0.62D);
 
                     double distSq = distanceToSqr(tx, ty, tz);
                     if (distSq <= 25.0D) {
-                        setBeam(task.pos, 0x00E5FF); // Real 3D cyan volumetric construction laser beam!
-                        if (tickCount % 4 == 0) {
-                            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, task.pos.getX() + 0.5, task.pos.getY() + 0.5, task.pos.getZ() + 0.5, 2, 0.2, 0.2, 0.2, 0.03);
+                        boolean boosted = swarmWorkers > 1;
+                        setBeam(task.pos, boosted ? 0x33FFEE : 0x00E5FF); // Brighter cyan-teal laser during swarm welding!
+                        if (tickCount % (boosted ? 3 : 4) == 0) {
+                            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                                    task.pos.getX() + 0.5, task.pos.getY() + 0.5, task.pos.getZ() + 0.5,
+                                    boosted ? 3 : 2, 0.22, 0.22, 0.22, 0.04);
                         }
-                        if (homeCore.getEnergyStored() >= 8) {
-                            homeCore.drawEnergy(8);
+                        if (builderCore.getEnergyStored() >= 8) {
+                            builderCore.drawEnergy(8);
                         }
-                        int step = DroneBuildQueue.hasNearbyCreativeAlly(sl, homeCorePos, homeCore, 64.0D) ? 2 : 1;
-                        buildQueue.advanceClaimedTask(sl, homeCorePos, this.getUUID(), step);
+                        float baseStep = DroneBuildQueue.hasNearbyCreativeAlly(sl, homeCorePos, builderCore, 64.0D) ? 2.0F : 1.0F;
+                        float swarmMult = buildQueue.getSwarmSpeedMultiplier(task.jobId); // +20% per extra drone on same jobId
+                        buildQueue.advanceClaimedTask(sl, homeCorePos, this.getUUID(), baseStep * swarmMult);
                     } else {
                         setBeam(BlockPos.ZERO, 0x00E5FF);
                     }
                 }
-            } else if (homeCore != null) {
-                homeCore.getDroneBuildQueue().releaseClaim(this.getUUID());
+            } else if (builderCore != null) {
+                builderCore.getDroneBuildQueue().releaseClaim(this.getUUID());
             }
             if (!buildingNow && homeCorePos != BlockPos.ZERO) {
                 setBeam(BlockPos.ZERO, 0x00E5FF);
                 // Auto-repair damaged RTS ConstructedStructures around the Core!
-                if (tickCount % 40 == 0 && homeCore != null) {
-                    com.basenexus.block.BaseStructureManager.get(sl).repairDamagedNear(sl, homeCorePos, homeCore.getShieldRadius() + 12.0D, 15.0F);
+                if (tickCount % 40 == 0 && builderCore != null) {
+                    com.basenexus.block.BaseStructureManager.get(sl).repairDamagedNear(sl, homeCorePos, builderCore.getShieldRadius() + 12.0D, 15.0F);
                 }
                 double angle = (tickCount * 0.035D) + (getId() * 1.7D);
                 double tx = homeCorePos.getX() + 0.5D + Math.cos(angle) * safeOrbitRadius;
@@ -899,6 +921,9 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
                     p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 1, false, true));
                     p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 40, 0, false, false));
                     p.displayClientMessage(Component.literal("§b[Дрон «Ковчег»]: §aВы успешно доставлены на базу!"), true);
+                    if (p instanceof ServerPlayer sp) {
+                        com.basenexus.event.NexusAdvancements.grant(sp, "ark_evac");
+                    }
                 }
                 sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, tx, homeCorePos.getY() + 1.8D, tz, 24, 0.5, 0.8, 0.5, 0.15);
                 sl.playSound(null, homeCorePos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.3F);
@@ -949,6 +974,7 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
     public void die(DamageSource cause) {
         if (level() instanceof ServerLevel sl) {
             clearEvacChunkLoading(sl);
+            releaseBuilderClaimSafe(sl);
         }
         super.die(cause);
         if (level() instanceof ServerLevel sl) {
@@ -976,8 +1002,16 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
     public void remove(RemovalReason reason) {
         if (level() instanceof ServerLevel sl) {
             clearEvacChunkLoading(sl);
+            releaseBuilderClaimSafe(sl);
         }
         super.remove(reason);
+    }
+
+    private void releaseBuilderClaimSafe(ServerLevel sl) {
+        if (homeCorePos != BlockPos.ZERO && sl.isLoaded(homeCorePos)
+                && sl.getBlockEntity(homeCorePos) instanceof BaseCoreBlockEntity core) {
+            core.getDroneBuildQueue().releaseClaim(this.getUUID());
+        }
     }
 
     @Override

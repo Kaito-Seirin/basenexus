@@ -29,7 +29,6 @@ public final class ModIntegrations {
     private ModIntegrations() {}
 
     public static boolean hasGeckoLib() { return ModList.get().isLoaded("geckolib"); }
-    public static boolean hasPlayerAnimator() { return ModList.get().isLoaded("playeranimator"); }
     public static boolean hasCreate() { return ModList.get().isLoaded("create"); }
     public static boolean hasCreateAddition() { return ModList.get().isLoaded("createaddition"); }
     public static boolean hasTaCZ() { return ModList.get().isLoaded("tacz"); }

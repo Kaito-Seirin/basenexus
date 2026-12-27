@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -26,6 +27,9 @@ public abstract class RtsCameraMixin {
     protected abstract void setRotation(float yRot, float xRot);
 
     @Shadow
+    public abstract Vec3 getPosition();
+
+    @Shadow
     private boolean detached;
 
     @Inject(method = "setup", at = @At("TAIL"))
@@ -42,7 +46,8 @@ public abstract class RtsCameraMixin {
                 return;
             }
         }
-        if (!RtsBuilderCameraHandler.isRtsActive() || entity == null) {
+        float blend = RtsBuilderCameraHandler.getCameraBlend(partialTick);
+        if (blend <= 0.001F || entity == null) {
             return;
         }
         float zoom = RtsBuilderCameraHandler.getInterpolatedZoom(partialTick);
@@ -67,8 +72,12 @@ public abstract class RtsCameraMixin {
         double camY = baseY + vert;
         double camZ = baseZ - Math.cos(radYaw) * horiz;
 
+        Vec3 basePos = this.getPosition();
         this.detached = true;
-        this.setPosition(camX, camY, camZ);
-        this.setRotation(yaw, pitch);
+        this.setPosition(
+                Mth.lerp(blend, basePos.x, camX),
+                Mth.lerp(blend, basePos.y, camY),
+                Mth.lerp(blend, basePos.z, camZ)
+        );
     }
 }

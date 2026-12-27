@@ -13,18 +13,25 @@ public class OutpostNodeModel extends GeoModel<OutpostNodeBlockEntity> {
     private static final ResourceLocation ANIM =
             ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "animations/block/outpost_node.animation.json");
 
+    private static final ResourceLocation MODEL_CORRUPTED =
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "geo/block/outpost_node_corrupted.geo.json");
+    private static final ResourceLocation TEX_CORRUPTED =
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/outpost_node_corrupted.png");
+    private static final ResourceLocation ANIM_CORRUPTED =
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "animations/block/outpost_node_corrupted.animation.json");
+
     @Override
     public ResourceLocation getModelResource(OutpostNodeBlockEntity animatable) {
-        return MODEL;
+        return animatable.isCorrupted() ? MODEL_CORRUPTED : MODEL;
     }
 
     @Override
     public ResourceLocation getTextureResource(OutpostNodeBlockEntity animatable) {
-        return TEX;
+        return animatable.isCorrupted() ? TEX_CORRUPTED : TEX;
     }
 
     @Override
     public ResourceLocation getAnimationResource(OutpostNodeBlockEntity animatable) {
-        return ANIM;
+        return animatable.isCorrupted() ? ANIM_CORRUPTED : ANIM;
     }
 }

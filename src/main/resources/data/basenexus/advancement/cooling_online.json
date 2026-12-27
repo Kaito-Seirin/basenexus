@@ -1,0 +1,14 @@
+{
+  "parent": "basenexus:tier_1_online",
+  "display": {
+    "icon": { "id": "basenexus:core_cooling_unit" },
+    "title": { "translate": "advancement.basenexus.cooling_online.title" },
+    "description": { "translate": "advancement.basenexus.cooling_online.desc" },
+    "frame": "task"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

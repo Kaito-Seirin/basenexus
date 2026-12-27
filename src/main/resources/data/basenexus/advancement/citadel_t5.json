@@ -1,0 +1,14 @@
+{
+  "parent": "basenexus:cooling_online",
+  "display": {
+    "icon": { "id": "basenexus:core_upgrader_t5" },
+    "title": { "translate": "advancement.basenexus.citadel_t5.title" },
+    "description": { "translate": "advancement.basenexus.citadel_t5.desc" },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

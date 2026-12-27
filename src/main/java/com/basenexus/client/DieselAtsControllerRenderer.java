@@ -9,10 +9,12 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
+import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
 public class DieselAtsControllerRenderer extends GeoBlockRenderer<DieselAtsControllerBlockEntity> {
     public DieselAtsControllerRenderer(BlockEntityRendererProvider.Context ctx) {
         super(new DieselAtsControllerModel());
+        addRenderLayer(new AutoGlowingGeoLayer<>(this));
     }
 
     @Override

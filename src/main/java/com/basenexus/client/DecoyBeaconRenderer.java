@@ -10,10 +10,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
+import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
 public class DecoyBeaconRenderer extends GeoBlockRenderer<DecoyBeaconBlockEntity> {
     public DecoyBeaconRenderer(BlockEntityRendererProvider.Context ctx) {
         super(new DecoyBeaconModel());
+        addRenderLayer(new AutoGlowingGeoLayer<>(this));
     }
 
     @Override

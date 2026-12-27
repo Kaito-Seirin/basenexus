@@ -47,6 +47,16 @@ public final class NexusPackets {
     private static Consumer<OverwatchSyncPayload> overwatchSyncHandler = payload -> {};
     private static Consumer<WorldPingSyncPayload> worldPingHandler = payload -> {};
     private static Consumer<OpenHackingScreenPayload> openHackingScreenHandler = payload -> {};
+    private static Consumer<PrologueSubtitlePayload> prologueSubtitleHandler = payload -> {};
+    private static Consumer<PrologueEffectPayload> prologueEffectHandler = payload -> {};
+    private static Consumer<PrologueLobbySyncPayload> prologueLobbySyncHandler = payload -> {};
+    private static Consumer<CraterVaultSyncPayload> craterVaultSyncHandler = payload -> {};
+    private static Consumer<PlayerAnimSyncPayload> playerAnimSyncHandler = payload -> {};
+    private static Consumer<PrologueCallsignCuePayload> prologueCallsignCueHandler = payload -> {};
+    private static Consumer<WorldStartChoiceSyncPayload> worldStartChoiceSyncHandler = payload -> {};
+    private static Consumer<PrologueWaypointPayload> prologueWaypointHandler = payload -> {};
+    private static Consumer<PrologueAvatarSyncPayload> prologueAvatarSyncHandler = payload -> {};
+    private static Consumer<PdaDormantSyncPayload> pdaDormantSyncHandler = payload -> {};
 
     private NexusPackets() {}
 
@@ -88,6 +98,46 @@ public final class NexusPackets {
 
     public static void setOpenHackingScreenHandler(Consumer<OpenHackingScreenPayload> handler) {
         openHackingScreenHandler = handler != null ? handler : payload -> {};
+    }
+
+    public static void setPrologueSubtitleHandler(Consumer<PrologueSubtitlePayload> handler) {
+        prologueSubtitleHandler = handler != null ? handler : payload -> {};
+    }
+
+    public static void setPrologueEffectHandler(Consumer<PrologueEffectPayload> handler) {
+        prologueEffectHandler = handler != null ? handler : payload -> {};
+    }
+
+    public static void setPrologueLobbySyncHandler(Consumer<PrologueLobbySyncPayload> handler) {
+        prologueLobbySyncHandler = handler != null ? handler : payload -> {};
+    }
+
+    public static void setCraterVaultSyncHandler(Consumer<CraterVaultSyncPayload> handler) {
+        craterVaultSyncHandler = handler != null ? handler : payload -> {};
+    }
+
+    public static void setPlayerAnimSyncHandler(Consumer<PlayerAnimSyncPayload> handler) {
+        playerAnimSyncHandler = handler != null ? handler : payload -> {};
+    }
+
+    public static void setPrologueCallsignCueHandler(Consumer<PrologueCallsignCuePayload> handler) {
+        prologueCallsignCueHandler = handler != null ? handler : payload -> {};
+    }
+
+    public static void setWorldStartChoiceSyncHandler(Consumer<WorldStartChoiceSyncPayload> handler) {
+        worldStartChoiceSyncHandler = handler != null ? handler : payload -> {};
+    }
+
+    public static void setPrologueWaypointHandler(Consumer<PrologueWaypointPayload> handler) {
+        prologueWaypointHandler = handler != null ? handler : payload -> {};
+    }
+
+    public static void setPrologueAvatarSyncHandler(Consumer<PrologueAvatarSyncPayload> handler) {
+        prologueAvatarSyncHandler = handler != null ? handler : payload -> {};
+    }
+
+    public static void setPdaDormantSyncHandler(Consumer<PdaDormantSyncPayload> handler) {
+        pdaDormantSyncHandler = handler != null ? handler : payload -> {};
     }
 
     public record AllyEntry(UUID uuid, String name) {
@@ -206,8 +256,21 @@ public final class NexusPackets {
         registrar.playToServer(OverwatchActionPayload.TYPE, OverwatchActionPayload.STREAM_CODEC, NexusPackets::handleOverwatchAction);
         registrar.playToClient(OverwatchSyncPayload.TYPE, OverwatchSyncPayload.STREAM_CODEC, NexusPackets::handleOverwatchSync);
         registrar.playToClient(WorldPingSyncPayload.TYPE, WorldPingSyncPayload.STREAM_CODEC, NexusPackets::handleWorldPingSync);
+        registrar.playToServer(TacticalPingPayload.TYPE, TacticalPingPayload.STREAM_CODEC, NexusPackets::handleTacticalPing);
         registrar.playToClient(OpenHackingScreenPayload.TYPE, OpenHackingScreenPayload.STREAM_CODEC, NexusPackets::handleOpenHackingScreen);
         registrar.playToServer(InfectedHackCompletePayload.TYPE, InfectedHackCompletePayload.STREAM_CODEC, NexusPackets::handleInfectedHackComplete);
+        registrar.playToClient(PrologueSubtitlePayload.TYPE, PrologueSubtitlePayload.STREAM_CODEC, NexusPackets::handlePrologueSubtitle);
+        registrar.playToClient(PrologueEffectPayload.TYPE, PrologueEffectPayload.STREAM_CODEC, NexusPackets::handlePrologueEffect);
+        registrar.playToClient(PrologueLobbySyncPayload.TYPE, PrologueLobbySyncPayload.STREAM_CODEC, NexusPackets::handlePrologueLobbySync);
+        registrar.playToClient(CraterVaultSyncPayload.TYPE, CraterVaultSyncPayload.STREAM_CODEC, NexusPackets::handleCraterVaultSync);
+        registrar.playToClient(PlayerAnimSyncPayload.TYPE, PlayerAnimSyncPayload.STREAM_CODEC, NexusPackets::handlePlayerAnimSync);
+        registrar.playToServer(PrologueLobbyActionPayload.TYPE, PrologueLobbyActionPayload.STREAM_CODEC, NexusPackets::handlePrologueLobbyAction);
+        registrar.playToClient(PrologueCallsignCuePayload.TYPE, PrologueCallsignCuePayload.STREAM_CODEC, NexusPackets::handlePrologueCallsignCue);
+        registrar.playToClient(WorldStartChoiceSyncPayload.TYPE, WorldStartChoiceSyncPayload.STREAM_CODEC, NexusPackets::handleWorldStartChoiceSync);
+        registrar.playToClient(PrologueWaypointPayload.TYPE, PrologueWaypointPayload.STREAM_CODEC, NexusPackets::handlePrologueWaypoint);
+        registrar.playToClient(PrologueAvatarSyncPayload.TYPE, PrologueAvatarSyncPayload.STREAM_CODEC, NexusPackets::handlePrologueAvatarSync);
+        registrar.playToClient(PdaDormantSyncPayload.TYPE, PdaDormantSyncPayload.STREAM_CODEC, NexusPackets::handlePdaDormantSync);
+        registrar.playToServer(WorldStartChoiceActionPayload.TYPE, WorldStartChoiceActionPayload.STREAM_CODEC, NexusPackets::handleWorldStartChoiceAction);
     }
 
     private static void handleGateConfig(GateConfigPayload payload, IPayloadContext ctx) {
@@ -570,6 +633,8 @@ public final class NexusPackets {
             }
             int added = 0;
             List<BlockPos> structBlocks = new ArrayList<>();
+            java.util.UUID bpJobId = DroneBuildQueue.newJobId();
+            net.minecraft.world.phys.AABB bpBounds = DroneBuildQueue.computeBounds(entries);
             for (var entry : entries) {
                 BlockPos bp = entry.pos();
                 Block blk = entry.block();
@@ -586,7 +651,7 @@ public final class NexusPackets {
                 boolean canReplace = payload.upgradeInPlace() && entry.structural();
                 if (!canReplace && !sl.getBlockState(bp).canBeReplaced()
                         && !(sl.getBlockState(bp).getBlock() instanceof com.basenexus.block.ConstructionScaffoldBlock)) continue;
-                if (core.getDroneBuildQueue().enqueueWithScaffold(sl, bp, st, DroneBuildQueue.DEFAULT_BUILD_TICKS, canReplace)) {
+                if (core.getDroneBuildQueue().enqueueWithScaffold(sl, bp, st, DroneBuildQueue.DEFAULT_BUILD_TICKS, canReplace, bpJobId, bpBounds)) {
                     added++;
                     structBlocks.add(bp.immutable());
                 }
@@ -1157,7 +1222,7 @@ public final class NexusPackets {
                 case 2 -> drone.triggerSupplyDrop(sp, core, payload.targetPos());
                 case 3 -> drone.triggerUltrasonicPulse(sp, core);
                 case 4 -> {
-                    int kind = Math.max(0, Math.min(2, payload.pingKind()));
+                    int kind = Math.max(0, Math.min(3, payload.pingKind()));
                     WorldPingSyncPayload ping = new WorldPingSyncPayload(payload.targetPos(), kind, sp.getGameProfile().getName(), 240);
                     for (ServerPlayer ally : sl.players()) {
                         if (core.isOwnerOrAlly(ally.getUUID()) || ally.blockPosition().distSqr(corePos) <= 256.0D * 256.0D) {
@@ -1175,6 +1240,36 @@ public final class NexusPackets {
 
     private static void handleWorldPingSync(WorldPingSyncPayload payload, IPayloadContext ctx) {
         ctx.enqueueWork(() -> worldPingHandler.accept(payload));
+    }
+
+    public record TacticalPingPayload(BlockPos pos, int typeId, int durationTicks, BlockPos corePos) implements CustomPacketPayload {
+        public static final Type<TacticalPingPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "tactical_ping"));
+        public static final StreamCodec<FriendlyByteBuf, TacticalPingPayload> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, TacticalPingPayload::pos,
+                ByteBufCodecs.VAR_INT, TacticalPingPayload::typeId,
+                ByteBufCodecs.VAR_INT, TacticalPingPayload::durationTicks,
+                BlockPos.STREAM_CODEC, TacticalPingPayload::corePos,
+                TacticalPingPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    private static void handleTacticalPing(TacticalPingPayload p, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer sp && sp.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                BlockPos cp = p.corePos().equals(BlockPos.ZERO) ? null : p.corePos();
+                com.basenexus.event.TacticalPingHandler.createPing(
+                        sl, sp,
+                        com.basenexus.event.TacticalPingHandler.PingType.byId(p.typeId()),
+                        p.pos(), p.durationTicks(), cp
+                );
+            }
+        });
     }
 
     public record OpenHackingScreenPayload(BlockPos corePos, int tier, float angle) implements CustomPacketPayload {
@@ -1223,6 +1318,255 @@ public final class NexusPackets {
             if (!holdingDevice && !sp.isCreative()) return;
 
             core.openBreach(sl, payload.angle(), com.basenexus.block.InfectedCoreBlockEntity.BREACH_DURATION_TICKS);
+        });
+    }
+
+    // -------------------------------------------------------------------------
+    // V15.1 Sector-01 Co-op Prologue & Player Animation Sync Payloads
+    // -------------------------------------------------------------------------
+
+    public record PrologueLobbyPlayer(UUID uuid, String name, boolean ready, boolean host) {
+        public static final StreamCodec<FriendlyByteBuf, PrologueLobbyPlayer> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, PrologueLobbyPlayer::uuid,
+                ByteBufCodecs.STRING_UTF8, PrologueLobbyPlayer::name,
+                ByteBufCodecs.BOOL, PrologueLobbyPlayer::ready,
+                ByteBufCodecs.BOOL, PrologueLobbyPlayer::host,
+                PrologueLobbyPlayer::new
+        );
+    }
+
+    public record PrologueSubtitlePayload(String cueId) implements CustomPacketPayload {
+        public static final Type<PrologueSubtitlePayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "prologue_subtitle"));
+
+        public static final StreamCodec<FriendlyByteBuf, PrologueSubtitlePayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, PrologueSubtitlePayload::cueId,
+                PrologueSubtitlePayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record PrologueEffectPayload(String effectId, int durationTicks, float intensity) implements CustomPacketPayload {
+        public static final Type<PrologueEffectPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "prologue_effect"));
+
+        public static final StreamCodec<FriendlyByteBuf, PrologueEffectPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, PrologueEffectPayload::effectId,
+                ByteBufCodecs.VAR_INT, PrologueEffectPayload::durationTicks,
+                ByteBufCodecs.FLOAT, PrologueEffectPayload::intensity,
+                PrologueEffectPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record PrologueLobbySyncPayload(String state, float genProgress, List<PrologueLobbyPlayer> players,
+                                           boolean isHost, boolean autoOpen) implements CustomPacketPayload {
+        public static final Type<PrologueLobbySyncPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "prologue_lobby_sync"));
+
+        public static final StreamCodec<FriendlyByteBuf, PrologueLobbySyncPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, PrologueLobbySyncPayload::state,
+                ByteBufCodecs.FLOAT, PrologueLobbySyncPayload::genProgress,
+                PrologueLobbyPlayer.STREAM_CODEC.apply(ByteBufCodecs.collection(ArrayList::new)), PrologueLobbySyncPayload::players,
+                ByteBufCodecs.BOOL, PrologueLobbySyncPayload::isHost,
+                ByteBufCodecs.BOOL, PrologueLobbySyncPayload::autoOpen,
+                PrologueLobbySyncPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record CraterVaultSyncPayload(BlockPos vaultPos) implements CustomPacketPayload {
+        public static final Type<CraterVaultSyncPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "crater_vault_sync"));
+
+        public static final StreamCodec<FriendlyByteBuf, CraterVaultSyncPayload> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, CraterVaultSyncPayload::vaultPos,
+                CraterVaultSyncPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record PlayerAnimSyncPayload(UUID playerUuid, String animId, boolean stop, int fadeTicks) implements CustomPacketPayload {
+        public static final Type<PlayerAnimSyncPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "player_anim_sync"));
+
+        public static final StreamCodec<FriendlyByteBuf, PlayerAnimSyncPayload> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, PlayerAnimSyncPayload::playerUuid,
+                ByteBufCodecs.STRING_UTF8, PlayerAnimSyncPayload::animId,
+                ByteBufCodecs.BOOL, PlayerAnimSyncPayload::stop,
+                ByteBufCodecs.VAR_INT, PlayerAnimSyncPayload::fadeTicks,
+                PlayerAnimSyncPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record PrologueLobbyActionPayload(int actionId) implements CustomPacketPayload {
+        public static final Type<PrologueLobbyActionPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "prologue_lobby_action"));
+
+        public static final StreamCodec<FriendlyByteBuf, PrologueLobbyActionPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, PrologueLobbyActionPayload::actionId,
+                PrologueLobbyActionPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    private static void handlePrologueSubtitle(PrologueSubtitlePayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> prologueSubtitleHandler.accept(payload));
+    }
+
+    private static void handlePrologueEffect(PrologueEffectPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> prologueEffectHandler.accept(payload));
+    }
+
+    private static void handlePrologueLobbySync(PrologueLobbySyncPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> prologueLobbySyncHandler.accept(payload));
+    }
+
+    private static void handleCraterVaultSync(CraterVaultSyncPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> craterVaultSyncHandler.accept(payload));
+    }
+
+    private static void handlePlayerAnimSync(PlayerAnimSyncPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> playerAnimSyncHandler.accept(payload));
+    }
+
+    private static void handlePrologueLobbyAction(PrologueLobbyActionPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer sp) {
+                com.basenexus.prologue.PrologueEvents.handleLobbyAction(sp, payload.actionId());
+            }
+        });
+    }
+
+    // -------------------------------------------------------------------------
+    // V16.1 Aegis-Nexus Site-01 Payloads (Zero client imports!)
+    // -------------------------------------------------------------------------
+
+    public record PrologueCallsignCuePayload(String cueId, String callsignKey, String displayName) implements CustomPacketPayload {
+        public static final Type<PrologueCallsignCuePayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "prologue_callsign_cue"));
+
+        public static final StreamCodec<FriendlyByteBuf, PrologueCallsignCuePayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, PrologueCallsignCuePayload::cueId,
+                ByteBufCodecs.STRING_UTF8, PrologueCallsignCuePayload::callsignKey,
+                ByteBufCodecs.STRING_UTF8, PrologueCallsignCuePayload::displayName,
+                PrologueCallsignCuePayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record WorldStartChoiceSyncPayload(String defaultCallsign) implements CustomPacketPayload {
+        public static final Type<WorldStartChoiceSyncPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "world_start_choice_sync"));
+
+        public static final StreamCodec<FriendlyByteBuf, WorldStartChoiceSyncPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, WorldStartChoiceSyncPayload::defaultCallsign,
+                WorldStartChoiceSyncPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record PrologueWaypointPayload(String labelKey, BlockPos pos, int colorRgb) implements CustomPacketPayload {
+        public static final Type<PrologueWaypointPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "prologue_waypoint"));
+
+        public static final StreamCodec<FriendlyByteBuf, PrologueWaypointPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, PrologueWaypointPayload::labelKey,
+                BlockPos.STREAM_CODEC, PrologueWaypointPayload::pos,
+                ByteBufCodecs.VAR_INT, PrologueWaypointPayload::colorRgb,
+                PrologueWaypointPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record PrologueAvatarSyncPayload(UUID subjectUuid, boolean wearingCryoSuit, boolean carryingBackCase) implements CustomPacketPayload {
+        public static final Type<PrologueAvatarSyncPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "prologue_avatar_sync"));
+
+        public static final StreamCodec<FriendlyByteBuf, PrologueAvatarSyncPayload> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, PrologueAvatarSyncPayload::subjectUuid,
+                ByteBufCodecs.BOOL, PrologueAvatarSyncPayload::wearingCryoSuit,
+                ByteBufCodecs.BOOL, PrologueAvatarSyncPayload::carryingBackCase,
+                PrologueAvatarSyncPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record PdaDormantSyncPayload(boolean dormant) implements CustomPacketPayload {
+        public static final Type<PdaDormantSyncPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "pda_dormant_sync"));
+
+        public static final StreamCodec<FriendlyByteBuf, PdaDormantSyncPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, PdaDormantSyncPayload::dormant,
+                PdaDormantSyncPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record WorldStartChoiceActionPayload(boolean startPrologue, String callsign, boolean coopMode) implements CustomPacketPayload {
+        public static final Type<WorldStartChoiceActionPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "world_start_choice_action"));
+
+        public static final StreamCodec<FriendlyByteBuf, WorldStartChoiceActionPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, WorldStartChoiceActionPayload::startPrologue,
+                ByteBufCodecs.STRING_UTF8, WorldStartChoiceActionPayload::callsign,
+                ByteBufCodecs.BOOL, WorldStartChoiceActionPayload::coopMode,
+                WorldStartChoiceActionPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    private static void handlePrologueCallsignCue(PrologueCallsignCuePayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> prologueCallsignCueHandler.accept(payload));
+    }
+
+    private static void handleWorldStartChoiceSync(WorldStartChoiceSyncPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> worldStartChoiceSyncHandler.accept(payload));
+    }
+
+    private static void handlePrologueWaypoint(PrologueWaypointPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> prologueWaypointHandler.accept(payload));
+    }
+
+    private static void handlePrologueAvatarSync(PrologueAvatarSyncPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> prologueAvatarSyncHandler.accept(payload));
+    }
+
+    private static void handlePdaDormantSync(PdaDormantSyncPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> pdaDormantSyncHandler.accept(payload));
+    }
+
+    private static void handleWorldStartChoiceAction(WorldStartChoiceActionPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer sp) {
+                com.basenexus.prologue.PrologueEvents.handleWorldStartChoice(
+                        sp, payload.startPrologue(), payload.callsign(), payload.coopMode());
+            }
         });
     }
 }

@@ -68,7 +68,15 @@ import java.util.Set;
  */
 @EventBusSubscriber(modid = BaseNexusMod.MOD_ID, value = Dist.CLIENT)
 public final class RtsBuilderCameraHandler {
+    public enum Phase {
+        OFF,
+        ENTERING,
+        ACTIVE,
+        EXITING
+    }
+
     public static final float RTS_PITCH = 56.0F;
+    private static final float TRANSITION_DURATION_TICKS = 6.5F; // ~0.325s @ 20 TPS
 
     private static final Set<ResourceLocation> HIDDEN_HUD_LAYERS = Set.of(
             VanillaGuiLayers.CROSSHAIR,
@@ -86,7 +94,9 @@ public final class RtsBuilderCameraHandler {
             ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/block/support_zone_ring.png");
     private static final RenderType SUPPORT_ZONE_TYPE = ZoneOverlayRenderTypes.createZoneType(SUPPORT_ZONE_TEX);
 
-    private static boolean rtsActive = false;
+    private static Phase phase = Phase.OFF;
+    private static float transitionTicks = 0.0F;
+    private static float prevTransitionTicks = 0.0F;
     private static float zoom = 26.0F;
     private static float prevZoom = 26.0F;
     private static float yaw = 0.0F;
@@ -107,7 +117,38 @@ public final class RtsBuilderCameraHandler {
 
     private RtsBuilderCameraHandler() {}
 
-    public static boolean isRtsActive() { return rtsActive; }
+    public static boolean isRtsActive() {
+        return phase == Phase.ENTERING || phase == Phase.ACTIVE;
+    }
+
+    public static Phase getPhase() {
+        return phase;
+    }
+
+    public static boolean isCameraTransitioning() {
+        return phase != Phase.OFF;
+    }
+
+    public static float getCameraBlend(float partialTick) {
+        return switch (phase) {
+            case OFF -> 0.0F;
+            case ACTIVE -> 1.0F;
+            case ENTERING -> {
+                float t = Mth.clamp(Mth.lerp(partialTick, prevTransitionTicks, transitionTicks) / TRANSITION_DURATION_TICKS, 0.0F, 1.0F);
+                yield easeOutCubic(t);
+            }
+            case EXITING -> {
+                float t = Mth.clamp(Mth.lerp(partialTick, prevTransitionTicks, transitionTicks) / TRANSITION_DURATION_TICKS, 0.0F, 1.0F);
+                yield 1.0F - easeOutCubic(t);
+            }
+        };
+    }
+
+    private static float easeOutCubic(float t) {
+        float inv = 1.0F - t;
+        return 1.0F - inv * inv * inv;
+    }
+
     public static float getZoom() { return zoom; }
     public static float getYaw() { return yaw; }
     public static double getPanX() { return panX; }
@@ -149,8 +190,33 @@ public final class RtsBuilderCameraHandler {
         zoom = Mth.clamp(zoom - (float) scrollDeltaY * 2.5F, 12.0F, 56.0F);
     }
 
+    public static void forceReset() {
+        phase = Phase.OFF;
+        transitionTicks = 0.0F;
+        prevTransitionTicks = 0.0F;
+        zoom = 26.0F;
+        prevZoom = 26.0F;
+        yaw = 0.0F;
+        prevYaw = 0.0F;
+        panX = 0.0D;
+        prevPanX = 0.0D;
+        panZ = 0.0D;
+        prevPanZ = 0.0D;
+        queuedPositions.clear();
+        activeCorePos = null;
+        hasCachedMatrices = false;
+        cachedProj.identity();
+        cachedViewRot.identity();
+        cachedCamPos = Vec3.ZERO;
+    }
+
     public static void exitRts() {
-        rtsActive = false;
+        if (phase == Phase.OFF || phase == Phase.EXITING) return;
+        // Player control/HUD/interactions return immediately (isRtsActive() is now false),
+        // while the camera smoothly blends back out over ~0.325s.
+        phase = Phase.EXITING;
+        transitionTicks = 0.0F;
+        prevTransitionTicks = 0.0F;
         queuedPositions.clear();
         activeCorePos = null;
         Minecraft mc = Minecraft.getInstance();
@@ -161,7 +227,7 @@ public final class RtsBuilderCameraHandler {
 
     public static void toggle(Minecraft mc) {
         if (mc.player == null || mc.level == null) return;
-        if (!rtsActive) {
+        if (!isRtsActive()) {
             BlockPos corePos = resolveTargetCore(mc);
             activeCorePos = corePos;
             queuedPositions.clear();
@@ -174,20 +240,19 @@ public final class RtsBuilderCameraHandler {
             prevPanZ = 0.0D;
             zoom = 26.0F;
             prevZoom = zoom;
-            rtsActive = true;
+            transitionTicks = 0.0F;
+            prevTransitionTicks = 0.0F;
+            phase = Phase.ENTERING;
 
             mc.setScreen(new RtsBuilderScreen(corePos));
             if (corePos != null) {
                 PacketDistributor.sendToServer(new NexusPackets.RtsQueueActionPayload(corePos, 0));
             }
         } else {
-            rtsActive = false;
-            queuedPositions.clear();
-            activeCorePos = null;
+            exitRts();
             if (mc.screen instanceof RtsBuilderScreen) {
                 mc.setScreen(null);
             }
-            mc.player.displayClientMessage(Component.literal("§7[RTS-Режим]: ВЫКЛ"), true);
         }
     }
 
@@ -255,30 +320,31 @@ public final class RtsBuilderCameraHandler {
 
     @SubscribeEvent
     public static void onComputeCameraAngles(ViewportEvent.ComputeCameraAngles event) {
-        if (!rtsActive) return;
         float pt = (float) event.getPartialTick();
-        event.setPitch(RTS_PITCH);
-        event.setYaw(getInterpolatedYaw(pt));
-        event.setRoll(0.0F);
+        float blend = getCameraBlend(pt);
+        if (blend <= 0.001F) return;
+        event.setPitch(Mth.lerp(blend, event.getPitch(), RTS_PITCH));
+        event.setYaw(Mth.rotLerp(blend, event.getYaw(), getInterpolatedYaw(pt)));
+        event.setRoll(Mth.lerp(blend, event.getRoll(), 0.0F));
     }
 
     @SubscribeEvent
     public static void onMouseScroll(InputEvent.MouseScrollingEvent event) {
-        if (!rtsActive) return;
+        if (!isRtsActive()) return;
         adjustZoom(event.getScrollDeltaY());
         event.setCanceled(true);
     }
 
     @SubscribeEvent
     public static void onRenderHand(RenderHandEvent event) {
-        if (rtsActive) {
+        if (isRtsActive()) {
             event.setCanceled(true);
         }
     }
 
     @SubscribeEvent
     public static void onRenderGuiLayer(RenderGuiLayerEvent.Pre event) {
-        if (!rtsActive) return;
+        if (!isRtsActive()) return;
         if (HIDDEN_HUD_LAYERS.contains(event.getName())) {
             event.setCanceled(true);
         }
@@ -286,14 +352,13 @@ public final class RtsBuilderCameraHandler {
 
     @SubscribeEvent
     public static void onScreenOpen(ScreenEvent.Opening event) {
-        if (!rtsActive || event.getNewScreen() == null) return;
+        if (phase == Phase.OFF || event.getNewScreen() == null) return;
         Screen screen = event.getNewScreen();
         if (screen instanceof DeathScreen || screen instanceof DisconnectedScreen) {
-            rtsActive = false;
-            queuedPositions.clear();
-            activeCorePos = null;
+            forceReset();
             return;
         }
+        if (!isRtsActive()) return;
         if (screen instanceof RtsBuilderScreen
                 || screen instanceof PauseScreen
                 || screen instanceof ChatScreen) {
@@ -304,15 +369,17 @@ public final class RtsBuilderCameraHandler {
 
     @SubscribeEvent
     public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
-        rtsActive = false;
-        queuedPositions.clear();
-        activeCorePos = null;
-        hasCachedMatrices = false;
+        forceReset();
+    }
+
+    @SubscribeEvent
+    public static void onClientRespawn(ClientPlayerNetworkEvent.Clone event) {
+        forceReset();
     }
 
     @SubscribeEvent
     public static void onMovementInput(MovementInputUpdateEvent event) {
-        if (!rtsActive) return;
+        if (!isRtsActive()) return;
         event.getInput().forwardImpulse = 0.0F;
         event.getInput().leftImpulse = 0.0F;
         event.getInput().up = false;
@@ -325,17 +392,17 @@ public final class RtsBuilderCameraHandler {
 
     @SubscribeEvent
     public static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
-        if (!rtsActive) return;
+        if (!isRtsActive()) return;
         event.setCanceled(true);
         event.setSwingHand(false);
     }
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
+        if (phase == Phase.OFF) return;
         Minecraft mc = Minecraft.getInstance();
-        if (!rtsActive || mc.player == null) return;
-        if (mc.player.isDeadOrDying()) {
-            exitRts();
+        if (mc.player == null || mc.level == null || mc.player.isDeadOrDying()) {
+            forceReset();
             return;
         }
 
@@ -343,6 +410,24 @@ public final class RtsBuilderCameraHandler {
         prevPanZ = panZ;
         prevZoom = zoom;
         prevYaw = yaw;
+        prevTransitionTicks = transitionTicks;
+
+        if (phase == Phase.EXITING) {
+            if (!mc.isPaused()) {
+                transitionTicks = Math.min(TRANSITION_DURATION_TICKS, transitionTicks + 1.0F);
+                if (transitionTicks >= TRANSITION_DURATION_TICKS) {
+                    forceReset();
+                }
+            }
+            return;
+        }
+
+        if (phase == Phase.ENTERING && !mc.isPaused()) {
+            transitionTicks = Math.min(TRANSITION_DURATION_TICKS, transitionTicks + 1.0F);
+            if (transitionTicks >= TRANSITION_DURATION_TICKS) {
+                phase = Phase.ACTIVE;
+            }
+        }
 
         // Only poll GLFW movement/rotation when RtsBuilderScreen is the active screen (prevents pause-screen panning)
         if (!(mc.screen instanceof RtsBuilderScreen)) {
@@ -392,7 +477,7 @@ public final class RtsBuilderCameraHandler {
         }
 
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
-        if (!rtsActive) return;
+        if (!isRtsActive()) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;

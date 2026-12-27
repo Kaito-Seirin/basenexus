@@ -37,12 +37,14 @@ public final class MultiblockHelper {
     }
 
     public static void disassembleBox(ServerLevel sl, List<BlockPos> dummies) {
-        for (BlockPos dp : dummies) {
+        if (dummies.isEmpty()) return;
+        List<BlockPos> snapshot = new java.util.ArrayList<>(dummies);
+        dummies.clear();
+        for (BlockPos dp : snapshot) {
             if (sl.getBlockState(dp).getBlock() instanceof NexusDummyBlock) {
                 sl.removeBlock(dp, false);
             }
         }
-        dummies.clear();
     }
 
     public static void saveDummies(CompoundTag tag, List<BlockPos> dummies) {

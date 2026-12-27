@@ -32,6 +32,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.energy.EnergyStorage;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -77,8 +78,8 @@ public class DroneHangarBlockEntity extends BlockEntity implements GeoBlockEntit
         }
     };
 
-    private static final VoxelShape PAD_SHAPE = Block.box(0, 0, 0, 16, 8, 16);
-    private static final VoxelShape GANTRY_SHAPE = Block.box(1, 0, 1, 15, 16, 15);
+    private static final VoxelShape PAD_SHAPE = Block.box(0, 0, 0, 16, 10.5, 16);
+    private static final VoxelShape GANTRY_SHAPE = Block.box(1, 0, 1, 15, 10.5, 15);
 
     public DroneHangarBlockEntity(BlockPos pos, BlockState state) {
         super(BaseNexusMod.DRONE_HANGAR_BE.get(), pos, state);
@@ -200,7 +201,12 @@ public class DroneHangarBlockEntity extends BlockEntity implements GeoBlockEntit
         int dz = Math.abs(dummyPos.getZ() - worldPosition.getZ());
         if (dy == 0) return PAD_SHAPE;
         if (dx == 1 && dz == 1) return GANTRY_SHAPE;
-        return Block.box(0, 0, 0, 0.01, 0.01, 0.01);
+        return Shapes.empty();
+    }
+
+    @Override
+    public VoxelShape getDummyCollisionShape(BlockPos dummyPos, BlockState state, BlockGetter lvl, CollisionContext ctx) {
+        return getDummyShape(dummyPos, state, lvl, ctx);
     }
 
     @Override

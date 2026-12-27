@@ -155,7 +155,7 @@ public final class GridSabotageHandler {
     }
 
     private static void warnNearbyAllies(ServerLevel sl, BlockPos polePos) {
-        Component msg = Component.literal("§c[САБОТАЖ] §fВраг повредил опору ЛЭП! Линия временно обесточена.");
+        Component msg = Component.translatable("message.basenexus.sabotage.pole_damaged");
         BaseCoreBlockEntity nearestCore = BaseCoreRegistry.findNearestCore(sl, polePos, 96.0D);
         AABB alertBox = new AABB(polePos).inflate(ALERT_RADIUS);
         for (ServerPlayer player : sl.getEntitiesOfClass(ServerPlayer.class, alertBox)) {

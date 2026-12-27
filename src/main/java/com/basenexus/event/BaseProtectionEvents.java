@@ -6,6 +6,7 @@ import com.basenexus.block.BaseCoreRegistry;
 import com.basenexus.block.NexusDummyBlockEntity;
 import com.basenexus.block.ShieldGateBlockEntity;
 import com.basenexus.block.ShieldShapeHelper;
+import com.basenexus.compat.ColdSweatCompat;
 import com.basenexus.compat.ModIntegrations;
 import com.basenexus.entity.NexusDroneEntity;
 import net.minecraft.core.BlockPos;
@@ -124,6 +125,21 @@ public class BaseProtectionEvents {
         List<BaseCoreBlockEntity> cores = BaseCoreRegistry.getCores(entity.level());
         if (!cores.isEmpty()) {
             enforcePhysicalWall(entity, cores);
+            if (entity instanceof ServerPlayer sp && sp.tickCount % 5 == 0) {
+                boolean insideDome = false;
+                Vec3 pos = sp.position();
+                for (BaseCoreBlockEntity core : cores) {
+                    if (core.isShieldActive()
+                            && core.isCircuitEnabled(com.basenexus.block.PowerCircuit.CLIMATE)
+                            && ShieldShapeHelper.isInside(core, pos)) {
+                        insideDome = true;
+                        break;
+                    }
+                }
+                ColdSweatCompat.trackDomeAirlock(sp, insideDome);
+            }
+        } else if (entity instanceof ServerPlayer sp && sp.tickCount % 5 == 0 && ColdSweatCompat.hasAirlockStates()) {
+            ColdSweatCompat.trackDomeAirlock(sp, false);
         }
     }
 
@@ -482,6 +498,10 @@ public class BaseProtectionEvents {
                                 }
                             }
                         }
+                        if (InfectedCoreEvents.shouldBlockGunDamage(sl, hurtPos, attacker)) {
+                            if (ev instanceof ICancellableEvent ce) ce.setCanceled(true);
+                            return;
+                        }
                     } catch (Throwable ignored) {}
                 });
                 BaseNexusMod.LOGGER.info("BaseNexus: TaCZ EntityHurtByGunEvent.Pre hook registered.");
@@ -518,6 +538,10 @@ public class BaseProtectionEvents {
                                     if (ev instanceof ICancellableEvent ce) ce.setCanceled(true);
                                     return;
                                 }
+                            }
+                            if (InfectedCoreEvents.shouldBlockAmmoHit(sl, bhr.getBlockPos(), hitPos, owner)) {
+                                if (ev instanceof ICancellableEvent ce) ce.setCanceled(true);
+                                return;
                             }
                         } catch (Throwable ignored) {}
                     });
@@ -590,13 +614,13 @@ public class BaseProtectionEvents {
     }
 
     @Nullable
-    private static Entity resolveOwner(@Nullable Entity e) {
+    public static Entity resolveOwner(@Nullable Entity e) {
         if (e instanceof Projectile p) return p.getOwner();
         if (e instanceof TraceableEntity te) return te.getOwner();
         return null;
     }
 
-    private static boolean isModdedProjectile(Entity e) {
+    public static boolean isModdedProjectile(Entity e) {
         ResourceLocation key = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType());
         if (key == null) return false;
         String ns = key.getNamespace();
@@ -624,7 +648,7 @@ public class BaseProtectionEvents {
         return (float) Math.max(8.0, speed * 6.0);
     }
 
-    private static boolean segmentIntersectsSphere(Vec3 p1, Vec3 p2, Vec3 center, double r) {
+    public static boolean segmentIntersectsSphere(Vec3 p1, Vec3 p2, Vec3 center, double r) {
         Vec3 d = p2.subtract(p1);
         double lenSq = d.lengthSqr();
         if (lenSq < 1e-6) return p1.distanceToSqr(center) <= r * r;
@@ -649,6 +673,14 @@ public class BaseProtectionEvents {
     public void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer sp) {
             NexusDroneEntity.onPlayerLoggedIn(sp);
+            ColdSweatCompat.clearPlayerState(sp.getUUID());
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            ColdSweatCompat.clearPlayerState(sp.getUUID());
         }
     }
 }

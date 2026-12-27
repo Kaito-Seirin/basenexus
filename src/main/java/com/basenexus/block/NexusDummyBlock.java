@@ -84,11 +84,24 @@ public class NexusDummyBlock extends BaseEntityBlock {
             InteractionResult res = stack.useOn(new UseOnContext(player, hand, hit));
             return res.consumesAction() ? ItemInteractionResult.sidedSuccess(level.isClientSide) : ItemInteractionResult.CONSUME;
         }
+        if (stack.getItem() instanceof com.basenexus.item.KineticInputUpgraderItem) {
+            if (level.getBlockEntity(pos) instanceof NexusDummyBlockEntity dummy && dummy.getMasterPos() != null) {
+                BlockPos mPos = dummy.getMasterPos();
+                BlockState mState = level.getBlockState(mPos);
+                return mState.useItemOn(stack, level, player, hand, hit.withPosition(mPos));
+            }
+        }
         if (level.getBlockEntity(pos) instanceof NexusDummyBlockEntity dummy && dummy.getMasterPos() != null) {
             BlockPos mPos = dummy.getMasterPos();
             BlockState mState = level.getBlockState(mPos);
             if (mState.getBlock() instanceof BaseCoreBlock coreBlock) {
                 return coreBlock.useItemOn(stack, mState, level, mPos, player, hand, hit.withPosition(mPos));
+            }
+            if (mState.getBlock() instanceof InfectedCoreBlock infectedBlock) {
+                return infectedBlock.useItemOn(stack, mState, level, mPos, player, hand, hit.withPosition(mPos));
+            }
+            if (mState.getBlock() instanceof OutpostNodeBlock outpostBlock) {
+                return outpostBlock.useItemOn(stack, mState, level, mPos, player, hand, hit.withPosition(mPos));
             }
         }
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
@@ -105,6 +118,9 @@ public class NexusDummyBlock extends BaseEntityBlock {
             BlockState mState = level.getBlockState(mPos);
             if (mState.getBlock() instanceof BaseCoreBlock coreBlock) {
                 return coreBlock.useWithoutItem(mState, level, mPos, player, hit.withPosition(mPos));
+            }
+            if (mState.getBlock() instanceof OutpostNodeBlock outpostBlock) {
+                return outpostBlock.useWithoutItem(mState, level, mPos, player, hit.withPosition(mPos));
             }
         }
         return InteractionResult.PASS;

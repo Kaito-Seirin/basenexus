@@ -59,10 +59,7 @@ public class OutpostNodeBlock extends HorizontalDirectionalBlock implements Enti
                                               Player player, InteractionHand hand, BlockHitResult hit) {
         if (level.isClientSide) return ItemInteractionResult.SUCCESS;
         if (stack.getItem() instanceof CoreUpgraderItem) {
-            player.displayClientMessage(
-                    Component.literal("§e[Узел аванпоста]: §cАванпост не подлежит улучшению тиров!"),
-                    true
-            );
+            player.displayClientMessage(Component.translatable("message.basenexus.outpost.no_upgrade"), true);
             return ItemInteractionResult.CONSUME;
         }
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;

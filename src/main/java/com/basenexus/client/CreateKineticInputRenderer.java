@@ -13,6 +13,7 @@ import net.createmod.catnip.render.SuperByteBuffer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -77,6 +78,7 @@ public class CreateKineticInputRenderer extends GeoBlockRenderer<CreateKineticIn
         super.defaultRender(poseStack, animatable, bufferSource, renderType, buffer, yaw, partialTick, safeLight);
 
         // Render genuine Create shaft aligned along the kinetic axis without Registrate BlockEntry dependency
+        // Works for both T0 (1x1x1) and MK2 (3x2x1) because rotor_shaft bone is hidden on both models.
         BlockState state = animatable.getBlockState();
         if (state.hasProperty(CreateKineticInputBlock.FACING)) {
             Direction facing = state.getValue(CreateKineticInputBlock.FACING);
@@ -91,10 +93,20 @@ public class CreateKineticInputRenderer extends GeoBlockRenderer<CreateKineticIn
             KineticBlockEntityRenderer.kineticRotationTransform(shaft, animatable, axis, angle, safeLight);
             shaft.renderInto(poseStack, bufferSource.getBuffer(RenderType.solid()));
         }
+
+        if (animatable.isUpgrading()) {
+            int totalTicks = animatable.getUpgradeTotalTicks();
+            int remainingTicks = animatable.getUpgradeTicksRemaining();
+            float progress01 = totalTicks > 0
+                    ? Math.max(0.0F, Math.min(1.0F, 1.0F - (remainingTicks / (float) totalTicks)))
+                    : 0.0F;
+            UpgradeScaffoldRenderer.renderOver(poseStack, bufferSource, safeLight, OverlayTexture.NO_OVERLAY,
+                    partialTick, 1.15F, 1.15F, progress01);
+        }
     }
 
     @Override
     public AABB getRenderBoundingBox(CreateKineticInputBlockEntity be) {
-        return new AABB(be.getBlockPos()).inflate(1.0D);
+        return new AABB(be.getBlockPos()).inflate(2.0D);
     }
 }

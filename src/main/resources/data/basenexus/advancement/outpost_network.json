@@ -1,0 +1,14 @@
+{
+  "parent": "basenexus:root",
+  "display": {
+    "icon": { "id": "basenexus:outpost_node" },
+    "title": { "translate": "advancement.basenexus.outpost_network.title" },
+    "description": { "translate": "advancement.basenexus.outpost_network.desc" },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

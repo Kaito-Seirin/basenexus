@@ -170,9 +170,47 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
         return bucketSlots;
     }
 
+    @Nullable
+    public BlockPos getCorePos() {
+        return corePos;
+    }
+
     public void setCorePos(@Nullable BlockPos corePos) {
         this.corePos = corePos != null ? corePos.immutable() : null;
         markDirtyAndSync();
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel sl && !dummyPositions.isEmpty()) {
+            sl.getServer().execute(() -> {
+                if (!isRemoved() && sl.isLoaded(worldPosition)) {
+                    rebuildIfLegacyLayout(sl);
+                }
+            });
+        }
+    }
+
+    private void rebuildIfLegacyLayout(ServerLevel sl) {
+        BlockState st = sl.getBlockState(worldPosition);
+        if (!(st.getBlock() instanceof CoreCoolingUnitBlock)) return;
+        Direction facing = st.getValue(CoreCoolingUnitBlock.FACING);
+        Direction back = facing.getOpposite();
+        boolean hasLegacyBackDummy = false;
+        for (BlockPos dp : dummyPositions) {
+            int relX = dp.getX() - worldPosition.getX();
+            int relZ = dp.getZ() - worldPosition.getZ();
+            int backDot = relX * back.getStepX() + relZ * back.getStepZ();
+            if (backDot != 0) {
+                hasLegacyBackDummy = true;
+                break;
+            }
+        }
+        if (hasLegacyBackDummy) {
+            assembleMultiblock();
+            markDirtyAndSync();
+        }
     }
 
     @Nullable
@@ -184,17 +222,18 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
         return null;
     }
 
+    private static final VoxelShape TOP_ROW_SHAPE = Block.box(0, 0, 0, 16, 15, 16);
+
     public void assembleMultiblock() {
         if (!(level instanceof ServerLevel sl)) return;
         disassembleMultiblock();
         Direction facing = getBlockState().getValue(CoreCoolingUnitBlock.FACING);
         Direction right = facing.getClockWise();
-        Direction back = facing.getOpposite();
-        // 3x1x2 footprint: width (-1, 0, +1 along right), depth (0, +1 along back), height 1
+        // 3x2x1 footprint: width (-1, 0, +1 along right), height (0, +1 along Y), depth 1
         for (int w = -1; w <= 1; w++) {
-            for (int d = 0; d <= 1; d++) {
-                if (w == 0 && d == 0) continue;
-                BlockPos dp = worldPosition.relative(right, w).relative(back, d);
+            for (int dy = 0; dy <= 1; dy++) {
+                if (w == 0 && dy == 0) continue;
+                BlockPos dp = worldPosition.relative(right, w).above(dy);
                 BlockState bs = sl.getBlockState(dp);
                 if (bs.isAir() || bs.canBeReplaced() || bs.getBlock() instanceof NexusDummyBlock) {
                     sl.setBlock(dp, BaseNexusMod.NEXUS_DUMMY_BLOCK.get().defaultBlockState(), Block.UPDATE_ALL);
@@ -236,6 +275,9 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
 
     @Override
     public VoxelShape getDummyShape(BlockPos dummyPos, BlockState state, BlockGetter level, CollisionContext ctx) {
+        if (dummyPos.getY() - worldPosition.getY() == 1) {
+            return TOP_ROW_SHAPE;
+        }
         return Shapes.block();
     }
 
@@ -337,6 +379,9 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
 
             if (shouldCool) {
                 activeNow = true;
+                if (sl.getGameTime() % 20L == 0L) {
+                    com.basenexus.event.NexusAdvancements.grantNearby(sl, pos, 24.0D, "cooling_online");
+                }
                 int kind = unit.getFluidKind();
                 unit.fluidTank.drain(5, IFluidHandler.FluidAction.EXECUTE);
                 if (kind == 2) {

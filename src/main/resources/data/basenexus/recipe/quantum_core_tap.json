@@ -1,0 +1,26 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "basenexus:config_flag",
+      "flag": "allowCraftRelicGenerators"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ESE",
+    "RNR",
+    "NBN"
+  ],
+  "key": {
+    "E": { "item": "minecraft:echo_shard" },
+    "S": { "item": "minecraft:nether_star" },
+    "R": { "item": "basenexus:relic_rtg_core" },
+    "N": { "item": "minecraft:netherite_ingot" },
+    "B": { "item": "minecraft:beacon" }
+  },
+  "result": {
+    "id": "basenexus:quantum_core_tap",
+    "count": 1
+  }
+}

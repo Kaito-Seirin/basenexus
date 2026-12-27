@@ -36,7 +36,7 @@ public final class ClientShieldShards {
     private static final ResourceLocation SHARD_TEX =
             ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/entity/shield_shard.png");
     private static final RenderType SHARD_RENDER_TYPE = ShardRenderTypes.createShardType(SHARD_TEX);
-    private static final int MAX_SHARDS = 260;
+    private static final int MAX_SHARDS = 64;
 
     private static final List<Shard> SHARDS = new ArrayList<>();
 
@@ -96,7 +96,7 @@ public final class ClientShieldShards {
             b = 0.14F;
         }
 
-        int count = isSelfDestruct ? 96 : 56;
+        int count = isSelfDestruct ? MAX_SHARDS : Math.min(56, MAX_SHARDS);
         for (int i = 0; i < count; i++) {
             double theta = rand.nextDouble() * Math.PI * 2.0D;
             double phi = (rand.nextDouble() * 0.72D + 0.08D) * Math.PI * 0.5D;
@@ -121,7 +121,7 @@ public final class ClientShieldShards {
 
     public static void spawnShard(double x, double y, double z, double vx, double vy, double vz,
                                   float r, float g, float b, float scale, int maxAge) {
-        if (SHARDS.size() >= MAX_SHARDS) {
+        while (SHARDS.size() >= MAX_SHARDS) {
             SHARDS.remove(0);
         }
         Minecraft mc = Minecraft.getInstance();

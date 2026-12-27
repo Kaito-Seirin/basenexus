@@ -29,66 +29,133 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import javax.annotation.Nullable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * Очередь дронов-строителей BaseNexus v8.0.
- * - Поддерживает обычную постройку и Upgrade-in-Place (замену стен T1->T2->T3 с возвратом старого блока на склад).
- * - В Survival берёт реальные блоки из SupplyDepotBlockEntity (Create Vault, Sophisticated Storage, сундуки)
- *   или инвентаря союзника. Если ресурса нет — задача откладывается в конец очереди, не блокируя стройку!
+ * Очередь дронов-строителей BaseNexus (Swarm Construction AI):
+ * - Каждая задача несет jobId и blueprintBounds (полная совместимость с сохранением NBT).
+ * - При 1 активном чертеже 2/3/4+ дрона разбирают РАЗНЫЕ блоки параллельно (анти-дублирование claimedTasks)
+ *   и получают реальный бонус скорости сварки (+20% за каждого дополнительного дрона на том же jobId).
+ * - При 2+ чертежах в очереди дроны распределяются по jobId и автоматически сходятся, когда один чертёж готов.
  */
 public final class DroneBuildQueue {
     public static final int DEFAULT_BUILD_TICKS = 14;
+    public static final UUID LEGACY_JOB_ID = new UUID(0L, 0L);
+    public static final float SWARM_SPEED_BONUS_PER_EXTRA_DRONE = 0.20F;
 
     public static final class BuildTask {
         public final BlockPos pos;
         public final BlockState state;
         public final boolean replaceSolid; // true for Upgrade-in-Place
         public int progress;
+        public float progressFrac; // fractional carry for swarm speed multipliers (+20% per extra drone)
         public final int required;
         public int stallRetries;
+        public final UUID jobId;
+        @Nullable
+        public final AABB blueprintBounds;
 
         public BuildTask(BlockPos pos, BlockState state, int required, boolean replaceSolid) {
-            this.pos = pos;
+            this(pos, state, required, replaceSolid, LEGACY_JOB_ID, null);
+        }
+
+        public BuildTask(BlockPos pos, BlockState state, int required, boolean replaceSolid,
+                         UUID jobId, @Nullable AABB blueprintBounds) {
+            this.pos = pos.immutable();
             this.state = state;
             this.replaceSolid = replaceSolid;
             this.progress = 0;
+            this.progressFrac = 0.0F;
             this.required = Math.max(4, required);
             this.stallRetries = 0;
+            this.jobId = jobId != null ? jobId : LEGACY_JOB_ID;
+            this.blueprintBounds = blueprintBounds;
         }
     }
 
     private final Deque<BuildTask> queue = new ArrayDeque<>();
     private final Map<UUID, BlockPos> claimedTasks = new HashMap<>();
+    private final Map<UUID, UUID> droneAssignedJob = new HashMap<>();
+    private long lastAutoCableScanTick = -200L;
+
+    public static UUID newJobId() {
+        return UUID.randomUUID();
+    }
 
     public boolean enqueue(BlockPos pos, BlockState state, int ticks) {
         return enqueue(pos, state, ticks, false);
     }
 
     public boolean enqueue(BlockPos pos, BlockState state, int ticks, boolean replaceSolid) {
-        return enqueueWithScaffold(null, pos, state, ticks, replaceSolid);
+        return enqueueWithScaffold(null, pos, state, ticks, replaceSolid, LEGACY_JOB_ID, null);
+    }
+
+    public boolean enqueue(BlockPos pos, BlockState state, int ticks, boolean replaceSolid,
+                           UUID jobId, @Nullable AABB blueprintBounds) {
+        return enqueueWithScaffold(null, pos, state, ticks, replaceSolid, jobId, blueprintBounds);
     }
 
     public boolean enqueueWithScaffold(@Nullable ServerLevel sl, BlockPos pos, BlockState state, int ticks, boolean replaceSolid) {
-        if (queue.size() >= 512) return false;
+        return enqueueWithScaffold(sl, pos, state, ticks, replaceSolid, LEGACY_JOB_ID, null);
+    }
+
+    public boolean enqueueWithScaffold(@Nullable ServerLevel sl, BlockPos pos, BlockState state, int ticks,
+                                       boolean replaceSolid, UUID jobId, @Nullable AABB blueprintBounds) {
+        if (queue.size() >= 1024) return false;
         BlockPos imm = pos.immutable();
         for (BuildTask existing : queue) {
             if (existing.pos.equals(imm)) {
                 return false;
             }
         }
-        queue.addLast(new BuildTask(imm, state, ticks, replaceSolid));
+        queue.addLast(new BuildTask(imm, state, ticks, replaceSolid, jobId, blueprintBounds));
         // Automatically place glowing temporary construction scaffolding around above-ground tasks!
         if (sl != null && sl.isLoaded(imm) && sl.getBlockState(imm).isAir()
                 && !(state.getBlock() instanceof UndergroundCableBlock)) {
             sl.setBlock(imm, com.basenexus.BaseNexusMod.CONSTRUCTION_SCAFFOLD_BLOCK.get().defaultBlockState(), 3);
         }
         return true;
+    }
+
+    /**
+     * Enqueues a multi-block blueprint batch under a shared jobId and computed AABB so builder drones
+     * coordinate in parallel with swarm welding bonus or split across concurrent blueprints.
+     */
+    public UUID enqueueBlueprintWithScaffold(@Nullable ServerLevel sl, Collection<RtsBlueprints.BlockEntry> entries,
+                                             int ticks, boolean replaceSolid) {
+        UUID jobId = newJobId();
+        AABB bounds = computeBounds(entries);
+        for (RtsBlueprints.BlockEntry entry : entries) {
+            enqueueWithScaffold(sl, entry.pos(), entry.state(), ticks, replaceSolid && entry.structural(), jobId, bounds);
+        }
+        return jobId;
+    }
+
+    @Nullable
+    public static AABB computeBounds(Collection<RtsBlueprints.BlockEntry> entries) {
+        if (entries == null || entries.isEmpty()) return null;
+        int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+        for (RtsBlueprints.BlockEntry e : entries) {
+            BlockPos p = e.pos();
+            if (p.getX() < minX) minX = p.getX();
+            if (p.getY() < minY) minY = p.getY();
+            if (p.getZ() < minZ) minZ = p.getZ();
+            if (p.getX() > maxX) maxX = p.getX();
+            if (p.getY() > maxY) maxY = p.getY();
+            if (p.getZ() > maxZ) maxZ = p.getZ();
+        }
+        return new AABB(minX, minY, minZ, maxX + 1.0D, maxY + 1.0D, maxZ + 1.0D);
     }
 
     public List<BlockPos> getQueuedPositions() {
@@ -100,6 +167,46 @@ public final class DroneBuildQueue {
             list.add(tt.pos);
         }
         return list;
+    }
+
+    public Set<UUID> getActiveJobIds() {
+        Set<UUID> ids = new LinkedHashSet<>();
+        for (BuildTask task : queue) {
+            ids.add(task.jobId);
+        }
+        return Collections.unmodifiableSet(ids);
+    }
+
+    public int getActiveJobCount() {
+        return getActiveJobIds().size();
+    }
+
+    /**
+     * Counts distinct builder drones currently claiming a block belonging to the given jobId.
+     */
+    public int getActiveDronesOnJob(UUID jobId) {
+        if (jobId == null || claimedTasks.isEmpty()) return 0;
+        int count = 0;
+        for (Map.Entry<UUID, BlockPos> entry : claimedTasks.entrySet()) {
+            BuildTask task = findTaskAt(entry.getValue());
+            if (task != null && jobId.equals(task.jobId)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Real welding speed bonus: +20% per extra builder drone working on the same jobId.
+     */
+    public float getSwarmSpeedMultiplier(UUID jobId) {
+        int workers = getActiveDronesOnJob(jobId);
+        if (workers <= 1) return 1.0F;
+        return 1.0F + SWARM_SPEED_BONUS_PER_EXTRA_DRONE * (workers - 1);
+    }
+
+    public int getClaimedTaskCount() {
+        return claimedTasks.size();
     }
 
     public int size() {
@@ -118,6 +225,7 @@ public final class DroneBuildQueue {
     public void clear() {
         queue.clear();
         claimedTasks.clear();
+        droneAssignedJob.clear();
         turretQueue.clear();
     }
 
@@ -131,6 +239,7 @@ public final class DroneBuildQueue {
         }
         queue.clear();
         claimedTasks.clear();
+        droneAssignedJob.clear();
         turretQueue.clear();
     }
 
@@ -144,8 +253,19 @@ public final class DroneBuildQueue {
             tt.put("State", NbtUtils.writeBlockState(task.state));
             tt.putBoolean("Rep", task.replaceSolid);
             tt.putInt("Prog", task.progress);
+            tt.putFloat("ProgFrac", task.progressFrac);
             tt.putInt("Req", task.required);
             tt.putInt("Retries", task.stallRetries);
+            tt.putUUID("JobId", task.jobId);
+            if (task.blueprintBounds != null) {
+                tt.putBoolean("HasBounds", true);
+                tt.putDouble("BMinX", task.blueprintBounds.minX);
+                tt.putDouble("BMinY", task.blueprintBounds.minY);
+                tt.putDouble("BMinZ", task.blueprintBounds.minZ);
+                tt.putDouble("BMaxX", task.blueprintBounds.maxX);
+                tt.putDouble("BMaxY", task.blueprintBounds.maxY);
+                tt.putDouble("BMaxZ", task.blueprintBounds.maxZ);
+            }
             list.add(tt);
         }
         tag.put("DroneBuildQueue", list);
@@ -155,6 +275,7 @@ public final class DroneBuildQueue {
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
         queue.clear();
         claimedTasks.clear();
+        droneAssignedJob.clear();
         loadTurretQueue(tag);
         if (!tag.contains("DroneBuildQueue", Tag.TAG_LIST)) return;
         ListTag list = tag.getList("DroneBuildQueue", Tag.TAG_COMPOUND);
@@ -162,8 +283,17 @@ public final class DroneBuildQueue {
             CompoundTag tt = list.getCompound(i);
             BlockPos p = new BlockPos(tt.getInt("X"), tt.getInt("Y"), tt.getInt("Z"));
             BlockState st = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), tt.getCompound("State"));
-            BuildTask task = new BuildTask(p, st, tt.getInt("Req"), tt.getBoolean("Rep"));
+            UUID jobId = tt.hasUUID("JobId") ? tt.getUUID("JobId") : LEGACY_JOB_ID;
+            AABB bounds = null;
+            if (tt.getBoolean("HasBounds")) {
+                bounds = new AABB(
+                        tt.getDouble("BMinX"), tt.getDouble("BMinY"), tt.getDouble("BMinZ"),
+                        tt.getDouble("BMaxX"), tt.getDouble("BMaxY"), tt.getDouble("BMaxZ")
+                );
+            }
+            BuildTask task = new BuildTask(p, st, tt.getInt("Req"), tt.getBoolean("Rep"), jobId, bounds);
             task.progress = tt.getInt("Prog");
+            task.progressFrac = tt.contains("ProgFrac", Tag.TAG_FLOAT) ? tt.getFloat("ProgFrac") : 0.0F;
             task.stallRetries = tt.getInt("Retries");
             queue.addLast(task);
         }
@@ -181,6 +311,8 @@ public final class DroneBuildQueue {
 
     /**
      * Claims a distinct BuildTask for the given builder drone UUID so N drones build N different blocks in parallel.
+     * - When 1 blueprint jobId is active: all builder drones converge on it, taking distinct non-overlapping blocks.
+     * - When 2+ blueprint jobIds are queued: drones balance across active jobIds and auto-converge when a job finishes.
      */
     @Nullable
     public BuildTask claimTaskForDrone(UUID droneId) {
@@ -188,40 +320,127 @@ public final class DroneBuildQueue {
         if (existingPos != null) {
             BuildTask existing = findTaskAt(existingPos);
             if (existing != null) {
+                droneAssignedJob.put(droneId, existing.jobId);
                 return existing;
             }
             claimedTasks.remove(droneId);
         }
+
+        // Gather claimed positions and active jobIds that still have unclaimed blocks
+        Set<BlockPos> occupied = new LinkedHashSet<>(claimedTasks.values());
+        Map<UUID, BuildTask> firstUnclaimedByJob = new LinkedHashMap<>();
         for (BuildTask candidate : queue) {
-            if (!claimedTasks.containsValue(candidate.pos)) {
-                claimedTasks.put(droneId, candidate.pos);
-                return candidate;
+            if (occupied.contains(candidate.pos)) continue;
+            firstUnclaimedByJob.putIfAbsent(candidate.jobId, candidate);
+        }
+        if (firstUnclaimedByJob.isEmpty()) {
+            // Fewer unclaimed blocks than active builder drones: allow idle drone to co-weld an active block
+            // so BOTH drones stay visually & mathematically active with the +20% swarm welding speed bonus!
+            BuildTask assist = queue.peekFirst();
+            if (assist != null) {
+                claimedTasks.put(droneId, assist.pos);
+                droneAssignedJob.put(droneId, assist.jobId);
+                return assist;
+            }
+            droneAssignedJob.remove(droneId);
+            return null;
+        }
+
+        // Single active blueprint: converge immediately!
+        if (firstUnclaimedByJob.size() == 1) {
+            Map.Entry<UUID, BuildTask> only = firstUnclaimedByJob.entrySet().iterator().next();
+            BuildTask chosen = only.getValue();
+            claimedTasks.put(droneId, chosen.pos);
+            droneAssignedJob.put(droneId, chosen.jobId);
+            return chosen;
+        }
+
+        // Multiple active blueprints: balance drones across jobs by current active worker count
+        Map<UUID, Integer> workersByJob = new HashMap<>();
+        for (UUID jid : firstUnclaimedByJob.keySet()) {
+            workersByJob.put(jid, 0);
+        }
+        for (Map.Entry<UUID, BlockPos> entry : claimedTasks.entrySet()) {
+            if (entry.getKey().equals(droneId)) continue;
+            BuildTask t = findTaskAt(entry.getValue());
+            if (t != null && workersByJob.containsKey(t.jobId)) {
+                workersByJob.merge(t.jobId, 1, Integer::sum);
             }
         }
-        return null;
+
+        int minWorkers = Integer.MAX_VALUE;
+        UUID bestJob = null;
+        for (UUID jid : firstUnclaimedByJob.keySet()) {
+            int w = workersByJob.getOrDefault(jid, 0);
+            if (w < minWorkers) {
+                minWorkers = w;
+                bestJob = jid;
+            }
+        }
+
+        // Stick with drone's previous jobId if it still has unclaimed tasks and isn't lagging behind another job
+        UUID prevJob = droneAssignedJob.get(droneId);
+        if (prevJob != null && firstUnclaimedByJob.containsKey(prevJob)
+                && workersByJob.getOrDefault(prevJob, 0) <= minWorkers) {
+            bestJob = prevJob;
+        }
+
+        BuildTask chosen = bestJob != null ? firstUnclaimedByJob.get(bestJob) : null;
+        if (chosen == null) {
+            return null;
+        }
+        claimedTasks.put(droneId, chosen.pos);
+        droneAssignedJob.put(droneId, chosen.jobId);
+        return chosen;
     }
 
     public void releaseClaim(UUID droneId) {
         claimedTasks.remove(droneId);
+        droneAssignedJob.remove(droneId);
     }
 
     /**
-     * Advances a specific builder drone's claimed task independently, enabling true N-x parallel construction.
+     * Advances a specific builder drone's claimed task independently (integer overload).
      */
     public boolean advanceClaimedTask(ServerLevel level, BlockPos corePos, UUID droneId, int step) {
+        return advanceClaimedTask(level, corePos, droneId, (float) Math.max(1, step));
+    }
+
+    /**
+     * Advances a specific builder drone's claimed task independently with fractional swarm welding carry.
+     */
+    public boolean advanceClaimedTask(ServerLevel level, BlockPos corePos, UUID droneId, float step) {
         BlockPos claimedPos = claimedTasks.get(droneId);
         if (claimedPos == null) return false;
         BuildTask task = findTaskAt(claimedPos);
         if (task == null) {
             claimedTasks.remove(droneId);
+            droneAssignedJob.remove(droneId);
             return false;
         }
-        task.progress += Math.max(1, step);
+        float totalAdvance = Math.max(0.25F, step) + task.progressFrac;
+        int whole = (int) totalAdvance;
+        task.progress += whole;
+        task.progressFrac = totalAdvance - whole;
+
         if (task.progress < task.required) {
             return true;
         }
         queue.remove(task);
+        // Clear primary drone AND any co-welding drones sharing this completed block so they immediately advance!
         claimedTasks.remove(droneId);
+        claimedTasks.entrySet().removeIf(e -> task.pos.equals(e.getValue()));
+        // Keep droneAssignedJob if more blocks remain for that jobId; clear otherwise so it auto-converges
+        boolean jobHasMore = false;
+        for (BuildTask remaining : queue) {
+            if (task.jobId.equals(remaining.jobId)) {
+                jobHasMore = true;
+                break;
+            }
+        }
+        if (!jobHasMore) {
+            droneAssignedJob.values().removeIf(jid -> task.jobId.equals(jid));
+        }
         BaseCoreBlockEntity core = level.getBlockEntity(corePos) instanceof BaseCoreBlockEntity c ? c : null;
         boolean creativeNearby = hasNearbyCreativeAlly(level, corePos, core, 64.0D);
         completeBuildTask(level, corePos, core, creativeNearby, task);
@@ -229,19 +448,25 @@ public final class DroneBuildQueue {
     }
 
     private void pruneStaleClaims(ServerLevel level) {
-        if (claimedTasks.isEmpty()) return;
+        if (claimedTasks.isEmpty() && droneAssignedJob.isEmpty()) return;
         Iterator<Map.Entry<UUID, BlockPos>> it = claimedTasks.entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<UUID, BlockPos> entry = it.next();
             if (findTaskAt(entry.getValue()) == null) {
+                droneAssignedJob.remove(entry.getKey());
                 it.remove();
                 continue;
             }
             var entity = level.getEntity(entry.getKey());
             if (!(entity instanceof NexusDroneEntity drone) || !drone.isAlive()
                     || drone.getRole() != NexusDroneEntity.Role.BUILDER) {
+                droneAssignedJob.remove(entry.getKey());
                 it.remove();
             }
+        }
+        if (!droneAssignedJob.isEmpty()) {
+            Set<UUID> activeJobs = getActiveJobIds();
+            droneAssignedJob.entrySet().removeIf(e -> !activeJobs.contains(e.getValue()));
         }
     }
 
@@ -249,15 +474,17 @@ public final class DroneBuildQueue {
         BaseCoreBlockEntity core = level.getBlockEntity(corePos) instanceof BaseCoreBlockEntity c ? c : null;
         boolean creativeNearby = hasNearbyCreativeAlly(level, corePos, core, 64.0D);
 
-        if (level.getGameTime() % 100L == 0L && queue.size() < 64 && core != null && !core.isInoperable()) {
+        long now = level.getGameTime();
+        if (now - lastAutoCableScanTick >= 100L && queue.size() < 64 && core != null && !core.isInoperable()) {
+            lastAutoCableScanTick = now;
             AutoCableRouter.scanAndRouteUnconnected(level, core, creativeNearby);
         }
 
         pruneStaleClaims(level);
+        tickTurretQueue(level, corePos);
 
         BuildTask task = queue.peekFirst();
         if (task == null) {
-            tickTurretQueue(level, corePos);
             return;
         }
 
@@ -351,6 +578,7 @@ public final class DroneBuildQueue {
         } else {
             // Re-queue at back so missing one block never stalls the rest of the structure!
             task.progress = 0;
+            task.progressFrac = 0.0F;
             task.stallRetries++;
             if (task.stallRetries <= 12) {
                 queue.addLast(task);

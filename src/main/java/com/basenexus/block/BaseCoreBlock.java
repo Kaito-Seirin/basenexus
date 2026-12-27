@@ -11,6 +11,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
@@ -40,6 +41,7 @@ import javax.annotation.Nullable;
 public class BaseCoreBlock extends BaseEntityBlock {
     public static final MapCodec<BaseCoreBlock> CODEC = simpleCodec(BaseCoreBlock::new);
     private static final VoxelShape T0_SHAPE = Block.box(1, 0, 1, 15, 16, 15);
+    private static final VoxelShape T1_SHAPE = Block.box(0, 0, 0, 16, 14, 16);
 
     public BaseCoreBlock(Properties props) {
         super(props);
@@ -52,8 +54,13 @@ public class BaseCoreBlock extends BaseEntityBlock {
 
     @Override
     protected float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
-        if (!player.isCreative() && level.getBlockEntity(pos) instanceof BaseCoreBlockEntity core && core.getSelfDestruct().isActive()) {
-            return 0.0F;
+        if (level.getBlockEntity(pos) instanceof BaseCoreBlockEntity core) {
+            if (core.isFacilityLocked()) {
+                return 0.0F;
+            }
+            if (!player.isCreative() && core.getSelfDestruct().isActive()) {
+                return 0.0F;
+            }
         }
         return super.getDestroyProgress(state, player, level, pos);
     }
@@ -65,8 +72,9 @@ public class BaseCoreBlock extends BaseEntityBlock {
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
-        if (level.getBlockEntity(pos) instanceof BaseCoreBlockEntity core && core.getTier() == 0) {
-            return T0_SHAPE;
+        if (level.getBlockEntity(pos) instanceof BaseCoreBlockEntity core) {
+            if (core.getTier() == 0) return T0_SHAPE;
+            if (core.getTier() == 1) return T1_SHAPE;
         }
         return Shapes.block();
     }
@@ -86,8 +94,15 @@ public class BaseCoreBlock extends BaseEntityBlock {
         if (!(level.getBlockEntity(pos) instanceof BaseCoreBlockEntity core) || core.isInoperable()) return;
         int tier = core.getTier();
         double cx = pos.getX() + 0.5D;
-        double cy = pos.getY() + (tier == 0 ? 1.05D : 1.05D);
+        double cy = pos.getY() + 1.05D;
         double cz = pos.getZ() + 0.5D;
+
+        if (core.isEmergencyBlackoutMode()) {
+            if (random.nextInt(4) == 0) {
+                level.addParticle(ParticleTypes.SMOKE, cx + (random.nextDouble() - 0.5D), cy, cz + (random.nextDouble() - 0.5D), 0.0D, 0.02D, 0.0D);
+            }
+            return;
+        }
 
         if (random.nextInt(2) == 0) {
             double ang = random.nextDouble() * Math.PI * 2.0D;
@@ -105,6 +120,13 @@ public class BaseCoreBlock extends BaseEntityBlock {
                     cy + (random.nextDouble() - 0.5D) * 0.8D,
                     cz + Math.sin(ang) * r,
                     0.0D, 0.015D, 0.0D);
+        }
+        if (core.isOverloadArcActive() && random.nextInt(3) == 0) {
+            level.addParticle(ParticleTypes.ELECTRIC_SPARK,
+                    cx + (random.nextDouble() - 0.5D) * (1.2D + tier * 0.25D),
+                    cy + random.nextDouble() * (0.8D + tier * 0.25D),
+                    cz + (random.nextDouble() - 0.5D) * (1.2D + tier * 0.25D),
+                    0.0D, 0.04D, 0.0D);
         }
     }
 
@@ -134,11 +156,24 @@ public class BaseCoreBlock extends BaseEntityBlock {
             }
             core.assembleMultiblock();
             BaseCoreRegistry.register(level, pos);
+            // V16.1 A.R.I.A. transfer when player deploys Base Core T0 post-prologue!
+            if (level instanceof net.minecraft.server.level.ServerLevel sl
+                    && placer instanceof ServerPlayer sp
+                    && core.getTier() == 0
+                    && !core.isFacilityLocked()) {
+                com.basenexus.prologue.PrologueEvents.onBaseCoreT0Placed(sl, sp, pos);
+            }
         }
     }
 
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (level.getBlockEntity(pos) instanceof BaseCoreBlockEntity core && core.isFacilityLocked()) {
+            if (!level.isClientSide) {
+                player.displayClientMessage(Component.translatable("message.basenexus.core.facility_locked"), true);
+            }
+            return ItemInteractionResult.CONSUME;
+        }
         if (stack.getItem() instanceof IKineticLinkItem) {
             InteractionResult res = stack.useOn(new UseOnContext(player, hand, hit));
             return res.consumesAction() ? ItemInteractionResult.sidedSuccess(level.isClientSide) : ItemInteractionResult.CONSUME;
@@ -153,11 +188,15 @@ public class BaseCoreBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof BaseCoreBlockEntity core) {
+        if (!level.isClientSide && player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof BaseCoreBlockEntity core) {
+            if (core.isFacilityLocked()) {
+                sp.displayClientMessage(Component.translatable("message.basenexus.core.facility_locked"), true);
+                return InteractionResult.CONSUME;
+            }
             if (core.getTier() == 0) {
-                player.displayClientMessage(Component.literal("§7Ядро T0 работает автономно вслепую. Установите Терминал управления в радиусе 5 блоков для доступа к меню."), true);
+                sp.displayClientMessage(Component.translatable("message.basenexus.core.t0_blind"), true);
             } else {
-                player.displayClientMessage(Component.literal("§eУправление Ядром доступно через Терминал управления (Control Terminal) или КПК."), true);
+                core.openControlTerminal(sp);
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

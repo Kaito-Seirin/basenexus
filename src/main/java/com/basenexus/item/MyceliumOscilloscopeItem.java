@@ -1,6 +1,7 @@
 package com.basenexus.item;
 
 import com.basenexus.block.EnergyCableBlockEntity;
+import com.basenexus.compat.ModIntegrations;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -12,6 +13,8 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -21,25 +24,118 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
+import software.bernie.geckolib.animatable.GeoItem;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.util.GeckoLibUtil;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Mycelium Oscilloscope (#4):
- * - Scans R=12 for EnergyCableBlockEntity segments.
- * - Detects mycelium infection, signal distortion, and whether the cable branch is energized or safely de-energized.
- * - Emits pulsing particle trails (visible through terrain) to pinpoint buried infected cables.
+ * Mycelium Oscilloscope (V15.1 3D GeoItem upgrade):
+ * - Animations: {@code animation.mycelium_oscilloscope.idle} and {@code animation.mycelium_oscilloscope.scan}.
+ * - Passive proximity CRT beep when held near hostile/Spore threats or infected cables within {@link #SCAN_RADIUS}m.
+ * - Right-click scans R=12 for infected {@link EnergyCableBlockEntity} segments and reveals trails through terrain.
+ *
+ * <p>ZERO client imports — renderer is registered in {@code BaseNexusClient} via {@code MyceliumOscilloscopeRenderer}.
  */
-public class MyceliumOscilloscopeItem extends Item {
+public class MyceliumOscilloscopeItem extends Item implements GeoItem {
     public static final int SCAN_RADIUS = 12;
-    private static final DustParticleOptions INFECTED_LIVE_PARTICLE = new DustParticleOptions(new Vector3f(0.95F, 0.15F, 0.75F), 1.35F);
-    private static final DustParticleOptions INFECTED_SAFE_PARTICLE = new DustParticleOptions(new Vector3f(0.20F, 0.90F, 0.70F), 1.25F);
+    public static final String ANIM_CONTROLLER = "oscilloscope_ctrl";
+    public static final String ANIM_TRIGGER_SCAN = "scan";
+    private static final RawAnimation IDLE_ANIM = RawAnimation.begin().thenLoop("animation.mycelium_oscilloscope.idle");
+    private static final RawAnimation SCAN_ANIM = RawAnimation.begin().thenPlay("animation.mycelium_oscilloscope.scan");
+
+    private static final DustParticleOptions INFECTED_LIVE_PARTICLE =
+            new DustParticleOptions(new Vector3f(0.95F, 0.15F, 0.75F), 1.35F);
+    private static final DustParticleOptions INFECTED_SAFE_PARTICLE =
+            new DustParticleOptions(new Vector3f(0.20F, 0.90F, 0.70F), 1.25F);
+
+    @Nullable
+    private static Runnable clientScanAnimHook;
+
+    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     public MyceliumOscilloscopeItem() {
         super(new Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
+        GeoItem.registerSyncedAnimatable(this);
+    }
+
+    public static void setClientScanAnimHook(@Nullable Runnable hook) {
+        clientScanAnimHook = hook;
+    }
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, ANIM_CONTROLLER, 3, state -> state.setAndContinue(IDLE_ANIM))
+                .triggerableAnim(ANIM_TRIGGER_SCAN, SCAN_ANIM));
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return cache;
+    }
+
+    @Override
+    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slotId, boolean isSelected) {
+        if (level.isClientSide || !(level instanceof ServerLevel sl) || !(entity instanceof ServerPlayer sp)) return;
+        boolean held = isSelected || sp.getOffhandItem() == stack;
+        if (!held) return;
+
+        // Lightweight proximity Geiger beep check every 6 ticks (only pings when tempo interval matches distance)
+        long gt = sl.getGameTime();
+        if (gt % 6L != 0L) return;
+
+        double nearestDistSq = findNearestThreatDistSq(sl, sp.position(), SCAN_RADIUS);
+        if (nearestDistSq > SCAN_RADIUS * SCAN_RADIUS) return;
+
+        double dist = Math.sqrt(nearestDistSq);
+        int intervalTicks = Math.max(6, Math.min(24, (int) Math.round(dist * 2.0D)));
+        if (gt % intervalTicks >= 6L) return;
+
+        float proximity = (float) Math.max(0.0D, Math.min(1.0D, 1.0D - dist / SCAN_RADIUS));
+        float pitch = 1.25F + proximity * 0.75F;
+        float vol = 0.16F + proximity * 0.24F;
+        sl.playSound(null, sp.blockPosition(), SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.PLAYERS, vol, pitch);
+    }
+
+    private static double findNearestThreatDistSq(ServerLevel sl, Vec3 center, double radius) {
+        double bestSq = radius * radius + 1.0D;
+        AABB box = new AABB(
+                center.x - radius, center.y - radius, center.z - radius,
+                center.x + radius, center.y + radius, center.z + radius
+        );
+        for (Mob mob : sl.getEntitiesOfClass(Mob.class, box, ModIntegrations::isHostileThreat)) {
+            double dSq = mob.position().distanceToSqr(center);
+            if (dSq < bestSq) bestSq = dSq;
+        }
+        if (bestSq > 25.0D) {
+            BlockPos bp = BlockPos.containing(center);
+            int r = (int) Math.min(8, Math.ceil(radius));
+            int minCx = (bp.getX() - r) >> 4;
+            int maxCx = (bp.getX() + r) >> 4;
+            int minCz = (bp.getZ() - r) >> 4;
+            int maxCz = (bp.getZ() + r) >> 4;
+            for (int cx = minCx; cx <= maxCx; cx++) {
+                for (int cz = minCz; cz <= maxCz; cz++) {
+                    if (!sl.hasChunk(cx, cz)) continue;
+                    for (BlockEntity be : sl.getChunk(cx, cz).getBlockEntities().values()) {
+                        if (be instanceof EnergyCableBlockEntity cable && !cable.isRemoved() && cable.isMyceliumInfected()) {
+                            double dSq = cable.getBlockPos().distToCenterSqr(center);
+                            if (dSq < bestSq) bestSq = dSq;
+                        }
+                    }
+                }
+            }
+        }
+        return bestSq;
     }
 
     @Override
@@ -47,22 +143,32 @@ public class MyceliumOscilloscopeItem extends Item {
         Level level = ctx.getLevel();
         Player player = ctx.getPlayer();
         if (player == null) return InteractionResult.PASS;
-        if (level instanceof ServerLevel sl) {
-            runScan(sl, player, ctx.getClickedPos());
+        if (level.isClientSide) {
+            emitClientScanHint();
+            return InteractionResult.sidedSuccess(true);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        if (level instanceof ServerLevel sl) {
+            runScan(sl, player, ctx.getItemInHand(), ctx.getClickedPos());
+        }
+        return InteractionResult.sidedSuccess(false);
     }
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (level instanceof ServerLevel sl) {
-            runScan(sl, player, player.blockPosition());
+        if (level.isClientSide) {
+            emitClientScanHint();
+            return InteractionResultHolder.sidedSuccess(stack, true);
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        if (level instanceof ServerLevel sl) {
+            runScan(sl, player, stack, player.blockPosition());
+        }
+        return InteractionResultHolder.sidedSuccess(stack, false);
     }
 
-    private void runScan(ServerLevel sl, Player player, BlockPos center) {
+    private void runScan(ServerLevel sl, Player player, ItemStack stack, BlockPos center) {
+        triggerAnim(player, GeoItem.getOrAssignId(stack, sl), ANIM_CONTROLLER, ANIM_TRIGGER_SCAN);
+
         int minCx = (center.getX() - SCAN_RADIUS) >> 4;
         int maxCx = (center.getX() + SCAN_RADIUS) >> 4;
         int minCz = (center.getZ() - SCAN_RADIUS) >> 4;
@@ -163,10 +269,15 @@ public class MyceliumOscilloscopeItem extends Item {
         player.getCooldowns().addCooldown(this, 20);
     }
 
+    private static void emitClientScanHint() {
+        Runnable hook = clientScanAnimHook;
+        if (hook != null) hook.run();
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("tooltip.basenexus.mycelium_oscilloscope"));
-        tooltip.add(Component.literal("§dПурпурный маркер§7 = под напряжением (опасно!)"));
-        tooltip.add(Component.literal("§bБирюзовый маркер§7 = обесточен (безопасно резать)"));
+        tooltip.add(Component.translatable("tooltip.basenexus.mycelium_oscilloscope.live"));
+        tooltip.add(Component.translatable("tooltip.basenexus.mycelium_oscilloscope.safe"));
     }
 }

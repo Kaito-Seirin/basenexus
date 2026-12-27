@@ -1,0 +1,14 @@
+{
+  "parent": "basenexus:root",
+  "display": {
+    "icon": { "id": "basenexus:ark_beacon" },
+    "title": { "translate": "advancement.basenexus.ark_evac.title" },
+    "description": { "translate": "advancement.basenexus.ark_evac.desc" },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

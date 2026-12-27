@@ -1,12 +1,13 @@
 package com.basenexus.client;
 
 import com.basenexus.block.*;
+import com.basenexus.client.ui.NexusUiKit;
+import com.basenexus.client.ui.NexusUiKit.TacticalButton;
 import com.basenexus.compat.ModIntegrations;
 import com.basenexus.menu.TacticalTableMenu;
 import com.basenexus.network.NexusPackets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -25,7 +26,7 @@ import java.util.Map;
 
 public class TacticalTableScreen extends AbstractContainerScreen<TacticalTableMenu> {
     private boolean gridMapOpen = false;
-    private Button btnGridMap;
+    private TacticalButton btnGridMap;
     private ThreatGridData cachedGrid = new ThreatGridData(BlockPos.ZERO, 64, List.of(), List.of());
     private int gridScanCooldown = 0;
 
@@ -40,40 +41,46 @@ public class TacticalTableScreen extends AbstractContainerScreen<TacticalTableMe
         super.init();
         int lx = leftPos + 14;
         // Row 1: Shield shape modes
-        addRenderableWidget(Button.builder(Component.literal("Сфера"),
-                b -> sendAction(1)).bounds(lx, topPos + 64, 68, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Куб"),
-                b -> sendAction(2)).bounds(lx + 72, topPos + 64, 68, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Контур"),
-                b -> sendAction(3)).bounds(lx + 144, topPos + 64, 68, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Стелс"),
-                b -> sendAction(4)).bounds(lx + 216, topPos + 64, 66, 20).build());
+        addRenderableWidget(NexusUiKit.button(lx, topPos + 64, 68, 20,
+                Component.translatable("gui.basenexus.tactical.shape_sphere"), b -> sendAction(1), NexusUiKit.CYAN));
+        addRenderableWidget(NexusUiKit.button(lx + 72, topPos + 64, 68, 20,
+                Component.translatable("gui.basenexus.tactical.shape_cube"), b -> sendAction(2), NexusUiKit.CYAN));
+        addRenderableWidget(NexusUiKit.button(lx + 144, topPos + 64, 68, 20,
+                Component.translatable("gui.basenexus.tactical.shape_contour"), b -> sendAction(3), NexusUiKit.CYAN));
+        addRenderableWidget(NexusUiKit.button(lx + 216, topPos + 64, 66, 20,
+                Component.translatable("gui.basenexus.tactical.stealth"), b -> sendAction(4), NexusUiKit.OK));
 
         // Row 2: Gate fleet control
-        addRenderableWidget(Button.builder(Component.literal("§aОткрыть шлюзы"),
-                b -> sendAction(5)).bounds(lx, topPos + 106, 92, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("§eЗакрыть шлюзы"),
-                b -> sendAction(6)).bounds(lx + 96, topPos + 106, 92, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("§cБлокировать"),
-                b -> sendAction(7)).bounds(lx + 192, topPos + 106, 90, 20).build());
+        addRenderableWidget(NexusUiKit.button(lx, topPos + 106, 92, 20,
+                Component.translatable("gui.basenexus.tactical.gates_open"), b -> sendAction(5), NexusUiKit.OK));
+        addRenderableWidget(NexusUiKit.button(lx + 96, topPos + 106, 92, 20,
+                Component.translatable("gui.basenexus.tactical.gates_close"), b -> sendAction(6), NexusUiKit.AMBER));
+        addRenderableWidget(NexusUiKit.button(lx + 192, topPos + 106, 90, 20,
+                Component.translatable("gui.basenexus.tactical.gates_lock"), b -> sendAction(7), NexusUiKit.ALERT));
 
         // Row 3: Perimeter abilities
-        addRenderableWidget(Button.builder(Component.literal("§6Овердрайв"),
-                b -> sendAction(8)).bounds(lx, topPos + 148, 92, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("§bАварийный купол"),
-                b -> sendAction(9)).bounds(lx + 96, topPos + 148, 92, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("§fЩит Вкл/Выкл"),
-                b -> sendAction(10)).bounds(lx + 192, topPos + 148, 90, 20).build());
+        addRenderableWidget(NexusUiKit.button(lx, topPos + 148, 92, 20,
+                Component.translatable("gui.basenexus.tactical.overdrive"), b -> sendAction(8), NexusUiKit.AMBER));
+        addRenderableWidget(NexusUiKit.button(lx + 96, topPos + 148, 92, 20,
+                Component.translatable("gui.basenexus.tactical.mini_dome"), b -> sendAction(9), NexusUiKit.CYAN));
+        addRenderableWidget(NexusUiKit.button(lx + 192, topPos + 148, 90, 20,
+                Component.translatable("gui.basenexus.tactical.shield_toggle"), b -> sendAction(10), NexusUiKit.CYAN));
 
-        // Row 4: Overwatch Drone Operator
-        addRenderableWidget(Button.builder(Component.translatable("gui.basenexus.tactical.overwatch"),
-                b -> sendAction(11)).bounds(lx, topPos + 194, 282, 20).build());
+        // Row 4: Overwatch Drone Operator + Turret Priority + Proto-Core Recon
+        addRenderableWidget(NexusUiKit.button(lx, topPos + 194, 108, 20,
+                Component.translatable("gui.basenexus.tactical.overwatch"), b -> sendAction(11), NexusUiKit.CYAN));
+        addRenderableWidget(NexusUiKit.button(lx + 112, topPos + 194, 86, 20,
+                Component.translatable("gui.basenexus.tactical.turrets"), b -> sendAction(12), NexusUiKit.AMBER));
+        addRenderableWidget(NexusUiKit.button(lx + 202, topPos + 194, 80, 20,
+                Component.translatable("gui.basenexus.tactical.recon"), b -> sendAction(13), NexusUiKit.BIO));
 
-        btnGridMap = addRenderableWidget(Button.builder(Component.translatable("gui.basenexus.grid_map.toggle"),
-                b -> {
+        btnGridMap = addRenderableWidget(NexusUiKit.button(leftPos + imageWidth - 94, topPos + 5, 84, 16,
+                Component.translatable("gui.basenexus.grid_map.toggle"), b -> {
                     gridMapOpen = !gridMapOpen;
                     if (gridMapOpen) refreshGridData();
-                }).bounds(leftPos + imageWidth - 94, topPos + 6, 84, 16).build());
+                    btnGridMap.setSelected(gridMapOpen);
+                }, NexusUiKit.CYAN));
+        btnGridMap.setSelected(gridMapOpen);
     }
 
     @Override
@@ -106,16 +113,25 @@ public class TacticalTableScreen extends AbstractContainerScreen<TacticalTableMe
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         int x = leftPos;
         int y = topPos;
-        g.fill(x, y, x + imageWidth, y + imageHeight, 0xEE0A131C);
-        g.renderOutline(x, y, imageWidth, imageHeight, 0xFF00E5FF);
-        g.fill(x + 10, y + 26, x + imageWidth - 10, y + 48, 0xFF071018);
+        int accent = menu.isCoreLinked() ? (menu.isShieldActive() ? NexusUiKit.CYAN : NexusUiKit.AMBER) : NexusUiKit.ALERT;
+        NexusUiKit.drawPanel(g, x, y, imageWidth, imageHeight, accent);
+        NexusUiKit.drawHeaderBar(g, x, y, imageWidth, 22, accent);
+        NexusUiKit.drawSubPanel(g, x + 10, y + 27, imageWidth - 20, 21, NexusUiKit.BORDER_STEEL);
+
+        if (menu.isCoreLinked()) {
+            // Subtle segmented shield gauge behind status bar
+            NexusUiKit.drawSegmentedGauge(g, font, x + 10, y + 27, imageWidth - 20, 21,
+                    menu.getShieldHp(), Math.max(1, menu.getMaxShieldHp()), 24,
+                    menu.isShieldActive() ? NexusUiKit.withAlpha(NexusUiKit.CYAN, 90) : NexusUiKit.withAlpha(NexusUiKit.ALERT, 70),
+                    "", "");
+        }
 
         if (gridMapOpen) {
             int px = Math.min(x + imageWidth + 6, this.width - 158);
             int py = y;
-            g.fill(px, py, px + 152, py + 190, 0xEE0A131C);
-            g.renderOutline(px, py, 152, 190, 0xFF00E5FF);
-            drawThreatGridMap(g, px + 8, py + 22, 136, 136, cachedGrid,
+            NexusUiKit.drawPanel(g, px, py, 152, 190, NexusUiKit.CYAN, false);
+            NexusUiKit.drawHeaderBar(g, px, py, 152, 18, NexusUiKit.CYAN);
+            drawThreatGridMap(g, px + 8, py + 23, 136, 136, cachedGrid,
                     menu.isCoreLinked(), menu.getRadius(), menu.getShapeMode(), menu.isShieldActive(), List.of());
         }
     }
@@ -128,30 +144,37 @@ public class TacticalTableScreen extends AbstractContainerScreen<TacticalTableMe
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, title, 14, 10, 0x00E5FF, false);
+        g.drawString(font, title, 14, 8, NexusUiKit.CYAN, false);
         if (menu.isCoreLinked()) {
-            int pct = Math.round(100.0F * menu.getShieldHp() / menu.getMaxShieldHp());
-            g.drawString(font, "§a● Ядро T" + menu.getTier() + "  §fЩит: §b" + pct + "%  §fРадиус: §a" + menu.getRadius() + "м  §e" + menu.getEnergy() + " FE", 14, 33, 0xFFFFFF, false);
+            int pct = Math.round(100.0F * menu.getShieldHp() / Math.max(1, menu.getMaxShieldHp()));
+            g.drawString(font, Component.translatable("gui.basenexus.tactical.core_status",
+                    menu.getTier(), pct, menu.getRadius(), menu.getEnergy()), 14, 34, NexusUiKit.TEXT_PRIMARY, false);
         } else {
-            g.drawString(font, "§c● Ядро не найдено в радиусе действия", 14, 33, 0xFF5555, false);
+            g.drawString(font, Component.translatable("gui.basenexus.tactical.no_core"), 14, 34, NexusUiKit.ALERT, false);
         }
 
-        String shapeName = switch (menu.getShapeMode()) {
-            case 1 -> "Куб";
-            case 2 -> "Контур";
-            default -> "Сфера";
-        };
-        g.drawString(font, "§7Режим купола: §b" + shapeName + (menu.isStealth() ? " §7(Стелс)" : ""), 14, 52, 0xAACCFF, false);
-        g.drawString(font, "§7Управление шлюзами периметра (найдено: §e" + menu.getGateCount() + "§7):", 14, 94, 0xAACCFF, false);
-        g.drawString(font, "§7Тактические протоколы защиты:", 14, 136, 0xAACCFF, false);
-        g.drawString(font, "§7Щит: " + (menu.isShieldActive() ? "§aАКТИВЕН" : "§cВЫКЛ")
-                + "   §7Авар. купол: " + (menu.isMiniDomeActive() ? "§6АКТИВЕН" : "§8ВЫКЛ"), 14, 182, 0xFFFFFF, false);
+        Component shapeName = Component.translatable(switch (menu.getShapeMode()) {
+            case 1 -> "gui.basenexus.tactical.shape_cube";
+            case 2 -> "gui.basenexus.tactical.shape_contour";
+            default -> "gui.basenexus.tactical.shape_sphere";
+        });
+        Component stealthTag = menu.isStealth()
+                ? Component.translatable("gui.basenexus.tactical.stealth_tag")
+                : Component.empty();
+        g.drawString(font, Component.translatable("gui.basenexus.tactical.dome_mode", shapeName, stealthTag), 14, 52, NexusUiKit.TEXT_SECONDARY, false);
+        g.drawString(font, Component.translatable("gui.basenexus.tactical.gates_header", menu.getGateCount()), 14, 94, NexusUiKit.TEXT_SECONDARY, false);
+        g.drawString(font, Component.translatable("gui.basenexus.tactical.protocols_header"), 14, 136, NexusUiKit.TEXT_SECONDARY, false);
+        Component shieldState = Component.translatable(menu.isShieldActive()
+                ? "gui.basenexus.tactical.state_on" : "gui.basenexus.tactical.state_off");
+        Component domeState = Component.translatable(menu.isMiniDomeActive()
+                ? "gui.basenexus.tactical.state_on_amber" : "gui.basenexus.tactical.state_off_dim");
+        g.drawString(font, Component.translatable("gui.basenexus.tactical.status_footer", shieldState, domeState), 14, 181, NexusUiKit.TEXT_PRIMARY, false);
 
         if (gridMapOpen) {
             int rx = Math.min(leftPos + imageWidth + 6, this.width - 158) - leftPos;
-            g.drawString(font, Component.translatable("gui.basenexus.grid_map.title"), rx + 8, 8, 0x00E5FF, false);
-            g.drawString(font, "§a■§7Сеть §c■§7Откл §d■§7Миц", rx + 8, 163, 0xCCCCCC, false);
-            g.drawString(font, "§e■§7Аванп §4■§7Орда/Враг", rx + 8, 174, 0xCCCCCC, false);
+            g.drawString(font, Component.translatable("gui.basenexus.grid_map.title"), rx + 10, 6, NexusUiKit.CYAN, false);
+            g.drawString(font, Component.translatable("gui.basenexus.grid_map.legend1"), rx + 8, 163, NexusUiKit.TEXT_SECONDARY, false);
+            g.drawString(font, Component.translatable("gui.basenexus.grid_map.legend2"), rx + 8, 174, NexusUiKit.TEXT_SECONDARY, false);
         }
     }
 
@@ -181,20 +204,20 @@ public class TacticalTableScreen extends AbstractContainerScreen<TacticalTableMe
 
                     if (be instanceof EnergyCableBlockEntity cable) {
                         int col = cable.isMyceliumInfected()
-                                ? 0xFFFF33FF
+                                ? NexusUiKit.BIO
                                 : (cable.getEnergyStorage().getEnergyStored() > 0
                                 || PowerPylonBlockEntity.findReachableCore(level, pos) != null
-                                ? 0xFF00E5AA : 0xFFFF4444);
+                                ? NexusUiKit.OK : NexusUiKit.ALERT);
                         nodes.add(new GridPoint(dx, dz, col));
                     } else if (be instanceof OutpostNodeBlockEntity node) {
-                        nodes.add(new GridPoint(dx, dz, node.isActive() ? 0xFFFFDD33 : 0xFFFF4444));
+                        nodes.add(new GridPoint(dx, dz, node.isActive() ? NexusUiKit.AMBER : NexusUiKit.ALERT));
                     } else if (be instanceof ShieldGateBlockEntity gate) {
                         boolean linked = center.equals(gate.getCorePos());
-                        nodes.add(new GridPoint(dx, dz, linked ? 0xFF33FF88 : 0xFFFF4444));
+                        nodes.add(new GridPoint(dx, dz, linked ? NexusUiKit.OK : NexusUiKit.ALERT));
                     } else if (isGridStructure(be)) {
                         boolean powered = getStructureEnergy(be) > 0
                                 || PowerPylonBlockEntity.findReachableCore(level, pos) != null;
-                        nodes.add(new GridPoint(dx, dz, powered ? 0xFF33FF88 : 0xFFFF4444));
+                        nodes.add(new GridPoint(dx, dz, powered ? NexusUiKit.OK : NexusUiKit.ALERT));
                     }
                 }
             }
@@ -267,20 +290,20 @@ public class TacticalTableScreen extends AbstractContainerScreen<TacticalTableMe
                                          ThreatGridData grid, boolean coreLinked, int coreRadius,
                                          int shapeMode, boolean shieldActive,
                                          List<NexusPackets.RadarBlip> serverBlips) {
-        g.fill(rx, ry, rx + rw, ry + rh, 0xFF07111A);
-        g.renderOutline(rx, ry, rw, rh, 0xFF206888);
+        g.fill(rx, ry, rx + rw, ry + rh, 0xFF060E16);
+        g.renderOutline(rx, ry, rw, rh, NexusUiKit.BORDER_STEEL);
 
         int cx = rx + rw / 2;
         int cy = ry + rh / 2;
-        g.fill(cx, ry + 2, cx + 1, ry + rh - 2, 0x332080A0);
-        g.fill(rx + 2, cy, rx + rw - 2, cy + 1, 0x332080A0);
+        g.fill(cx, ry + 2, cx + 1, ry + rh - 2, NexusUiKit.withAlpha(NexusUiKit.CYAN, 40));
+        g.fill(rx + 2, cy, rx + rw - 2, cy + 1, NexusUiKit.withAlpha(NexusUiKit.CYAN, 40));
 
         int maxRange = Math.max(24, grid.range());
-        float scale = (rw * 0.46F) / maxRange;
+        float scale = (Math.min(rw, rh) * 0.46F) / maxRange;
 
         if (coreLinked && coreRadius > 0) {
-            int shieldPx = Math.max(6, Math.min(rw / 2 - 3, Math.round(coreRadius * scale)));
-            int domeCol = shieldActive ? 0x9900E5FF : 0x55FF4444;
+            int shieldPx = Math.max(6, Math.min(Math.min(rw, rh) / 2 - 3, Math.round(coreRadius * scale)));
+            int domeCol = shieldActive ? NexusUiKit.withAlpha(NexusUiKit.CYAN, 170) : NexusUiKit.withAlpha(NexusUiKit.ALERT, 120);
             if (shapeMode == 1) {
                 g.renderOutline(cx - shieldPx, cy - shieldPx, shieldPx * 2, shieldPx * 2, domeCol);
             } else {
@@ -302,9 +325,9 @@ public class TacticalTableScreen extends AbstractContainerScreen<TacticalTableMe
         for (ThreatCluster tc : grid.threats()) {
             int bx = Math.max(rx + 3, Math.min(rx + rw - 4, cx + Math.round(tc.dx() * scale)));
             int by = Math.max(ry + 3, Math.min(ry + rh - 4, cy + Math.round(tc.dz() * scale)));
-            int col = tc.bio() ? 0xFFFF55CC : 0xFFFF3333;
+            int col = tc.bio() ? NexusUiKit.BIO : NexusUiKit.ALERT;
             if (tc.count() >= 3) {
-                g.renderOutline(bx - 2, by - 2, 5, 5, tc.bio() ? 0xCCFF6622 : 0xCCFF3333);
+                g.renderOutline(bx - 2, by - 2, 5, 5, NexusUiKit.withAlpha(col, 210));
             }
             g.fill(bx - 1, by - 1, bx + 2, by + 2, col);
         }
@@ -313,11 +336,12 @@ public class TacticalTableScreen extends AbstractContainerScreen<TacticalTableMe
             if (b.kind() == 2 || b.kind() == 3) {
                 int bx = Math.max(rx + 3, Math.min(rx + rw - 4, cx + Math.round(b.dx() * scale)));
                 int by = Math.max(ry + 3, Math.min(ry + rh - 4, cy + Math.round(b.dz() * scale)));
-                g.fill(bx - 1, by - 1, bx + 2, by + 2, b.kind() == 3 ? 0xFFFF44FF : 0xFFFF4444);
+                g.fill(bx - 1, by - 1, bx + 2, by + 2, b.kind() == 3 ? NexusUiKit.BIO : NexusUiKit.ALERT);
             }
         }
 
         // Core center marker
-        g.fill(cx - 2, cy - 2, cx + 3, cy + 3, 0xFF00FFFF);
+        g.fill(cx - 2, cy - 2, cx + 3, cy + 3, NexusUiKit.CYAN);
+        NexusUiKit.drawCornerBrackets(g, rx, ry, rw, rh, 5, NexusUiKit.CYAN);
     }
 }

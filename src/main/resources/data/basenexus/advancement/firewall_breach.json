@@ -1,0 +1,14 @@
+{
+  "parent": "basenexus:outpost_network",
+  "display": {
+    "icon": { "id": "basenexus:hacking_device" },
+    "title": { "translate": "advancement.basenexus.firewall_breach.title" },
+    "description": { "translate": "advancement.basenexus.firewall_breach.desc" },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

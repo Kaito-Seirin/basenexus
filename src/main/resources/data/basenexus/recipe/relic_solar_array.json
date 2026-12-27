@@ -1,0 +1,27 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "basenexus:config_flag",
+      "flag": "allowCraftRelicGenerators"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GDG",
+    "RNR",
+    "IBI"
+  ],
+  "key": {
+    "G": { "item": "minecraft:daylight_detector" },
+    "D": { "item": "minecraft:diamond_block" },
+    "R": { "item": "minecraft:redstone_block" },
+    "N": { "item": "basenexus:nexus_relic_key" },
+    "I": { "item": "minecraft:iron_block" },
+    "B": { "item": "basenexus:power_pylon" }
+  },
+  "result": {
+    "id": "basenexus:relic_solar_array",
+    "count": 1
+  }
+}

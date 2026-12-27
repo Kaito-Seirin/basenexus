@@ -1,0 +1,33 @@
+{
+  "variants": {
+    "facing=north,open=false,locked=false": { "model": "basenexus:block/prologue_bulkhead_door_closed" },
+    "facing=south,open=false,locked=false": { "model": "basenexus:block/prologue_bulkhead_door_closed", "y": 180 },
+    "facing=west,open=false,locked=false":  { "model": "basenexus:block/prologue_bulkhead_door_closed", "y": 270 },
+    "facing=east,open=false,locked=false":  { "model": "basenexus:block/prologue_bulkhead_door_closed", "y": 90 },
+
+    "facing=north,open=false,locked=true": { "model": "basenexus:block/prologue_bulkhead_door_locked" },
+    "facing=south,open=false,locked=true": { "model": "basenexus:block/prologue_bulkhead_door_locked", "y": 180 },
+    "facing=west,open=false,locked=true":  { "model": "basenexus:block/prologue_bulkhead_door_locked", "y": 270 },
+    "facing=east,open=false,locked=true":  { "model": "basenexus:block/prologue_bulkhead_door_locked", "y": 90 },
+
+    "facing=north,open=true,part=single": { "model": "basenexus:block/prologue_bulkhead_door_open" },
+    "facing=south,open=true,part=single": { "model": "basenexus:block/prologue_bulkhead_door_open", "y": 180 },
+    "facing=west,open=true,part=single":  { "model": "basenexus:block/prologue_bulkhead_door_open", "y": 270 },
+    "facing=east,open=true,part=single":  { "model": "basenexus:block/prologue_bulkhead_door_open", "y": 90 },
+
+    "facing=north,open=true,part=left": { "model": "basenexus:block/prologue_bulkhead_door_open_left" },
+    "facing=south,open=true,part=left": { "model": "basenexus:block/prologue_bulkhead_door_open_left", "y": 180 },
+    "facing=west,open=true,part=left":  { "model": "basenexus:block/prologue_bulkhead_door_open_left", "y": 270 },
+    "facing=east,open=true,part=left":  { "model": "basenexus:block/prologue_bulkhead_door_open_left", "y": 90 },
+
+    "facing=north,open=true,part=center": { "model": "basenexus:block/prologue_bulkhead_door_open_center" },
+    "facing=south,open=true,part=center": { "model": "basenexus:block/prologue_bulkhead_door_open_center", "y": 180 },
+    "facing=west,open=true,part=center":  { "model": "basenexus:block/prologue_bulkhead_door_open_center", "y": 270 },
+    "facing=east,open=true,part=center":  { "model": "basenexus:block/prologue_bulkhead_door_open_center", "y": 90 },
+
+    "facing=north,open=true,part=right": { "model": "basenexus:block/prologue_bulkhead_door_open_right" },
+    "facing=south,open=true,part=right": { "model": "basenexus:block/prologue_bulkhead_door_open_right", "y": 180 },
+    "facing=west,open=true,part=right":  { "model": "basenexus:block/prologue_bulkhead_door_open_right", "y": 270 },
+    "facing=east,open=true,part=right":  { "model": "basenexus:block/prologue_bulkhead_door_open_right", "y": 90 }
+  }
+}

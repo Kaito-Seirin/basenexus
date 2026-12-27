@@ -13,6 +13,8 @@ public class BaseNexusConfig {
     public static final ModConfigSpec.DoubleValue KINETIC_FE_MULTIPLIER;
     public static final ModConfigSpec.DoubleValue RELIC_GEN_MULTIPLIER;
     public static final ModConfigSpec.BooleanValue ALLOW_CRAFT_RELIC_GENERATORS;
+    public static final ModConfigSpec.BooleanValue INFECTED_SHIELD_BLOCKS_CREATIVE;
+    public static final ModConfigSpec.DoubleValue INFECTED_SHIELD_DAMAGE_ON_BOUNCE;
     public static final ModConfigSpec.DoubleValue EXPLOSION_SCALE_MULT;
     public static final ModConfigSpec.BooleanValue DETONATION_GRIEFING;
     public static final ModConfigSpec.IntValue MELTDOWN_MAX_CABLES;
@@ -39,6 +41,10 @@ public class BaseNexusConfig {
         KINETIC_FE_MULTIPLIER = b.defineInRange("kineticFeMultiplier", 1.0, 0.25, 10.0);
         RELIC_GEN_MULTIPLIER = b.defineInRange("relicGenMultiplier", 1.0, 0.25, 10.0);
         ALLOW_CRAFT_RELIC_GENERATORS = b.define("allowCraftRelicGenerators", false);
+        INFECTED_SHIELD_BLOCKS_CREATIVE = b.comment("If true, the Infected Core crimson shield also blocks Creative players (useful for testing).")
+                .define("infectedShieldBlocksCreative", false);
+        INFECTED_SHIELD_DAMAGE_ON_BOUNCE = b.comment("Damage dealt when a Survival player bounces off an unbreached Infected Core crimson shield.")
+                .defineInRange("infectedShieldDamageOnBounce", 2.0, 0.0, 10.0);
         EXPLOSION_SCALE_MULT = b.defineInRange("explosionScaleMultiplier", 1.0, 0.1, 3.0);
         DETONATION_GRIEFING = b.define("detonationGriefing", true);
         MELTDOWN_MAX_CABLES = b.defineInRange("meltdownMaxCables", 512, 0, 4096);

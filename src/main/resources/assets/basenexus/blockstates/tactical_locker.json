@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "basenexus:block/tactical_locker"
+    },
+    "facing=south": {
+      "model": "basenexus:block/tactical_locker",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "basenexus:block/tactical_locker",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "basenexus:block/tactical_locker",
+      "y": 90
+    }
+  }
+}

@@ -5,8 +5,10 @@ import com.basenexus.compat.ModIntegrations;
 import com.basenexus.config.BaseNexusConfig;
 import com.basenexus.item.BaseModuleItem;
 import com.basenexus.item.BaseModuleItem.ModuleType;
+import com.basenexus.menu.ControlTerminalMenu;
 import com.basenexus.network.NexusPackets;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -23,7 +25,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -47,6 +52,11 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.neoforged.neoforge.network.PacketDistributor;
 import software.bernie.geckolib.animatable.GeoBlockEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
@@ -166,6 +176,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     private int upgradingToTier = 0; // 0 = idle, 1..5 = target tier
     private int upgradeTicksRemaining = 0;
     private int upgradeTotalTicks = 0;
+    private boolean upgradeCreativePreview = false;
     private int bioPurgeCooldownTicks = 0;
     private UUID coreId = UUID.randomUUID();
     private int microBreachTicks = 0;
@@ -180,6 +191,8 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     private boolean blackoutActive = false;
     private boolean orpheusDropped = false;
     private boolean hadPowerOnce = false;
+    private boolean facilityLocked = false;
+    private boolean breachedRuin = false;
     private boolean breaker1Flipped = false;
     private boolean breaker2Flipped = false;
     private int breakerWindowTicks = 0;
@@ -218,6 +231,28 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     private final List<BlockPos> dummyPositions = new ArrayList<>();
     private boolean disassembling = false;
     private boolean upgradingMove = false;
+
+    private static final int COOLANT_BUFFER_MB = 4000;
+    private final FluidTank coolantTank = new FluidTank(COOLANT_BUFFER_MB, CoreCoolingUnitBlockEntity::isAcceptedFluid) {
+        @Override
+        protected void onContentsChanged() {
+            setChanged();
+        }
+    };
+    private final IItemHandler moduleItemHandler = new InvWrapper(modules) {
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            int unlocked = TIER_SLOTS[Math.min(Math.max(0, tier), MAX_TIER)];
+            if (slot < 0 || slot >= unlocked) return false;
+            return modules.canPlaceItem(slot, stack);
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            if (!isItemValid(slot, stack)) return stack;
+            return super.insertItem(slot, stack, simulate);
+        }
+    };
 
     @Nullable
     private UUID lastRepairer;
@@ -282,6 +317,77 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
 
     public IEnergyStorage getEnergyStorage() {
         return energyStorage;
+    }
+
+    public IFluidHandler getFluidHandler() {
+        return coolantTank;
+    }
+
+    public IItemHandler getItemHandler() {
+        return moduleItemHandler;
+    }
+
+    public Component getUnifiedDisplayName() {
+        return Component.translatable("block.basenexus.base_core.tier", tier);
+    }
+
+    public int getLoadPercent() {
+        if (isDestroyed() || isBlackoutActive()) return 0;
+        int load = 28;
+        if (isShieldActive()) load += 14;
+        if (isOverdriveSiege()) load += 58;
+        else if (siegeMode) load += 34;
+        else if (hasModule(ModuleType.OVERDRIVE) && isShieldActive()) load += 52;
+        if (sarcophagusActive) load += 25;
+        if (overloaded) load += 22;
+        load += Math.round(overheatProgress * 0.35F);
+        int upkeep = getUpkeepFePerTick();
+        if (upkeep > 0 && energyStored < upkeep * 20) {
+            load = Math.max(load, 90);
+        }
+        return Math.max(0, Math.min(150, load));
+    }
+
+    public boolean isOverloadArcActive() {
+        if (isInoperable() || isEmergencyBlackoutMode()) return false;
+        return isOverdriveSiege()
+                || (hasModule(ModuleType.OVERDRIVE) && isShieldActive())
+                || getLoadPercent() > 85
+                || overheatProgress > 75.0F
+                || isOverloaded();
+    }
+
+    public boolean isEmergencyBlackoutMode() {
+        return !isDestroyed() && (isBlackoutActive() || (hadPowerOnce && energyStored <= 0));
+    }
+
+    public void openControlTerminal(ServerPlayer sp) {
+        if (facilityLocked) {
+            sp.displayClientMessage(Component.translatable("message.basenexus.core.facility_locked"), true);
+            return;
+        }
+        if (!isOwnerOrAlly(sp.getUUID()) && !sp.isCreative()) {
+            sp.displayClientMessage(Component.translatable("message.basenexus.core.access_denied"), true);
+            return;
+        }
+        final BaseCoreBlockEntity self = this;
+        final BlockPos cp = this.worldPosition;
+        sp.openMenu(new MenuProvider() {
+            @Override
+            public Component getDisplayName() {
+                return self.getUnifiedDisplayName();
+            }
+
+            @Nullable
+            @Override
+            public AbstractContainerMenu createMenu(int id, Inventory inv, Player player) {
+                return new ControlTerminalMenu(id, inv, self, false);
+            }
+        }, buf -> {
+            buf.writeBlockPos(cp);
+            buf.writeBoolean(false);
+        });
+        sendTerminalSync(sp);
     }
 
     public int packFlags() {
@@ -474,6 +580,20 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     public boolean isBroken() { return coreState == CoreState.BROKEN; }
     public boolean isDestroyed() { return coreState == CoreState.DESTROYED; }
     public boolean isInoperable() { return coreState != CoreState.OPERATIONAL; }
+    public boolean isFacilityLocked() { return facilityLocked; }
+    public void setFacilityLocked(boolean locked) {
+        if (this.facilityLocked != locked) {
+            this.facilityLocked = locked;
+            markDirtyAndSync();
+        }
+    }
+    public boolean isBreachedRuin() { return breachedRuin; }
+    public void setBreachedRuin(boolean breached) {
+        if (this.breachedRuin != breached) {
+            this.breachedRuin = breached;
+            markDirtyAndSync();
+        }
+    }
     public boolean isEmergencyRepairActive() { return emergencyRepairTicks > 0 && !isDestroyed(); }
     public int getEmergencyRepairTicks() { return emergencyRepairTicks; }
     public boolean isShieldActive() { return shieldActive && !blackoutActive && isCircuitEnabled(PowerCircuit.SHIELD) && !isInoperable() && overheatCooldownTicks <= 0 && postAbortCooldownTicks <= 0 && microBreachTicks <= 0 && shieldHp > 0.0F; }
@@ -768,6 +888,9 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
 
     public int getUpgradingToTier() { return upgradingToTier; }
     public int getUpgradeTicksRemaining() { return upgradeTicksRemaining; }
+    public int getUpgradeTotalTicks() { return upgradeTotalTicks; }
+    public boolean isUpgrading() { return upgradingToTier > 0 && upgradeTicksRemaining > 0; }
+    public float getPowerMultiplier() { return isUpgrading() ? 0.5F : 1.0F; }
 
     public int getUpgradeProgressPct() {
         if (upgradingToTier <= 0 || upgradeTotalTicks <= 0) return 0;
@@ -1251,11 +1374,17 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     }
 
     public boolean tryUpgradeTo(int targetTier, Player player) {
-        return startTimedUpgrade(targetTier, player, player.isCreative() && player.isShiftKeyDown());
+        // Always show visible scaffolding/sparks build-up animation (even in Creative!);
+        // Creative gets a brisk 6s (120t) preview instead of an instant silent swap.
+        return startTimedUpgrade(targetTier, player, false);
     }
 
     public boolean startTimedUpgrade(int targetTier, Player player, boolean instant) {
         if (!(level instanceof ServerLevel sl)) return false;
+        if (facilityLocked) {
+            player.displayClientMessage(Component.translatable("message.basenexus.core.facility_locked"), true);
+            return false;
+        }
         if (!isOwnerOrAlly(player.getUUID()) && !player.isCreative()) {
             player.displayClientMessage(Component.literal("§cНет прав доступа к Ядру!"), true);
             return false;
@@ -1281,20 +1410,16 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             return false;
         }
 
-        // Pre-validate 3x2x3 clearance for T0 -> T1 lift
-        if (this.tier == 0 && targetTier == 1) {
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dy = 0; dy <= 1; dy++) {
-                    for (int dz = -1; dz <= 1; dz++) {
-                        BlockPos check = worldPosition.offset(dx, dy, dz);
-                        if (check.equals(worldPosition)) continue;
-                        BlockState bs = sl.getBlockState(check);
-                        if (!bs.isAir() && !bs.canBeReplaced()) {
-                            player.displayClientMessage(Component.literal("§cМесто заблокировано твёрдым блоком на " + check.toShortString()), true);
-                            return false;
-                        }
-                    }
-                }
+        // Pre-validate multiblock clearance (dryRun = true) before starting timer
+        Set<BlockPos> preFootprint = buildUpgradeFootprint(worldPosition, this.tier, targetTier);
+        if (!preFootprint.isEmpty()) {
+            MultiblockRelocator.RelocationResult rel = MultiblockRelocator.clearZoneForMultiblock(
+                    sl, preFootprint, buildSelfSet(), worldPosition, true);
+            if (!rel.success()) {
+                player.displayClientMessage(rel.errorMessage() != null
+                        ? rel.errorMessage()
+                        : Component.literal("§cМесто заблокировано на " + (rel.blockerPos() != null ? rel.blockerPos().toShortString() : "")), false);
+                return false;
             }
         }
 
@@ -1302,58 +1427,55 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             return completeTierUpgrade(sl, targetTier, player);
         }
 
-        int total = getUpgradeDurationTicks(targetTier);
+        boolean creativePreview = player.isCreative();
+        int total = creativePreview ? 120 : getUpgradeDurationTicks(targetTier);
         this.upgradingToTier = targetTier;
         this.upgradeTotalTicks = total;
         this.upgradeTicksRemaining = total;
+        this.upgradeCreativePreview = creativePreview;
         markDirtyAndSync();
         sl.playSound(null, worldPosition, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.9F, 1.1F);
+        sl.playSound(null, worldPosition, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 0.8F, 1.25F);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                worldPosition.getX() + 0.5D, worldPosition.getY() + 1.0D, worldPosition.getZ() + 0.5D,
+                22, 1.2D, 1.0D, 1.2D, 0.12D);
+        sl.sendParticles(ParticleTypes.END_ROD,
+                worldPosition.getX() + 0.5D, worldPosition.getY() + 1.2D, worldPosition.getZ() + 0.5D,
+                14, 1.0D, 1.0D, 1.0D, 0.08D);
         SelfDestructSequence.broadcastVoice(sl, worldPosition, Math.max(48.0D, getShieldRadius() + 24.0D), "basenexus.sd.voice.core_upgrade_start");
         player.displayClientMessage(Component.literal("§b[Base Nexus] §eНачато улучшение до Tier " + targetTier + " (" + (total / 20) + "с)..."), true);
         return true;
     }
 
     private boolean completeTierUpgrade(ServerLevel sl, int targetTier, @Nullable Player actor) {
-        // T0 -> T1 auto-lift: validate 3x2x3 clearance BEFORE clearing upgrade state
-        if (this.tier == 0 && targetTier == 1) {
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dy = 0; dy <= 1; dy++) {
-                    for (int dz = -1; dz <= 1; dz++) {
-                        BlockPos check = worldPosition.offset(dx, dy, dz);
-                        if (check.equals(worldPosition)) continue;
-                        BlockState bs = sl.getBlockState(check);
-                        if (!bs.isAir() && !bs.canBeReplaced()) {
-                            if (actor != null) {
-                                actor.displayClientMessage(Component.literal("§cМесто заблокировано твёрдым блоком на " + check.toShortString()), true);
-                            } else {
-                                this.upgradeTicksRemaining = 20;
-                                notifyAllies(sl, Component.literal("§cУлучшение до T1 приостановлено: освободите 3×2×3 вокруг Ядра!"));
-                                markDirtyAndSync();
-                            }
-                            return false;
-                        }
-                    }
+        // Safely clear/relocate blocking blocks BEFORE resetting upgrade state
+        Set<BlockPos> footprint = buildUpgradeFootprint(worldPosition, this.tier, targetTier);
+        if (!footprint.isEmpty()) {
+            MultiblockRelocator.RelocationResult rel = MultiblockRelocator.clearZoneForMultiblock(
+                    sl, footprint, buildSelfSet(), worldPosition, false);
+            if (!rel.success()) {
+                Component err = rel.errorMessage() != null
+                        ? rel.errorMessage()
+                        : Component.literal("§cУлучшение до T" + targetTier + " приостановлено: мешают блоки!");
+                if (actor != null) {
+                    actor.displayClientMessage(err, false);
+                } else {
+                    this.upgradeTicksRemaining = 40;
+                    notifyAllies(sl, err);
+                    markDirtyAndSync();
                 }
+                return false;
             }
         }
 
         this.upgradingToTier = 0;
         this.upgradeTicksRemaining = 0;
         this.upgradeTotalTicks = 0;
+        this.upgradeCreativePreview = false;
 
-        // T0 -> T1 auto-lift: move master block up 1 block and clear soft blocks in 3x2x3
+        // T0 -> T1 auto-lift: move master block up 1 block (zone already safely cleared/relocated above)
         if (this.tier == 0 && targetTier == 1) {
             BlockPos newMasterPos = worldPosition.above();
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dy = 0; dy <= 1; dy++) {
-                    for (int dz = -1; dz <= 1; dz++) {
-                        BlockPos check = worldPosition.offset(dx, dy, dz);
-                        if (!check.equals(worldPosition)) {
-                            sl.destroyBlock(check, true);
-                        }
-                    }
-                }
-            }
             CompoundTag snapshot = this.saveWithoutMetadata(sl.registryAccess());
             this.upgradingMove = true;
             BlockPos oldPos = this.worldPosition;
@@ -1364,16 +1486,22 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 newCore.upgradingToTier = 0;
                 newCore.upgradeTicksRemaining = 0;
                 newCore.upgradeTotalTicks = 0;
+                newCore.upgradeCreativePreview = false;
                 newCore.tier = 1;
                 newCore.coreHp = newCore.getMaxCoreHp();
                 newCore.shieldHp = newCore.getMaxShieldHp();
                 newCore.assembleMultiblock();
                 BaseCoreRegistry.register(sl, newMasterPos);
+                relinkNearbySupportBlocks(sl, oldPos, newMasterPos);
                 newCore.spawnTierUpShockwave(sl, newMasterPos, 1);
                 newCore.markDirtyAndSync();
                 SelfDestructSequence.broadcastVoice(sl, newMasterPos, Math.max(48.0D, newCore.getShieldRadius() + 24.0D), "basenexus.sd.voice.core_upgrade_complete");
+                com.basenexus.event.NexusAdvancements.grantNearby(sl, newMasterPos, 32.0D, "tier_1_online");
             }
             if (actor != null) {
+                if (actor instanceof ServerPlayer sp) {
+                    com.basenexus.event.NexusAdvancements.grant(sp, "tier_1_online");
+                }
                 actor.displayClientMessage(Component.literal("§b[Base Nexus] §aЯдро поднялось и улучшено до Tier 1 (3x2x3)!"), true);
             }
             return true;
@@ -1386,12 +1514,119 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         spawnTierUpShockwave(sl, worldPosition, targetTier);
         markDirtyAndSync();
         SelfDestructSequence.broadcastVoice(sl, worldPosition, Math.max(48.0D, getShieldRadius() + 24.0D), "basenexus.sd.voice.core_upgrade_complete");
+        if (targetTier >= 1) {
+            com.basenexus.event.NexusAdvancements.grantNearby(sl, worldPosition, 36.0D, "tier_1_online");
+            if (actor instanceof ServerPlayer sp) com.basenexus.event.NexusAdvancements.grant(sp, "tier_1_online");
+        }
+        if (targetTier >= 5) {
+            com.basenexus.event.NexusAdvancements.grantNearby(sl, worldPosition, 48.0D, "citadel_t5");
+            if (actor instanceof ServerPlayer sp) com.basenexus.event.NexusAdvancements.grant(sp, "citadel_t5");
+        }
         if (actor != null) {
             actor.displayClientMessage(Component.literal("§b[Base Nexus] §aЯдро улучшено до Tier " + targetTier + "!"), true);
         } else {
             notifyAllies(sl, Component.literal("§b[Base Nexus] §aЯдро улучшено до Tier " + targetTier + "!"));
         }
         return true;
+    }
+
+    private Set<BlockPos> buildSelfSet() {
+        Set<BlockPos> self = new HashSet<>(dummyPositions);
+        self.add(worldPosition.immutable());
+        return self;
+    }
+
+    private static Set<BlockPos> buildUpgradeFootprint(BlockPos masterPos, int currentTier, int targetTier) {
+        Set<BlockPos> footprint = new LinkedHashSet<>();
+        if (currentTier == 0 && targetTier == 1) {
+            // 3x2x3 lift zone plus T1 center spire at dy=+2
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = 0; dy <= 1; dy++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        BlockPos p = masterPos.offset(dx, dy, dz);
+                        if (!p.equals(masterPos)) footprint.add(p);
+                    }
+                }
+            }
+            footprint.add(masterPos.above(2));
+            return footprint;
+        }
+        // Higher tiers keep masterPos in place and expand upward/outward
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                footprint.add(masterPos.offset(dx, -1, dz));
+            }
+        }
+        if (targetTier >= 5) {
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) continue;
+                    if (Math.abs(dx) + Math.abs(dz) <= 3) {
+                        footprint.add(masterPos.offset(dx, -1, dz));
+                    }
+                }
+            }
+        }
+        int cornerMaxDy = switch (targetTier) {
+            case 1 -> 0;
+            case 2, 3 -> 1;
+            case 4 -> 2;
+            default -> 3;
+        };
+        int centerMaxDy = switch (targetTier) {
+            case 1 -> 0;
+            case 2, 3 -> 1;
+            case 4 -> 3;
+            default -> 4;
+        };
+        for (int dy = 0; dy <= cornerMaxDy; dy++) {
+            for (int sx : new int[]{-1, 1}) {
+                for (int sz : new int[]{-1, 1}) {
+                    footprint.add(masterPos.offset(sx, dy, sz));
+                }
+            }
+        }
+        if (targetTier >= 5) {
+            int[][] outerButtresses = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}};
+            for (int[] ob : outerButtresses) {
+                for (int dy = 0; dy <= 2; dy++) {
+                    footprint.add(masterPos.offset(ob[0], dy, ob[1]));
+                }
+            }
+        }
+        for (int dy = 1; dy <= centerMaxDy; dy++) {
+            footprint.add(masterPos.offset(0, dy, 0));
+        }
+        return footprint;
+    }
+
+    private static void relinkNearbySupportBlocks(ServerLevel sl, BlockPos oldPos, BlockPos newPos) {
+        int r = 24;
+        double rSq = r * r;
+        int minCx = (newPos.getX() - r) >> 4;
+        int maxCx = (newPos.getX() + r) >> 4;
+        int minCz = (newPos.getZ() - r) >> 4;
+        int maxCz = (newPos.getZ() + r) >> 4;
+        for (int cx = minCx; cx <= maxCx; cx++) {
+            for (int cz = minCz; cz <= maxCz; cz++) {
+                if (!sl.hasChunk(cx, cz)) continue;
+                for (BlockEntity be : sl.getChunk(cx, cz).getBlockEntities().values()) {
+                    if (be.isRemoved()) continue;
+                    BlockPos bp = be.getBlockPos();
+                    if (bp.distSqr(newPos) > rSq) continue;
+                    if (be instanceof CoreCoolingUnitBlockEntity cooling) {
+                        if (oldPos.equals(cooling.getCorePos()) || bp.distSqr(newPos) <= 256.0D) {
+                            cooling.setCorePos(newPos);
+                        }
+                    } else if (be.getClass().getName().equals("com.basenexus.compat.create.CreateKineticInputBlockEntity")) {
+                        try {
+                            Method m = be.getClass().getMethod("onCoreRelocated", BlockPos.class, BlockPos.class);
+                            m.invoke(be, oldPos, newPos);
+                        } catch (Throwable ignored) {}
+                    }
+                }
+            }
+        }
     }
 
     private void spawnTierUpShockwave(ServerLevel sl, BlockPos center, int newTier) {
@@ -1406,11 +1641,15 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     }
 
     private void placeDummyAt(ServerLevel sl, BlockPos dp) {
+        placeDummyAt(sl, dp, NexusDummyBlockEntity.DummyRole.CASING, Direction.NORTH);
+    }
+
+    private void placeDummyAt(ServerLevel sl, BlockPos dp, NexusDummyBlockEntity.DummyRole role, Direction facing) {
         BlockState bs = sl.getBlockState(dp);
         if (bs.isAir() || bs.canBeReplaced() || bs.getBlock() instanceof NexusDummyBlock) {
             sl.setBlock(dp, BaseNexusMod.NEXUS_DUMMY_BLOCK.get().defaultBlockState(), Block.UPDATE_ALL);
             if (sl.getBlockEntity(dp) instanceof NexusDummyBlockEntity dummy) {
-                dummy.setMasterPos(worldPosition);
+                dummy.setMaster(worldPosition, role, facing);
             }
             dummyPositions.add(dp.immutable());
         }
@@ -1427,7 +1666,33 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         // 3x3 crater/base pedestal at dy = -1 (shared by T1..T5 and DESTROYED husk)
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
-                placeDummyAt(sl, worldPosition.offset(dx, -1, dz));
+                NexusDummyBlockEntity.DummyRole role = NexusDummyBlockEntity.DummyRole.PEDESTAL;
+                Direction facing = Direction.NORTH;
+                if (!isDestroyed()) {
+                    if (dx == 0 && dz == -1) {
+                        role = tier >= 5 ? NexusDummyBlockEntity.DummyRole.CONDUIT : NexusDummyBlockEntity.DummyRole.PORT_FE;
+                        facing = Direction.NORTH;
+                    } else if (dx == 0 && dz == 1) {
+                        role = tier >= 5 ? NexusDummyBlockEntity.DummyRole.CONDUIT : NexusDummyBlockEntity.DummyRole.PORT_FE;
+                        facing = Direction.SOUTH;
+                    } else if (dx == 1 && dz == 0) {
+                        role = tier >= 5 ? NexusDummyBlockEntity.DummyRole.CONDUIT : NexusDummyBlockEntity.DummyRole.PORT_FE;
+                        facing = Direction.EAST;
+                    } else if (dx == -1 && dz == 0) {
+                        role = tier >= 5 ? NexusDummyBlockEntity.DummyRole.CONDUIT : NexusDummyBlockEntity.DummyRole.PORT_FE;
+                        facing = Direction.WEST;
+                    } else if (dx == 1 && dz == 1) {
+                        role = NexusDummyBlockEntity.DummyRole.PORT_COOLANT;
+                        facing = Direction.SOUTH;
+                    } else if (dx == -1 && dz == -1) {
+                        role = NexusDummyBlockEntity.DummyRole.PORT_KINETIC;
+                        facing = Direction.NORTH;
+                    } else if (dx == 1 && dz == -1) {
+                        role = NexusDummyBlockEntity.DummyRole.PORT_DATA;
+                        facing = Direction.EAST;
+                    }
+                }
+                placeDummyAt(sl, worldPosition.offset(dx, -1, dz), role, facing);
             }
         }
 
@@ -1443,22 +1708,46 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 for (int dz = -2; dz <= 2; dz++) {
                     if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) continue;
                     if (Math.abs(dx) + Math.abs(dz) <= 3) {
-                        placeDummyAt(sl, worldPosition.offset(dx, -1, dz));
+                        NexusDummyBlockEntity.DummyRole role = NexusDummyBlockEntity.DummyRole.PEDESTAL;
+                        Direction facing = Direction.NORTH;
+                        if (dx == 0 && dz == -2) {
+                            role = NexusDummyBlockEntity.DummyRole.PORT_FE;
+                            facing = Direction.NORTH;
+                        } else if (dx == 0 && dz == 2) {
+                            role = NexusDummyBlockEntity.DummyRole.PORT_FE;
+                            facing = Direction.SOUTH;
+                        } else if (dx == 2 && dz == 0) {
+                            role = NexusDummyBlockEntity.DummyRole.PORT_FE;
+                            facing = Direction.EAST;
+                        } else if (dx == -2 && dz == 0) {
+                            role = NexusDummyBlockEntity.DummyRole.PORT_FE;
+                            facing = Direction.WEST;
+                        } else if (dx == 2 && dz == -1) {
+                            role = NexusDummyBlockEntity.DummyRole.PORT_COOLANT;
+                            facing = Direction.EAST;
+                        } else if (dx == -2 && dz == -1) {
+                            role = NexusDummyBlockEntity.DummyRole.PORT_KINETIC;
+                            facing = Direction.WEST;
+                        } else if (dx == 1 && dz == 2) {
+                            role = NexusDummyBlockEntity.DummyRole.PORT_DATA;
+                            facing = Direction.SOUTH;
+                        }
+                        placeDummyAt(sl, worldPosition.offset(dx, -1, dz), role, facing);
                     }
                 }
             }
         }
 
-        // Exact per-tier inner corner pylons & center spire (ZERO floating empty side blocks!)
+        // Exact per-tier inner corner pylons & center spire matching v5.2 geo bounds (Y-1 offset)
         int cornerMaxDy = switch (tier) {
             case 1 -> 0;
-            case 2 -> 1;
-            case 3, 4 -> 2;
+            case 2, 3 -> 1;
+            case 4 -> 2;
             default -> 3; // T5
         };
         int centerMaxDy = switch (tier) {
-            case 1, 2 -> 1;
-            case 3 -> 2;
+            case 1 -> 0;
+            case 2, 3 -> 1;
             case 4 -> 3;
             default -> 4; // T5
         };
@@ -1466,7 +1755,8 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         for (int dy = 0; dy <= cornerMaxDy; dy++) {
             for (int sx : new int[]{-1, 1}) {
                 for (int sz : new int[]{-1, 1}) {
-                    placeDummyAt(sl, worldPosition.offset(sx, dy, sz));
+                    Direction facing = sx > 0 ? Direction.EAST : Direction.WEST;
+                    placeDummyAt(sl, worldPosition.offset(sx, dy, sz), NexusDummyBlockEntity.DummyRole.CASING, facing);
                 }
             }
         }
@@ -1474,15 +1764,21 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         // T5 monumental 4 outer cardinal stabilizer buttresses (total 8 pylons on T5)
         if (tier >= 5) {
             int[][] outerButtresses = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}};
-            for (int[] ob : outerButtresses) {
+            Direction[] buttressFaces = {Direction.EAST, Direction.WEST, Direction.SOUTH, Direction.NORTH};
+            for (int i = 0; i < outerButtresses.length; i++) {
+                int[] ob = outerButtresses[i];
+                Direction bf = buttressFaces[i];
                 for (int dy = 0; dy <= 2; dy++) {
-                    placeDummyAt(sl, worldPosition.offset(ob[0], dy, ob[1]));
+                    NexusDummyBlockEntity.DummyRole role = (dy == 0)
+                            ? NexusDummyBlockEntity.DummyRole.CONDUIT
+                            : NexusDummyBlockEntity.DummyRole.CASING;
+                    placeDummyAt(sl, worldPosition.offset(ob[0], dy, ob[1]), role, bf);
                 }
             }
         }
 
         for (int dy = 1; dy <= centerMaxDy; dy++) {
-            placeDummyAt(sl, worldPosition.offset(0, dy, 0));
+            placeDummyAt(sl, worldPosition.offset(0, dy, 0), NexusDummyBlockEntity.DummyRole.CASING, Direction.UP);
         }
 
         setChanged();
@@ -1512,6 +1808,8 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     }
 
     private static final VoxelShape CRYSTAL_COL_SHAPE = Block.box(2, 0, 2, 14, 16, 14);
+    private static final VoxelShape CRYSTAL_T2_TOP_SHAPE = Block.box(2, 0, 2, 14, 7, 14);
+    private static final VoxelShape CRYSTAL_T4_TOP_SHAPE = Block.box(2, 0, 2, 14, 14, 14);
     private static final VoxelShape PILLAR_COL_SHAPE = Block.box(3, 0, 3, 13, 16, 13);
 
     public VoxelShape getDummyShape(BlockPos dummyPos) {
@@ -1520,7 +1818,11 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         int dz = Math.abs(dummyPos.getZ() - worldPosition.getZ());
         if (dy == -1) return Shapes.block();
         if (dx == 1 && dz == 1) return PILLAR_COL_SHAPE;
-        if (dx == 0 && dz == 0 && dy >= 1) return CRYSTAL_COL_SHAPE;
+        if (dx == 0 && dz == 0 && dy >= 1) {
+            if (tier == 2 && dy == 1) return CRYSTAL_T2_TOP_SHAPE;
+            if (tier == 4 && dy == 3) return CRYSTAL_T4_TOP_SHAPE;
+            return CRYSTAL_COL_SHAPE;
+        }
         return PILLAR_COL_SHAPE;
     }
 
@@ -1841,6 +2143,17 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     public static void tickServer(Level level, BlockPos pos, BlockState state, BaseCoreBlockEntity core) {
         if (!(level instanceof ServerLevel sl)) return;
         core.selfDestruct.tickMeltdown(sl, pos);
+        if (core.isBreachedRuin()) {
+            if (sl.getGameTime() % 10L == 0L) {
+                double cx = pos.getX() + 0.5D;
+                double cy = pos.getY() + 1.8D;
+                double cz = pos.getZ() + 0.5D;
+                sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, cx, cy, cz, 2, 1.2, 0.8, 1.2, 0.02);
+                sl.sendParticles(ParticleTypes.CRIMSON_SPORE, cx + 1.0D, cy, cz, 3, 1.4, 1.2, 1.4, 0.01);
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx - 1.0D, cy - 0.5D, cz, 2, 1.0, 0.6, 1.0, 0.05);
+            }
+            return;
+        }
         if (core.isDestroyed()) return;
 
         boolean syncNeeded = false;
@@ -1980,6 +2293,16 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             core.spawnBuilderDrones(sl, 1);
         }
 
+        // Direct coolant fluid intake via PORT_COOLANT dummy pipe connections
+        if (sl.getGameTime() % 10L == 0L && core.isGeneratingHeat() && core.coolantTank.getFluidAmount() >= 25) {
+            FluidStack drained = core.coolantTank.drain(25, IFluidHandler.FluidAction.EXECUTE);
+            if (!drained.isEmpty()) {
+                boolean isSpecialCoolant = !drained.getFluid().isSame(net.minecraft.world.level.material.Fluids.WATER);
+                core.applyActiveCooling(isSpecialCoolant ? 1.8F : 0.9F, isSpecialCoolant ? 6 : 3);
+                syncNeeded = true;
+            }
+        }
+
         if (core.toggleCooldownTicks > 0) {
             core.toggleCooldownTicks--;
             if (core.toggleCooldownTicks % 20 == 0) syncNeeded = true;
@@ -1991,7 +2314,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         if (sl.getGameTime() % 20L == 0L && core.isShieldActive() && core.shieldHp < core.getMaxShieldHp()) {
             int vivBonus = SporeVivariumBlockEntity.getBioDataBonusLevel(sl, pos, 24.0D);
             if (vivBonus > 0) {
-                core.shieldHp = Math.min(core.getMaxShieldHp(), core.shieldHp + (vivBonus >= 2 ? 0.6F : 0.3F));
+                core.shieldHp = Math.min(core.getMaxShieldHp(), core.shieldHp + (vivBonus >= 2 ? 0.6F : 0.3F) * core.getPowerMultiplier());
             }
         }
         if (core.invulnerableTicks > 0) {
@@ -2055,6 +2378,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                     if (shieldCapCnt > 0) regenPerSec *= (float) Math.pow(0.85D, shieldCapCnt);
                     int energyOptCnt = core.countModule(ModuleType.ENERGY_OPT);
                     if (energyOptCnt > 0) regenPerSec *= (float) Math.pow(0.90D, energyOptCnt);
+                    regenPerSec *= core.getPowerMultiplier();
                     core.shieldHp = Math.min(maxShield, core.shieldHp + regenPerSec / 20.0F);
                 }
 
@@ -2112,8 +2436,10 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         // Timed Core Upgrade progression ("Clash of Clans" style)
         if (core.upgradingToTier > 0 && !core.isInoperable()) {
             int upgradeFe = Math.max(10, TIER_FE_UPKEEP[Math.min(core.tier, MAX_TIER)] / 2);
-            if (core.energyStored >= upgradeFe) {
-                core.energyStored -= upgradeFe;
+            if (core.upgradeCreativePreview || core.energyStored >= upgradeFe) {
+                if (!core.upgradeCreativePreview) {
+                    core.energyStored -= upgradeFe;
+                }
                 core.upgradeTicksRemaining--;
                 if (sl.getGameTime() % 4L == 0L) {
                     if (core.tier == 0) {
@@ -2161,7 +2487,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             if (core.energyStored > reserve) {
                 double r = core.getShieldRadius();
                 AABB domeBox = new AABB(pos).inflate(r);
-                int maxPerItem = 2000 * wirelessCnt;
+                int maxPerItem = Math.max(1, Math.round(2000 * wirelessCnt * core.getPowerMultiplier()));
                 for (Player p : sl.getEntitiesOfClass(Player.class, domeBox)) {
                     if (!core.isOwnerOrAlly(p.getUUID())) continue;
                     if (!ShieldShapeHelper.isInside(core, p.position())) continue;
@@ -2457,6 +2783,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         tag.putInt("UpgradingToTier", upgradingToTier);
         tag.putInt("UpgradeTicksRem", upgradeTicksRemaining);
         tag.putInt("UpgradeTotalTicks", upgradeTotalTicks);
+        tag.putBoolean("UpgradeCreativePreview", upgradeCreativePreview);
         tag.putInt("BioPurgeCD", bioPurgeCooldownTicks);
         tag.putInt("ModuleMask", moduleEnabledMask);
         tag.putBoolean("ModuleMaskV2", true);
@@ -2466,6 +2793,8 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         tag.putBoolean("Blackout", blackoutActive);
         tag.putBoolean("OrpheusDropped", orpheusDropped);
         tag.putBoolean("HadPowerOnce", hadPowerOnce);
+        tag.putBoolean("FacilityLocked", facilityLocked);
+        tag.putBoolean("BreachedRuin", breachedRuin);
         tag.putUUID("CoreId", coreId);
         tag.putInt("MicroBreachTicks", microBreachTicks);
         if (ownerUuid != null) tag.putUUID("Owner", ownerUuid);
@@ -2475,6 +2804,11 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         tag.put("Allies", allyList);
 
         ContainerHelper.saveAllItems(tag, modules.getItems(), registries);
+        CompoundTag coolantTag = new CompoundTag();
+        coolantTank.writeToNBT(registries, coolantTag);
+        if (!coolantTag.isEmpty()) {
+            tag.put("CoolantTank", coolantTag);
+        }
     }
 
     private void loadCoreFields(CompoundTag tag, HolderLookup.Provider registries) {
@@ -2512,6 +2846,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         upgradingToTier = Math.max(0, Math.min(MAX_TIER, tag.getInt("UpgradingToTier")));
         upgradeTicksRemaining = Math.max(0, tag.getInt("UpgradeTicksRem"));
         upgradeTotalTicks = Math.max(0, tag.getInt("UpgradeTotalTicks"));
+        upgradeCreativePreview = tag.getBoolean("UpgradeCreativePreview");
         bioPurgeCooldownTicks = tag.getInt("BioPurgeCD");
         if (tag.contains("ModuleMask")) {
             moduleEnabledMask = tag.getInt("ModuleMask");
@@ -2529,6 +2864,8 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         blackoutActive = tag.getBoolean("Blackout");
         orpheusDropped = tag.getBoolean("OrpheusDropped");
         hadPowerOnce = tag.getBoolean("HadPowerOnce");
+        facilityLocked = tag.getBoolean("FacilityLocked");
+        breachedRuin = tag.getBoolean("BreachedRuin");
         if (tag.hasUUID("Owner")) ownerUuid = tag.getUUID("Owner");
 
         allies.clear();
@@ -2537,6 +2874,9 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             try { allies.add(UUID.fromString(allyList.getString(i))); } catch (Exception ignored) {}
         }
         ContainerHelper.loadAllItems(tag, modules.getItems(), registries);
+        if (tag.contains("CoolantTank", Tag.TAG_COMPOUND)) {
+            coolantTank.readFromNBT(registries, tag.getCompound("CoolantTank"));
+        }
     }
 
     @Override
@@ -2743,6 +3083,23 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     public void setShieldFlicker(boolean on) {
         this.shieldActive = on;
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+    }
+
+    /**
+     * Prologue meltdown helper: forces the locked facility T5 energy dome visibly active
+     * (cyan shimmer -> warning violet) and cleanly shatters it to crimson at T-01:30.
+     */
+    public void setPrologueShieldState(boolean active, float shieldFraction, int colorRgb) {
+        float clamped = Math.max(0.0F, Math.min(1.0F, shieldFraction));
+        this.shieldActive = active;
+        this.manualDisabled = !active;
+        this.shieldHp = this.getMaxShieldHp() * clamped;
+        this.shieldColorRgb = colorRgb;
+        if (active) {
+            this.blackoutActive = false;
+            this.energyStored = Math.max(this.energyStored, 200_000);
+        }
+        markDirtyAndSync();
     }
 
     public void forceDetonationDestroyed(ServerLevel sl, BlockPos pos) {

@@ -31,9 +31,29 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 
 public class HoloTacticalTableBlockEntity extends BlockEntity implements GeoBlockEntity, MenuProvider, IMultiblockMaster {
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("animation.holo_tactical_table.idle");
+    public static final String PLAYER_ANIM_OPERATE = "tactical_table_operate";
+
+    /**
+     * V18: Build/RTS Mode moved from NexusPdaItem to HoloTacticalTableBlockEntity!
+     * Pure JDK hooks — ZERO client imports in block/*.java.
+     */
+    @Nullable
+    private static BiConsumer<BlockPos, BlockPos> clientOpenRtsHook;
+    @Nullable
+    private static BiConsumer<ServerPlayer, String> operateAnimHook;
+
+    public static void setClientOpenRtsHook(@Nullable BiConsumer<BlockPos, BlockPos> hook) {
+        clientOpenRtsHook = hook;
+    }
+
+    public static void setOperateAnimHook(@Nullable BiConsumer<ServerPlayer, String> hook) {
+        operateAnimHook = hook;
+    }
+
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     private final List<BlockPos> dummyPositions = new ArrayList<>();
@@ -47,6 +67,7 @@ public class HoloTacticalTableBlockEntity extends BlockEntity implements GeoBloc
     private int jtacDistance = 0;
     private int jtacDeltaY = 0;
     private String jtacLabel = "";
+    private int turretPriorityMode = 2; // 0=NEAREST, 1=AERIAL_FIRST, 2=SPORE_PRIORITY, 3=DESIGNATED_ONLY
 
     public final ContainerData dataAccess = new ContainerData() {
         @Override
@@ -98,17 +119,42 @@ public class HoloTacticalTableBlockEntity extends BlockEntity implements GeoBloc
         }
     }
 
-    @Override
-    public InteractionResult onDummyUseWithoutItem(Player player, BlockHitResult hit) {
-        if (!level.isClientSide && player instanceof ServerPlayer sp) {
-            BaseCoreBlockEntity core = findLinkedCore();
+    /**
+     * Opens the RTS/Build mode camera zoomed over this holographic table (normal right-click),
+     * while Shift+Right-Click opens the classic tactical control menu.
+     */
+    public InteractionResult handleInteract(Player player, boolean shiftKeyDown) {
+        BaseCoreBlockEntity core = findLinkedCore();
+        if (level != null && level.isClientSide) {
+            if (!shiftKeyDown && clientOpenRtsHook != null) {
+                clientOpenRtsHook.accept(worldPosition, core != null ? core.getBlockPos() : null);
+            }
+            return InteractionResult.sidedSuccess(true);
+        }
+        if (player instanceof ServerPlayer sp) {
             if (core != null && !core.isOwnerOrAlly(sp.getUUID()) && !sp.isCreative()) {
-                sp.displayClientMessage(Component.literal("§cДоступ запрещён: вы не союзник этого Ядра!"), true);
+                sp.displayClientMessage(Component.translatable("message.basenexus.no_core_access"), true);
                 return InteractionResult.FAIL;
+            }
+            if (!shiftKeyDown && clientOpenRtsHook != null) {
+                notifyOperatingTable(sp);
+                return InteractionResult.CONSUME;
             }
             sp.openMenu(this, worldPosition);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.sidedSuccess(false);
+    }
+
+    public void notifyOperatingTable(ServerPlayer sp) {
+        BiConsumer<ServerPlayer, String> hook = operateAnimHook;
+        if (hook != null) {
+            hook.accept(sp, PLAYER_ANIM_OPERATE);
+        }
+    }
+
+    @Override
+    public InteractionResult onDummyUseWithoutItem(Player player, BlockHitResult hit) {
+        return handleInteract(player, player.isShiftKeyDown());
     }
 
     @Override
@@ -138,26 +184,77 @@ public class HoloTacticalTableBlockEntity extends BlockEntity implements GeoBloc
     public void handleTacticalAction(ServerPlayer sp, int actionId) {
         BaseCoreBlockEntity core = findLinkedCore();
         if (core == null) {
-            sp.displayClientMessage(Component.literal("§c[Тактический стол] Ядро не найдено в радиусе действия!"), true);
+            sp.displayClientMessage(Component.translatable("message.basenexus.tactical.no_core"), true);
             return;
         }
         if (!core.isOwnerOrAlly(sp.getUUID()) && !sp.isCreative()) {
-            sp.displayClientMessage(Component.literal("§cДоступ запрещён: вы не союзник этого Ядра!"), true);
+            sp.displayClientMessage(Component.translatable("message.basenexus.no_core_access"), true);
             return;
         }
 
         switch (actionId) {
-            case 1 -> { core.setShieldShapeMode(0); sp.displayClientMessage(Component.literal("§b[Стол] Режим щита: §fСфера"), true); }
-            case 2 -> { core.setShieldShapeMode(1); sp.displayClientMessage(Component.literal("§b[Стол] Режим щита: §fКуб"), true); }
-            case 3 -> { core.setShieldShapeMode(2); sp.displayClientMessage(Component.literal("§b[Стол] Режим щита: §fКонтур"), true); }
+            case 1 -> {
+                core.setShieldShapeMode(0);
+                sp.displayClientMessage(Component.translatable("message.basenexus.tactical.shape_set",
+                        Component.translatable("gui.basenexus.tactical.shape_sphere")), true);
+            }
+            case 2 -> {
+                core.setShieldShapeMode(1);
+                sp.displayClientMessage(Component.translatable("message.basenexus.tactical.shape_set",
+                        Component.translatable("gui.basenexus.tactical.shape_cube")), true);
+            }
+            case 3 -> {
+                core.setShieldShapeMode(2);
+                sp.displayClientMessage(Component.translatable("message.basenexus.tactical.shape_set",
+                        Component.translatable("gui.basenexus.tactical.shape_contour")), true);
+            }
             case 4 -> core.handleAction(sp, 4); // Stealth toggle
-            case 5 -> setAllGates(core, true, true, sp, "§aВсе шлюзы открыты");
-            case 6 -> setAllGates(core, false, true, sp, "§eВсе шлюзы закрыты");
-            case 7 -> setAllGates(core, false, false, sp, "§cВсе шлюзы заблокированы (ручной режим)");
+            case 5 -> setAllGates(core, true, true, sp, "message.basenexus.tactical.gates_opened");
+            case 6 -> setAllGates(core, false, true, sp, "message.basenexus.tactical.gates_closed");
+            case 7 -> setAllGates(core, false, false, sp, "message.basenexus.tactical.gates_locked");
             case 8 -> core.handleAction(sp, 5); // Overdrive
             case 9 -> core.handleAction(sp, 7); // Emergency Mini-Dome
             case 10 -> core.handleAction(sp, 0); // Toggle main shield
             case 11 -> enterOverwatchMode(sp, core);
+            case 12 -> cycleTurretPriority(sp, core);
+            case 13 -> sendReconReport(sp, core);
+            case 14 -> notifyOperatingTable(sp);
+        }
+    }
+
+    public int getTurretPriorityMode() {
+        return turretPriorityMode;
+    }
+
+    private void cycleTurretPriority(ServerPlayer sp, BaseCoreBlockEntity core) {
+        if (!(level instanceof ServerLevel sl)) return;
+        turretPriorityMode = (turretPriorityMode + 1) % 4;
+        setChanged();
+        String modeName = com.basenexus.compat.TaczTurretsCompat.TurretPriorityMode.fromIndex(turretPriorityMode).name();
+        int[] stats = com.basenexus.compat.TaczTurretsCompat.summarizeTurrets(
+                sl, core.getBlockPos(), Math.max(48.0D, core.getShieldRadius() + 24.0D), core);
+        sp.displayClientMessage(Component.translatable("message.basenexus.turrets.status",
+                modeName, stats[0], stats[1], stats[2]), true);
+    }
+
+    private void sendReconReport(ServerPlayer sp, BaseCoreBlockEntity core) {
+        if (!(level instanceof ServerLevel sl)) return;
+        int outposts = 0;
+        for (OutpostNodeBlockEntity node : InfectedCoreRegistry.getOutpostNodes(sl)) {
+            if (node.isActive()) outposts++;
+        }
+        InfectedCoreBlockEntity proto = InfectedCoreRegistry.findNearestInfectedCore(sl, worldPosition, 512.0D);
+        if (proto != null) {
+            BlockPos pp = proto.getBlockPos();
+            int dist = (int) Math.round(Math.sqrt(worldPosition.distSqr(pp)));
+            String statusKey = proto.hasActiveBreach()
+                    ? "message.basenexus.recon.status_breach"
+                    : (proto.isLiquidating() ? "message.basenexus.recon.status_liquidating" : "message.basenexus.recon.status_sealed");
+            sp.sendSystemMessage(Component.translatable("message.basenexus.recon.report_found",
+                    proto.getTier(), pp.getX(), pp.getY(), pp.getZ(), dist,
+                    Component.translatable(statusKey), outposts));
+        } else {
+            sp.sendSystemMessage(Component.translatable("message.basenexus.recon.report_none", outposts));
         }
     }
 
@@ -182,7 +279,7 @@ public class HoloTacticalTableBlockEntity extends BlockEntity implements GeoBloc
         ));
     }
 
-    private void setAllGates(BaseCoreBlockEntity core, boolean open, boolean auto, ServerPlayer sp, String msg) {
+    private void setAllGates(BaseCoreBlockEntity core, boolean open, boolean auto, ServerPlayer sp, String msgKey) {
         if (level == null) return;
         int count = 0;
         for (ShieldGateBlockEntity gate : BaseCoreRegistry.getGates(level)) {
@@ -192,7 +289,7 @@ public class HoloTacticalTableBlockEntity extends BlockEntity implements GeoBloc
                 count++;
             }
         }
-        sp.displayClientMessage(Component.literal("§b[Стол] " + msg + " §7(" + count + ")"), true);
+        sp.displayClientMessage(Component.translatable(msgKey, count), true);
     }
 
     public boolean isJtacActive() { return jtacActive; }
@@ -227,6 +324,7 @@ public class HoloTacticalTableBlockEntity extends BlockEntity implements GeoBloc
             tag.putInt("JtacDy", jtacDeltaY);
             tag.putString("JtacLbl", jtacLabel);
         }
+        tag.putInt("TurretMode", turretPriorityMode);
     }
 
     @Override
@@ -241,6 +339,9 @@ public class HoloTacticalTableBlockEntity extends BlockEntity implements GeoBloc
             jtacDistance = tag.getInt("JtacDist");
             jtacDeltaY = tag.getInt("JtacDy");
             jtacLabel = tag.getString("JtacLbl");
+        }
+        if (tag.contains("TurretMode")) {
+            turretPriorityMode = Math.floorMod(tag.getInt("TurretMode"), 4);
         }
     }
 

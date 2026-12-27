@@ -24,7 +24,12 @@
     "basenexus:quantum_core_tap",
     "basenexus:ark_beacon",
     "basenexus:outpost_node",
+    "basenexus:outpost_teleporter",
     "basenexus:orbital_supply_pod",
-    "basenexus:drone_black_box"
+    "basenexus:drone_black_box",
+    "basenexus:cryo_pod",
+    "basenexus:tactical_locker",
+    "basenexus:seed_zero_pedestal",
+    "basenexus:prologue_bulkhead_door"
   ]
 }
