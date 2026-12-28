@@ -1,0 +1,49 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.cryo_manifold_console.idle": {
+      "loop": true,
+      "animation_length": 4.0,
+      "bones": {
+        "dial_knob": {
+          "rotation": {
+            "0.0": [
+              0,
+              -32,
+              0
+            ],
+            "2.0": [
+              0,
+              32,
+              0
+            ],
+            "4.0": [
+              0,
+              -32,
+              0
+            ]
+          }
+        },
+        "status_beacon": {
+          "scale": {
+            "0.0": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "2.0": [
+              1.12,
+              1.06,
+              1.12
+            ],
+            "4.0": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        }
+      }
+    }
+  }
+}

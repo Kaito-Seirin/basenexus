@@ -200,6 +200,9 @@ public final class BaseNexusClient {
         e.registerBlockEntityRenderer(BaseNexusMod.CRYO_POD_BE.get(), CryoPodRenderer::new);
         e.registerBlockEntityRenderer(BaseNexusMod.TACTICAL_LOCKER_BE.get(), TacticalLockerRenderer::new);
         e.registerBlockEntityRenderer(BaseNexusMod.SEED_ZERO_PEDESTAL_BE.get(), com.basenexus.client.render.SeedZeroPedestalRenderer::new);
+        e.registerBlockEntityRenderer(BaseNexusMod.VIREX_SPECIMEN_TANK_BE.get(), com.basenexus.client.render.VirexSpecimenTankRenderer::new);
+        e.registerBlockEntityRenderer(BaseNexusMod.ARIA_SERVER_RACK_BE.get(), com.basenexus.client.render.AriaServerRackRenderer::new);
+        e.registerBlockEntityRenderer(BaseNexusMod.CRYO_MANIFOLD_CONSOLE_BE.get(), com.basenexus.client.render.CryoManifoldConsoleRenderer::new);
         e.registerEntityRenderer(BaseNexusMod.ARK_TURRET_ENTITY.get(), ArkTurretRenderer::new);
 
         if (ModIntegrations.hasCreate()) {
@@ -291,6 +294,12 @@ public final class BaseNexusClient {
                 "geo/block/tactical_locker.geo.json", "textures/block/tactical_locker.png", "animations/block/tactical_locker.animation.json");
         registerGeoItemClient(e, BaseNexusMod.SEED_ZERO_PEDESTAL_ITEM.get(),
                 "geo/block/seed_zero_pedestal.geo.json", "textures/block/seed_zero_pedestal.png", "animations/block/seed_zero_pedestal.animation.json");
+        registerGeoItemClient(e, BaseNexusMod.VIREX_SPECIMEN_TANK_ITEM.get(),
+                "geo/block/virex_specimen_tank.geo.json", "textures/block/virex_specimen_tank.png", "animations/block/virex_specimen_tank.animation.json");
+        registerGeoItemClient(e, BaseNexusMod.ARIA_SERVER_RACK_ITEM.get(),
+                "geo/block/aria_server_rack.geo.json", "textures/block/aria_server_rack.png", "animations/block/aria_server_rack.animation.json");
+        registerGeoItemClient(e, BaseNexusMod.CRYO_MANIFOLD_CONSOLE_ITEM.get(),
+                "geo/block/cryo_manifold_console.geo.json", "textures/block/cryo_manifold_console.png", "animations/block/cryo_manifold_console.animation.json");
         e.registerItem(new IClientItemExtensions() {
             private BlockEntityWithoutLevelRenderer r;
             @Override public BlockEntityWithoutLevelRenderer getCustomRenderer() { return r != null ? r : (r = new ThermalCutterRenderer()); }

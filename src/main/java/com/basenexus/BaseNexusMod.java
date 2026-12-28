@@ -179,6 +179,15 @@ public class BaseNexusMod {
     public static final DeferredBlock<PrologueBulkheadDoorBlock> PROLOGUE_BULKHEAD_DOOR_BLOCK = BLOCKS.register("prologue_bulkhead_door",
             () -> new PrologueBulkheadDoorBlock(BlockBehaviour.Properties.of()
                     .strength(12.0F, 1200.0F).sound(SoundType.METAL).noOcclusion()));
+    public static final DeferredBlock<VirexSpecimenTankBlock> VIREX_SPECIMEN_TANK_BLOCK = BLOCKS.register("virex_specimen_tank",
+            () -> new VirexSpecimenTankBlock(BlockBehaviour.Properties.of()
+                    .strength(4.5F, 150.0F).sound(SoundType.GLASS).noOcclusion().lightLevel(s -> s.getValue(VirexSpecimenTankBlock.BREACHED) ? 4 : 8)));
+    public static final DeferredBlock<AriaServerRackBlock> ARIA_SERVER_RACK_BLOCK = BLOCKS.register("aria_server_rack",
+            () -> new AriaServerRackBlock(BlockBehaviour.Properties.of()
+                    .strength(5.0F, 200.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> s.getValue(AriaServerRackBlock.DAMAGED) ? 3 : 6)));
+    public static final DeferredBlock<CryoManifoldConsoleBlock> CRYO_MANIFOLD_CONSOLE_BLOCK = BLOCKS.register("cryo_manifold_console",
+            () -> new CryoManifoldConsoleBlock(BlockBehaviour.Properties.of()
+                    .strength(4.0F, 150.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 6)));
 
     public static final DeferredItem<BlockItem> ENERGY_COLLECTOR_ITEM = ITEMS.register("energy_collector",
             () -> new BlockItem(ENERGY_COLLECTOR_BLOCK.get(), new Item.Properties()));
@@ -269,6 +278,12 @@ public class BaseNexusMod {
             () -> new NexusGeoBlockItem(SEED_ZERO_PEDESTAL_BLOCK.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
     public static final DeferredItem<BlockItem> PROLOGUE_BULKHEAD_DOOR_ITEM = ITEMS.register("prologue_bulkhead_door",
             () -> new BlockItem(PROLOGUE_BULKHEAD_DOOR_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<NexusGeoBlockItem> VIREX_SPECIMEN_TANK_ITEM = ITEMS.register("virex_specimen_tank",
+            () -> new NexusGeoBlockItem(VIREX_SPECIMEN_TANK_BLOCK.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final DeferredItem<NexusGeoBlockItem> ARIA_SERVER_RACK_ITEM = ITEMS.register("aria_server_rack",
+            () -> new NexusGeoBlockItem(ARIA_SERVER_RACK_BLOCK.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+    public static final DeferredItem<NexusGeoBlockItem> CRYO_MANIFOLD_CONSOLE_ITEM = ITEMS.register("cryo_manifold_console",
+            () -> new NexusGeoBlockItem(CRYO_MANIFOLD_CONSOLE_BLOCK.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
     public static final DeferredItem<SeedZeroCaseItem> SEED_ZERO_CASE = ITEMS.register("seed_zero_case", SeedZeroCaseItem::new);
 
     // Tactical Artifacts & Protocol Phoenix
@@ -399,6 +414,12 @@ public class BaseNexusMod {
             BLOCK_ENTITIES.register("seed_zero_pedestal", () -> BlockEntityType.Builder.of(SeedZeroPedestalBlockEntity::new, SEED_ZERO_PEDESTAL_BLOCK.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PrologueBulkheadDoorBlockEntity>> PROLOGUE_BULKHEAD_DOOR_BE =
             BLOCK_ENTITIES.register("prologue_bulkhead_door", () -> BlockEntityType.Builder.of(PrologueBulkheadDoorBlockEntity::new, PROLOGUE_BULKHEAD_DOOR_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<VirexSpecimenTankBlockEntity>> VIREX_SPECIMEN_TANK_BE =
+            BLOCK_ENTITIES.register("virex_specimen_tank", () -> BlockEntityType.Builder.of(VirexSpecimenTankBlockEntity::new, VIREX_SPECIMEN_TANK_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AriaServerRackBlockEntity>> ARIA_SERVER_RACK_BE =
+            BLOCK_ENTITIES.register("aria_server_rack", () -> BlockEntityType.Builder.of(AriaServerRackBlockEntity::new, ARIA_SERVER_RACK_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CryoManifoldConsoleBlockEntity>> CRYO_MANIFOLD_CONSOLE_BE =
+            BLOCK_ENTITIES.register("cryo_manifold_console", () -> BlockEntityType.Builder.of(CryoManifoldConsoleBlockEntity::new, CRYO_MANIFOLD_CONSOLE_BLOCK.get()).build(null));
 
     // Menus
     public static final DeferredHolder<MenuType<?>, MenuType<ControlTerminalMenu>> CONTROL_TERMINAL_MENU =
@@ -521,6 +542,8 @@ public class BaseNexusMod {
                         output.accept(CRYO_POD_ITEM.get());
                         output.accept(TACTICAL_LOCKER_ITEM.get());
                         output.accept(SEED_ZERO_PEDESTAL_ITEM.get());
+                        output.accept(ARIA_SERVER_RACK_ITEM.get());
+                        output.accept(CRYO_MANIFOLD_CONSOLE_ITEM.get());
                         output.accept(SEED_ZERO_CASE.get());
                     })
                     .build());
@@ -575,6 +598,7 @@ public class BaseNexusMod {
                         output.accept(ARK_BEACON_ITEM.get());
                         output.accept(SKY_GATE_CONTROLLER_ITEM.get());
                         output.accept(SPORE_VIVARIUM_ITEM.get());
+                        output.accept(VIREX_SPECIMEN_TANK_ITEM.get());
                         output.accept(BIO_CONTAINMENT_CAPSULE.get());
                         output.accept(BIO_FILTER_MASK.get());
                         output.accept(HACKING_DEVICE.get());

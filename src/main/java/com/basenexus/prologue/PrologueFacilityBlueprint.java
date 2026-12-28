@@ -1,6 +1,8 @@
 package com.basenexus.prologue;
 
 import com.basenexus.BaseNexusMod;
+import com.basenexus.block.AriaServerRackBlock;
+import com.basenexus.block.CryoManifoldConsoleBlock;
 import com.basenexus.block.CryoPodBlock;
 import com.basenexus.block.CryoPodBlockEntity;
 import com.basenexus.block.DecontaminationChamberBlock;
@@ -9,6 +11,7 @@ import com.basenexus.block.PrologueBulkheadDoorBlock;
 import com.basenexus.block.SeedZeroPedestalBlock;
 import com.basenexus.block.TacticalLockerBlock;
 import com.basenexus.block.TacticalLockerBlock.LockerRole;
+import com.basenexus.block.VirexSpecimenTankBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -174,8 +177,11 @@ public final class PrologueFacilityBlueprint {
             sl.setBlock(ug.offset(54, 4, lz), Blocks.CHAIN.defaultBlockState(), BUILD_FLAGS);
             sl.setBlock(ug.offset(74, 4, lz), Blocks.CHAIN.defaultBlockState(), BUILD_FLAGS);
         }
-        sl.setBlock(ug.offset(60, 1, 98), Blocks.LODESTONE.defaultBlockState(), BUILD_FLAGS);
-        sl.setBlock(ug.offset(68, 1, 98), Blocks.LODESTONE.defaultBlockState(), BUILD_FLAGS);
+        // Cryo Bay telemetry consoles + A.R.I.A. stasis control racks (synchronous!)
+        placeConsoleNow(sl, ug.offset(60, 1, 98), Direction.SOUTH);
+        placeConsoleNow(sl, ug.offset(68, 1, 98), Direction.SOUTH);
+        placeServerRackNow(sl, ug.offset(56, 1, 97), Direction.SOUTH, false);
+        placeServerRackNow(sl, ug.offset(72, 1, 97), Direction.SOUTH, false);
 
         // 2 LIVE facing CryoPods at front center (players spawn between them!)
         placeCryoPodNow(sl, data, ug.offset(60, 1, 108), Direction.EAST, 1, false);
@@ -251,10 +257,12 @@ public final class PrologueFacilityBlueprint {
             data.enqueueChunkBuild(ug.offset(78, 1, lz), Blocks.QUARTZ_BLOCK.defaultBlockState());
             data.enqueueChunkBuild(ug.offset(77, 1, lz), Blocks.WHITE_WOOL.defaultBlockState());
         }
-        // Armory weapon/tool crate (thermal cutter, hacking device, bio mask)
+        // Armory weapon/tool crate (thermal cutter, hacking device, bio mask) + sample tank & console
         data.enqueueChunkBuild(ug.offset(64, 1, 79), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.SOUTH));
         data.enqueueChunkBuild(ug.offset(63, 1, 79), Blocks.OBSERVER.defaultBlockState());
         data.enqueueChunkBuild(ug.offset(65, 1, 79), Blocks.LODESTONE.defaultBlockState());
+        queueSpecimenTank(data, ug.offset(56, 1, 76), Direction.SOUTH, false);
+        queueConsole(data, ug.offset(68, 1, 76), Direction.SOUTH);
         data.getStrobePositions().add(ug.offset(52, 4, 76));
         data.getStrobePositions().add(ug.offset(76, 4, 76));
 
@@ -262,30 +270,33 @@ public final class PrologueFacilityBlueprint {
         carveRoom(data, ug, 18, 47, 74, 95, 5, tile, white, gray, light);
         openDoorway(data, ug, 47, 47, 83, 86, 1, 3);
         openDoorway(data, ug, 31, 34, 74, 74, 1, 3); // North to Substation/Cooling
-        // Bio-containment glass tanks + spore_vivarium
-        for (int lx : new int[]{24, 30, 38}) {
-            data.enqueueChunkBuild(ug.offset(lx, 1, 80), Blocks.MYCELIUM.defaultBlockState());
-            data.enqueueChunkBuild(ug.offset(lx, 2, 80), lime);
-            data.enqueueChunkBuild(ug.offset(lx, 3, 80), lime);
-            data.enqueueChunkBuild(ug.offset(lx, 4, 80), Blocks.IRON_BLOCK.defaultBlockState());
+        // V21 real 2-block VirexSpecimenTanks (center breached tank spills mycelium onto floor!)
+        queueSpecimenTank(data, ug.offset(24, 1, 80), Direction.SOUTH, false);
+        queueSpecimenTank(data, ug.offset(30, 1, 80), Direction.SOUTH, true);
+        queueSpecimenTank(data, ug.offset(38, 1, 80), Direction.SOUTH, false);
+        queueSpecimenTank(data, ug.offset(24, 1, 91), Direction.NORTH, true);
+        queueSpecimenTank(data, ug.offset(38, 1, 91), Direction.NORTH, false);
+        for (int dx = -1; dx <= 1; dx++) {
+            data.enqueueChunkBuild(ug.offset(30 + dx, 0, 81), Blocks.MYCELIUM.defaultBlockState());
         }
+        data.enqueueChunkBuild(ug.offset(30, 0, 80), Blocks.MYCELIUM.defaultBlockState());
+        data.enqueueChunkBuild(ug.offset(24, 0, 90), Blocks.MYCELIUM.defaultBlockState());
+        queueConsole(data, ug.offset(34, 1, 82), Direction.NORTH);
         data.enqueueChunkBuild(ug.offset(34, 1, 86), BaseNexusMod.SPORE_VIVARIUM_BLOCK.get().defaultBlockState());
 
         // Zone 4: A.R.I.A. Server Room [81..108, 74..95]
         carveRoom(data, ug, 81, 108, 74, 95, 5, obs, slate, obs, cyan);
         openDoorway(data, ug, 81, 81, 83, 86, 1, 3);
         for (int lx = 86; lx <= 104; lx += 4) {
-            for (int lz : new int[]{78, 88}) {
-                for (int dy = 1; dy <= 3; dy++) {
-                    data.enqueueChunkBuild(ug.offset(lx, dy, lz), dy == 2 ? light : Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState());
-                    data.enqueueChunkBuild(ug.offset(lx, dy, lz + 1), obs);
-                }
-                data.enqueueChunkBuild(ug.offset(lx, 4, lz), Blocks.CHAIN.defaultBlockState());
-            }
+            boolean damaged = (lx == 86);
+            queueServerRack(data, ug.offset(lx, 1, 78), Direction.SOUTH, damaged);
+            queueServerRack(data, ug.offset(lx, 1, 88), Direction.NORTH, damaged);
+            data.enqueueChunkBuild(ug.offset(lx, 4, 78), Blocks.CHAIN.defaultBlockState());
+            data.enqueueChunkBuild(ug.offset(lx, 4, 88), Blocks.CHAIN.defaultBlockState());
         }
         data.enqueueChunkBuild(ug.offset(94, 1, 84), BaseNexusMod.TELEMETRY_MONITOR.get().defaultBlockState());
-        data.enqueueChunkBuild(ug.offset(92, 1, 84), Blocks.LODESTONE.defaultBlockState());
-        data.enqueueChunkBuild(ug.offset(96, 1, 84), Blocks.LODESTONE.defaultBlockState());
+        queueConsole(data, ug.offset(92, 1, 84), Direction.SOUTH);
+        queueConsole(data, ug.offset(96, 1, 84), Direction.SOUTH);
 
         // Zone 5: Substation / Cooling [18..47, 48..73]
         carveRoom(data, ug, 18, 47, 48, 73, 5, slate, slate, gray, light);
@@ -294,6 +305,7 @@ public final class PrologueFacilityBlueprint {
         data.enqueueChunkBuild(ug.offset(26, 1, 56), BaseNexusMod.CORE_COOLING_UNIT_BLOCK.get().defaultBlockState());
         data.enqueueChunkBuild(ug.offset(32, 1, 56), BaseNexusMod.NEXUS_CAPACITOR_BLOCK.get().defaultBlockState());
         data.enqueueChunkBuild(ug.offset(38, 1, 56), BaseNexusMod.NEXUS_CAPACITOR_BLOCK.get().defaultBlockState());
+        queueConsole(data, ug.offset(32, 1, 59), Direction.NORTH);
         for (int lx = 22; lx <= 44; lx++) {
             data.enqueueChunkBuild(ug.offset(lx, 1, 64), Blocks.PACKED_ICE.defaultBlockState());
             data.enqueueChunkBuild(ug.offset(lx, 1, 52), BaseNexusMod.ENERGY_CABLE_BLOCK.get().defaultBlockState());
@@ -372,9 +384,11 @@ public final class PrologueFacilityBlueprint {
             data.enqueueChunkBuild(mid.offset(lx, 1, 37), Blocks.IRON_BARS.defaultBlockState());
         }
         data.enqueueChunkBuild(mid.offset(58, 1, 39), BaseNexusMod.TELEMETRY_MONITOR.get().defaultBlockState());
-        data.enqueueChunkBuild(mid.offset(57, 1, 39), Blocks.LODESTONE.defaultBlockState());
+        queueConsole(data, mid.offset(57, 1, 39), Direction.NORTH);
         data.enqueueChunkBuild(mid.offset(70, 1, 39), BaseNexusMod.TELEMETRY_MONITOR.get().defaultBlockState());
-        data.enqueueChunkBuild(mid.offset(71, 1, 39), Blocks.LODESTONE.defaultBlockState());
+        queueConsole(data, mid.offset(71, 1, 39), Direction.NORTH);
+        queueServerRack(data, mid.offset(51, 1, 30), Direction.EAST, true);
+        queueServerRack(data, mid.offset(77, 1, 30), Direction.WEST, false);
         data.getStrobePositions().add(mid.offset(52, 4, 38));
         data.getStrobePositions().add(mid.offset(76, 4, 38));
 
@@ -416,6 +430,7 @@ public final class PrologueFacilityBlueprint {
         data.getDeconWeldBoltPositions().add(boltS.immutable());
         data.enqueueChunkBuild(mid.offset(84, 1, 65), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.NORTH));
         data.enqueueChunkBuild(mid.offset(83, 1, 65), Blocks.POLISHED_BASALT.defaultBlockState());
+        queueConsole(data, mid.offset(86, 1, 55), Direction.SOUTH);
         data.getStrobePositions().add(mid.offset(86, 4, 54));
         data.getStrobePositions().add(mid.offset(86, 4, 66));
 
@@ -730,8 +745,9 @@ public final class PrologueFacilityBlueprint {
                 data.enqueueChunkBuild(mid.offset(lx, 3, lz), iron);
             }
         }
-        // Booth control desk + telemetry terminal inside
-        data.enqueueChunkBuild(mid.offset(52, 1, 55), Blocks.LODESTONE.defaultBlockState());
+        // Booth control desk + telemetry terminal + server rack inside
+        queueServerRack(data, mid.offset(51, 1, 55), Direction.SOUTH, true);
+        queueConsole(data, mid.offset(52, 1, 55), Direction.SOUTH);
         data.enqueueChunkBuild(mid.offset(53, 1, 55), BaseNexusMod.TELEMETRY_MONITOR.get().defaultBlockState());
         data.enqueueChunkBuild(mid.offset(54, 1, 55), Blocks.OBSERVER.defaultBlockState());
 
@@ -853,6 +869,43 @@ public final class PrologueFacilityBlueprint {
         data.enqueueChunkBuild(lowerPos, lower);
         data.enqueueChunkBuild(lowerPos.above(), upper);
         data.getLockerPositions().add(lowerPos.immutable());
+    }
+
+    private static void queueSpecimenTank(PrologueSavedData data, BlockPos lowerPos, Direction facing, boolean breached) {
+        BlockState lower = BaseNexusMod.VIREX_SPECIMEN_TANK_BLOCK.get().defaultBlockState()
+                .setValue(VirexSpecimenTankBlock.FACING, facing)
+                .setValue(VirexSpecimenTankBlock.BREACHED, breached)
+                .setValue(VirexSpecimenTankBlock.HALF, DoubleBlockHalf.LOWER);
+        data.enqueueChunkBuild(lowerPos, lower);
+        data.enqueueChunkBuild(lowerPos.above(), lower.setValue(VirexSpecimenTankBlock.HALF, DoubleBlockHalf.UPPER));
+    }
+
+    private static void queueServerRack(PrologueSavedData data, BlockPos lowerPos, Direction facing, boolean damaged) {
+        BlockState lower = BaseNexusMod.ARIA_SERVER_RACK_BLOCK.get().defaultBlockState()
+                .setValue(AriaServerRackBlock.FACING, facing)
+                .setValue(AriaServerRackBlock.DAMAGED, damaged)
+                .setValue(AriaServerRackBlock.HALF, DoubleBlockHalf.LOWER);
+        data.enqueueChunkBuild(lowerPos, lower);
+        data.enqueueChunkBuild(lowerPos.above(), lower.setValue(AriaServerRackBlock.HALF, DoubleBlockHalf.UPPER));
+    }
+
+    private static void queueConsole(PrologueSavedData data, BlockPos pos, Direction facing) {
+        data.enqueueChunkBuild(pos, BaseNexusMod.CRYO_MANIFOLD_CONSOLE_BLOCK.get().defaultBlockState()
+                .setValue(CryoManifoldConsoleBlock.FACING, facing));
+    }
+
+    private static void placeServerRackNow(ServerLevel sl, BlockPos lowerPos, Direction facing, boolean damaged) {
+        BlockState lower = BaseNexusMod.ARIA_SERVER_RACK_BLOCK.get().defaultBlockState()
+                .setValue(AriaServerRackBlock.FACING, facing)
+                .setValue(AriaServerRackBlock.DAMAGED, damaged)
+                .setValue(AriaServerRackBlock.HALF, DoubleBlockHalf.LOWER);
+        sl.setBlock(lowerPos, lower, BUILD_FLAGS);
+        sl.setBlock(lowerPos.above(), lower.setValue(AriaServerRackBlock.HALF, DoubleBlockHalf.UPPER), BUILD_FLAGS);
+    }
+
+    private static void placeConsoleNow(ServerLevel sl, BlockPos pos, Direction facing) {
+        sl.setBlock(pos, BaseNexusMod.CRYO_MANIFOLD_CONSOLE_BLOCK.get().defaultBlockState()
+                .setValue(CryoManifoldConsoleBlock.FACING, facing), BUILD_FLAGS);
     }
 
     public static void queueHalfRuin(PrologueSavedData data) {

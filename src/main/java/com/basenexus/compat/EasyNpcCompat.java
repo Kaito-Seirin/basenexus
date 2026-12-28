@@ -77,7 +77,10 @@ public final class EasyNpcCompat {
 
     private static final double GUARD_TARGET_SCAN_RADIUS = 34.0D;
     private static final double GUARD_MAX_VERT_DELTA = 3.0D;
+    private static final double GUARD_MAX_VERT_DELTA_DOWN = 10.0D;
     private static final double GUARD_MIN_HORIZ_SQ = 0.25D;
+    private static final double GUARD_MIN_HORIZ_SQ_TOWER = 4.0D;
+    private static final long MISSING_GUARD_PRUNE_TICKS = 1200L; // 60s unloaded TTL
     private static final int GUARD_RETARGET_INTERVAL_TICKS = 20;
     private static final double GUARD_MAX_HEALTH = 50.0D;
     private static final long MIN_RADIO_CALLOUT_GAP_TICKS = 220L;
@@ -123,6 +126,8 @@ public final class EasyNpcCompat {
     }
 
     private static final Map<ServerLevel, Set<UUID>> TRACKED_GUARDS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<ServerLevel, Map<UUID, Long>> MISSING_GUARD_SINCE =
             Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<ServerLevel, Long> LAST_TICK_TIME =
             Collections.synchronizedMap(new WeakHashMap<>());
@@ -316,6 +321,7 @@ public final class EasyNpcCompat {
         Set<UUID> set = TRACKED_GUARDS.get(level);
         if (set == null || set.isEmpty()) return;
 
+        Map<UUID, Long> missingSince = MISSING_GUARD_SINCE.computeIfAbsent(level, k -> new ConcurrentHashMap<>());
         List<UUID> snapshot;
         synchronized (set) {
             snapshot = new ArrayList<>(set);
@@ -327,8 +333,15 @@ public final class EasyNpcCompat {
         for (UUID uuid : snapshot) {
             Entity entity = level.getEntity(uuid);
             if (entity == null) {
+                // Prune unloaded/lost guard UUIDs after TTL to prevent memory leaks across chunk reloads.
+                long firstMissing = missingSince.computeIfAbsent(uuid, k -> now);
+                if (now - firstMissing >= MISSING_GUARD_PRUNE_TICKS) {
+                    set.remove(uuid);
+                    missingSince.remove(uuid);
+                }
                 continue;
             }
+            missingSince.remove(uuid);
             if (!(entity instanceof Mob guard) || !guard.isAlive() || guard.isRemoved()) {
                 set.remove(uuid);
                 continue;
@@ -379,14 +392,24 @@ public final class EasyNpcCompat {
         }
     }
 
-    /** True only when target is valid, in LOS, within ±3m vertically, and >=0.5m horizontally (no spin flips!). */
+    /**
+     * True when target is valid, in LOS, and within stable aim geometry:
+     * - Level/above: {@code |dy| <= 3.0m} and {@code horizSq >= 0.25} (anti-spin).
+     * - Elevated watchtower firing DOWN: {@code target.Y < guard.Y && dy <= 10.0m && horizSq >= 4.0}
+     *   so tower guards engage Spore mobs below without vertical spinning flips.
+     */
     private static boolean canEngageTarget(Mob guard, @Nullable LivingEntity target) {
         if (!isValidGuardTarget(target)) return false;
         if (guard.distanceToSqr(target) > GUARD_TARGET_SCAN_RADIUS * GUARD_TARGET_SCAN_RADIUS) return false;
-        if (Math.abs(target.getY() - guard.getY()) > GUARD_MAX_VERT_DELTA) return false;
+        double drop = guard.getY() - target.getY(); // positive when target is below guard
         double dx = target.getX() - guard.getX();
         double dz = target.getZ() - guard.getZ();
-        if (dx * dx + dz * dz < GUARD_MIN_HORIZ_SQ) return false;
+        double horizSq = dx * dx + dz * dz;
+        if (drop > GUARD_MAX_VERT_DELTA) {
+            if (drop > GUARD_MAX_VERT_DELTA_DOWN || horizSq < GUARD_MIN_HORIZ_SQ_TOWER) return false;
+        } else {
+            if (Math.abs(drop) > GUARD_MAX_VERT_DELTA || horizSq < GUARD_MIN_HORIZ_SQ) return false;
+        }
         return guard.hasLineOfSight(target);
     }
 
@@ -486,7 +509,7 @@ public final class EasyNpcCompat {
 
     @Nullable
     private static LivingEntity findNearestGuardTarget(ServerLevel level, Mob guard, double radius) {
-        AABB box = new AABB(guard.blockPosition()).inflate(radius, GUARD_MAX_VERT_DELTA + 0.5D, radius);
+        AABB box = new AABB(guard.blockPosition()).inflate(radius, GUARD_MAX_VERT_DELTA_DOWN + 0.5D, radius);
         Vec3 origin = guard.position();
         List<Mob> candidates = level.getEntitiesOfClass(Mob.class, box, m -> canEngageTarget(guard, m));
         if (candidates.isEmpty()) return null;
@@ -555,6 +578,8 @@ public final class EasyNpcCompat {
 
     private static void trackGuard(ServerLevel level, UUID uuid) {
         TRACKED_GUARDS.computeIfAbsent(level, k -> ConcurrentHashMap.newKeySet()).add(uuid);
+        Map<UUID, Long> missing = MISSING_GUARD_SINCE.get(level);
+        if (missing != null) missing.remove(uuid);
     }
 
     private static void addOptionalOffer(MerchantOffers offers, ItemCost primary, Optional<ItemCost> secondary,

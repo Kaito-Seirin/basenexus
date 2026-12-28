@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "basenexus:block/cryo_manifold_console"
+    },
+    "facing=south": {
+      "model": "basenexus:block/cryo_manifold_console",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "basenexus:block/cryo_manifold_console",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "basenexus:block/cryo_manifold_console",
+      "y": 90
+    }
+  }
+}

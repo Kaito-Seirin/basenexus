@@ -30,6 +30,9 @@
     "basenexus:cryo_pod",
     "basenexus:tactical_locker",
     "basenexus:seed_zero_pedestal",
-    "basenexus:prologue_bulkhead_door"
+    "basenexus:prologue_bulkhead_door",
+    "basenexus:virex_specimen_tank",
+    "basenexus:aria_server_rack",
+    "basenexus:cryo_manifold_console"
   ]
 }

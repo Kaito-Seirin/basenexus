@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "basenexus:block/virex_specimen_tank"
+    },
+    "facing=south": {
+      "model": "basenexus:block/virex_specimen_tank",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "basenexus:block/virex_specimen_tank",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "basenexus:block/virex_specimen_tank",
+      "y": 90
+    }
+  }
+}

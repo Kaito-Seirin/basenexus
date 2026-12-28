@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "basenexus:block/aria_server_rack"
+    },
+    "facing=south": {
+      "model": "basenexus:block/aria_server_rack",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "basenexus:block/aria_server_rack",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "basenexus:block/aria_server_rack",
+      "y": 90
+    }
+  }
+}

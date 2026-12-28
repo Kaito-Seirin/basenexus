@@ -3,6 +3,7 @@ package com.basenexus.block;
 import com.basenexus.compat.TaczTurretsCompat;
 import com.basenexus.entity.NexusDroneEntity;
 import com.basenexus.network.NexusPackets;
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
@@ -22,9 +23,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.slf4j.Logger;
 
 import javax.annotation.Nullable;
 import java.util.ArrayDeque;
@@ -49,7 +52,11 @@ import java.util.UUID;
  * - При 2+ чертежах в очереди дроны распределяются по jobId и автоматически сходятся, когда один чертёж готов.
  */
 public final class DroneBuildQueue {
+    private static final Logger LOGGER = LogUtils.getLogger();
     public static final int DEFAULT_BUILD_TICKS = 14;
+    public static final int MAX_QUEUE_SIZE = 1024;
+    private static final long CONTAINER_SCAN_COOLDOWN_TICKS = 100L;
+    private static final long CONTAINER_MISS_REFRESH_MIN_TICKS = 20L;
     public static final UUID LEGACY_JOB_ID = new UUID(0L, 0L);
     public static final float SWARM_SPEED_BONUS_PER_EXTRA_DRONE = 0.20F;
 
@@ -86,7 +93,10 @@ public final class DroneBuildQueue {
     private final Deque<BuildTask> queue = new ArrayDeque<>();
     private final Map<UUID, BlockPos> claimedTasks = new HashMap<>();
     private final Map<UUID, UUID> droneAssignedJob = new HashMap<>();
+    private final List<BlockPos> cachedContainers = new ArrayList<>();
     private long lastAutoCableScanTick = -200L;
+    private long lastContainerScanTick = -200L;
+    private boolean queueCapWarned = false;
 
     public static UUID newJobId() {
         return UUID.randomUUID();
@@ -111,7 +121,14 @@ public final class DroneBuildQueue {
 
     public boolean enqueueWithScaffold(@Nullable ServerLevel sl, BlockPos pos, BlockState state, int ticks,
                                        boolean replaceSolid, UUID jobId, @Nullable AABB blueprintBounds) {
-        if (queue.size() >= 1024) return false;
+        if (queue.size() >= MAX_QUEUE_SIZE) {
+            if (!queueCapWarned) {
+                queueCapWarned = true;
+                LOGGER.warn("DroneBuildQueue reached soft cap {} — delaying further enqueues until tasks drain.", MAX_QUEUE_SIZE);
+            }
+            return false;
+        }
+        queueCapWarned = false;
         BlockPos imm = pos.immutable();
         for (BuildTask existing : queue) {
             if (existing.pos.equals(imm)) {
@@ -135,8 +152,17 @@ public final class DroneBuildQueue {
                                              int ticks, boolean replaceSolid) {
         UUID jobId = newJobId();
         AABB bounds = computeBounds(entries);
+        int droppedForCap = 0;
         for (RtsBlueprints.BlockEntry entry : entries) {
+            if (queue.size() >= MAX_QUEUE_SIZE) {
+                droppedForCap++;
+                continue;
+            }
             enqueueWithScaffold(sl, entry.pos(), entry.state(), ticks, replaceSolid && entry.structural(), jobId, bounds);
+        }
+        if (droppedForCap > 0) {
+            LOGGER.warn("Blueprint job {} truncated {} block(s) at DroneBuildQueue cap {} (queued={}).",
+                    jobId, droppedForCap, MAX_QUEUE_SIZE, queue.size());
         }
         return jobId;
     }
@@ -226,7 +252,10 @@ public final class DroneBuildQueue {
         queue.clear();
         claimedTasks.clear();
         droneAssignedJob.clear();
+        cachedContainers.clear();
         turretQueue.clear();
+        queueCapWarned = false;
+        lastContainerScanTick = -200L;
     }
 
     public void clear(@Nullable ServerLevel sl) {
@@ -240,7 +269,10 @@ public final class DroneBuildQueue {
         queue.clear();
         claimedTasks.clear();
         droneAssignedJob.clear();
+        cachedContainers.clear();
         turretQueue.clear();
+        queueCapWarned = false;
+        lastContainerScanTick = -200L;
     }
 
     public void save(CompoundTag tag, HolderLookup.Provider registries) {
@@ -276,6 +308,9 @@ public final class DroneBuildQueue {
         queue.clear();
         claimedTasks.clear();
         droneAssignedJob.clear();
+        cachedContainers.clear();
+        queueCapWarned = false;
+        lastContainerScanTick = -200L;
         loadTurretQueue(tag);
         if (!tag.contains("DroneBuildQueue", Tag.TAG_LIST)) return;
         ListTag list = tag.getList("DroneBuildQueue", Tag.TAG_COMPOUND);
@@ -427,6 +462,9 @@ public final class DroneBuildQueue {
             return true;
         }
         queue.remove(task);
+        if (queue.size() < MAX_QUEUE_SIZE) {
+            queueCapWarned = false;
+        }
         // Clear primary drone AND any co-welding drones sharing this completed block so they immediately advance!
         claimedTasks.remove(droneId);
         claimedTasks.entrySet().removeIf(e -> task.pos.equals(e.getValue()));
@@ -623,23 +661,65 @@ public final class DroneBuildQueue {
         return false;
     }
 
-    private static boolean consumeFromNearbyContainers(ServerLevel level, BlockPos center, Item target, int radius) {
-        for (int dx = -radius; dx <= radius; dx += 1) {
-            for (int dy = -4; dy <= 4; dy++) {
-                for (int dz = -radius; dz <= radius; dz += 1) {
-                    BlockPos check = center.offset(dx, dy, dz);
-                    if (!level.isLoaded(check)) continue;
-                    BlockEntity be = level.getBlockEntity(check);
-                    if (be instanceof Container c) {
-                        for (int i = 0; i < c.getContainerSize(); i++) {
-                            ItemStack s = c.getItem(i);
-                            if (!s.isEmpty() && s.is(target)) {
-                                s.shrink(1);
-                                c.setChanged();
-                                return true;
-                            }
-                        }
+    private boolean consumeFromNearbyContainers(ServerLevel level, BlockPos center, Item target, int radius) {
+        long now = level.getGameTime();
+        if (cachedContainers.isEmpty() || now - lastContainerScanTick >= CONTAINER_SCAN_COOLDOWN_TICKS) {
+            refreshContainerCache(level, center, radius, now);
+        }
+        if (tryConsumeFromCachedContainers(level, target)) {
+            return true;
+        }
+        // On cache miss, allow a throttled single refresh (1s floor) in case a player placed a new chest
+        if (now - lastContainerScanTick >= CONTAINER_MISS_REFRESH_MIN_TICKS) {
+            refreshContainerCache(level, center, radius, now);
+            return tryConsumeFromCachedContainers(level, target);
+        }
+        return false;
+    }
+
+    private void refreshContainerCache(ServerLevel level, BlockPos center, int radius, long now) {
+        lastContainerScanTick = now;
+        cachedContainers.clear();
+        int minCx = (center.getX() - radius) >> 4;
+        int maxCx = (center.getX() + radius) >> 4;
+        int minCz = (center.getZ() - radius) >> 4;
+        int maxCz = (center.getZ() + radius) >> 4;
+        int cy = center.getY();
+        for (int cx = minCx; cx <= maxCx; cx++) {
+            for (int cz = minCz; cz <= maxCz; cz++) {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                for (Map.Entry<BlockPos, BlockEntity> entry : chunk.getBlockEntities().entrySet()) {
+                    BlockEntity be = entry.getValue();
+                    if (be == null || be.isRemoved() || !(be instanceof Container)) continue;
+                    BlockPos bp = entry.getKey();
+                    if (Math.abs(bp.getX() - center.getX()) > radius
+                            || Math.abs(bp.getZ() - center.getZ()) > radius
+                            || Math.abs(bp.getY() - cy) > 4) {
+                        continue;
                     }
+                    cachedContainers.add(bp.immutable());
+                }
+            }
+        }
+    }
+
+    private boolean tryConsumeFromCachedContainers(ServerLevel level, Item target) {
+        Iterator<BlockPos> it = cachedContainers.iterator();
+        while (it.hasNext()) {
+            BlockPos bp = it.next();
+            if (!level.isLoaded(bp)) continue;
+            BlockEntity be = level.getBlockEntity(bp);
+            if (be == null || be.isRemoved() || !(be instanceof Container c)) {
+                it.remove();
+                continue;
+            }
+            for (int i = 0; i < c.getContainerSize(); i++) {
+                ItemStack s = c.getItem(i);
+                if (!s.isEmpty() && s.is(target)) {
+                    s.shrink(1);
+                    c.setChanged();
+                    return true;
                 }
             }
         }

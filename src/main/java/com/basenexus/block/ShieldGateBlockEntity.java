@@ -23,13 +23,11 @@ import net.minecraft.world.MenuProvider;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -74,6 +72,8 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
     private int placedRadius = 0;
     private boolean open = false;
     private boolean autoMode = true;
+    private boolean radiusStandby = false;
+    private int lastWarnedRadius = 0;
     private int manualOverrideTicks = 0;
     private int alarmCooldownTicks = 0;
     private int gateSoundCooldownTicks = 0;
@@ -378,19 +378,19 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
         if (!(level instanceof ServerLevel sl)) return;
         BaseCoreBlockEntity core = getLinkedCore();
         if (core == null || core.isInoperable()) {
-            sp.displayClientMessage(Component.literal("§c[Био-карантин] Ядро не подключено или неисправно!"), true);
+            sp.displayClientMessage(Component.translatable("message.basenexus.shield_gate.quarantine.core_unlinked"), true);
             return;
         }
-        if (core != null && core.isSarcophagusActive()) {
-            sp.displayClientMessage(Component.literal("§c[ПРОТОКОЛ «САРКОФАГ»] Шлюз заблокирован! Отключите Саркофаг в Терминале."), true);
+        if (core.isSarcophagusActive()) {
+            sp.displayClientMessage(Component.translatable("message.basenexus.shield_gate.sarcophagus_locked"), true);
             return;
         }
         if (!hasBioInfection(sp)) {
-            sp.displayClientMessage(Component.literal("§a[Био-карантин] Вы не заражены."), true);
+            sp.displayClientMessage(Component.translatable("message.basenexus.shield_gate.quarantine.not_infected"), true);
             return;
         }
         if (core.getEnergyStored() < DECONTAMINATION_FE_COST && !core.isBackupChargeActive()) {
-            sp.displayClientMessage(Component.literal("§c[Био-карантин] Недостаточно энергии в Ядре (нужно " + DECONTAMINATION_FE_COST + " FE)!"), true);
+            sp.displayClientMessage(Component.translatable("message.basenexus.shield_gate.quarantine.no_energy", DECONTAMINATION_FE_COST), true);
             return;
         }
         if (!core.isBackupChargeActive()) {
@@ -407,7 +407,7 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
         }
         sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, sp.getX(), sp.getY() + 1.0, sp.getZ(), 24, 0.5, 0.8, 0.5, 0.1);
         sl.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.4F);
-        sp.displayClientMessage(Component.literal("§a[Био-карантин] Дезинфекция завершена (-" + DECONTAMINATION_FE_COST + " FE). Проход открыт!"), true);
+        sp.displayClientMessage(Component.translatable("message.basenexus.shield_gate.quarantine.cleaned", DECONTAMINATION_FE_COST), true);
         open = true;
         manualOverrideTicks = FORCED_OPEN_TICKS;
         markDirtyAndSync();
@@ -421,7 +421,7 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
             if (core != null) linkToCore(core);
         }
         if (core != null && !core.isOwnerOrAlly(player.getUUID()) && !player.isCreative()) {
-            player.displayClientMessage(Component.literal("§cНет доступа к воротам щита!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.shield_gate.no_access"), true);
             return;
         }
 
@@ -431,11 +431,11 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
         }
 
         if (core != null && core.isSarcophagusActive()) {
-            player.displayClientMessage(Component.literal("§c[ПРОТОКОЛ «САРКОФАГ»] Шлюз заблокирован! Отключите Саркофаг в Терминале."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.shield_gate.sarcophagus_locked"), true);
             return;
         }
         if (core != null && core.isSiegeMode() && !open) {
-            player.displayClientMessage(Component.literal("§6[ОСАДНЫЙ РЕЖИМ] §cШлюзы заблокированы! Отключите Осаду в Терминале."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.shield_gate.siege_locked"), true);
             return;
         }
 
@@ -446,6 +446,9 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
             return;
         }
 
+        boolean emergencyUnpowered = (core == null) || core.isInoperable()
+                || (!core.isShieldActive() && !core.isBackupChargeActive());
+
         if (open) {
             open = false;
             manualOverrideTicks = 0;
@@ -454,6 +457,9 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
         } else {
             open = true;
             manualOverrideTicks = FORCED_OPEN_TICKS;
+            if (emergencyUnpowered) {
+                player.displayClientMessage(Component.translatable("message.basenexus.shield_gate.blackout_exit_override"), true);
+            }
             float gv = BaseNexusConfig.GATE_SOUND_VOLUME.get().floatValue();
             if (gv > 0.01F) sl.playSound(null, worldPosition, BaseNexusMod.GATE_OPEN_SOUND.get(), SoundSource.BLOCKS, 0.75F * gv, 1.0F);
         }
@@ -492,18 +498,34 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
                 setSizePreset((getPresetIndex() + (value < 0 ? -1 : 1) + PRESET_WIDTHS.length) % PRESET_WIDTHS.length);
                 rebuildGateFrame();
             }
-            case 2 -> autoMode = !autoMode;
+            case 2 -> {
+                autoMode = !autoMode;
+                if (autoMode && radiusStandby && core != null) {
+                    placedRadius = core.getShieldRadius();
+                    radiusStandby = false;
+                    lastWarnedRadius = placedRadius;
+                }
+            }
             case 3 -> {
                 if (!open && core != null && core.isSarcophagusActive()) {
-                    player.displayClientMessage(Component.literal("§c[ПРОТОКОЛ «САРКОФАГ»] Шлюз заблокирован!"), true);
+                    player.displayClientMessage(Component.translatable("message.basenexus.shield_gate.sarcophagus_locked"), true);
+                    return;
+                }
+                if (!open && core != null && core.isSiegeMode()) {
+                    player.displayClientMessage(Component.translatable("message.basenexus.shield_gate.siege_locked"), true);
                     return;
                 }
                 if (!open && hasBioInfection(player)) {
-                    player.displayClientMessage(Component.literal("§c[Био-карантин] Сначала пройдите дезинфекцию!"), true);
+                    player.displayClientMessage(Component.translatable("message.basenexus.shield_gate.quarantine.clean_first"), true);
                     return;
                 }
+                boolean emergencyUnpowered = (core == null) || core.isInoperable()
+                        || (!core.isShieldActive() && !core.isBackupChargeActive());
                 open = !open;
                 manualOverrideTicks = open ? FORCED_OPEN_TICKS : 0;
+                if (open && emergencyUnpowered) {
+                    player.displayClientMessage(Component.translatable("message.basenexus.shield_gate.blackout_exit_override"), true);
+                }
                 if (level instanceof ServerLevel sl) {
                     sl.playSound(null, worldPosition,
                             open ? BaseNexusMod.GATE_OPEN_SOUND.get() : BaseNexusMod.GATE_CLOSE_SOUND.get(),
@@ -535,7 +557,7 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
             sl.playSound(null, pos, BaseNexusMod.SIREN_ALARM_SOUND.get(), SoundSource.BLOCKS, 1.2F, 1.0F);
             alarmCooldownTicks = 100;
         }
-        sp.displayClientMessage(Component.literal("§c[БИО-КАРАНТИН] Обнаружено заражение (Spore/Hordes)! Проход закрыт. Shift+ПКМ по шлюзу -> Био-очистка (" + DECONTAMINATION_FE_COST + " FE)."), true);
+        sp.displayClientMessage(Component.translatable("message.basenexus.shield_gate.quarantine.alarm", DECONTAMINATION_FE_COST), true);
     }
 
     public static void tickServer(Level level, BlockPos pos, BlockState state, ShieldGateBlockEntity gate) {
@@ -556,7 +578,14 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
                 core = findNearestCore(sl, pos, 64.0D);
                 if (core != null) gate.linkToCore(core);
             }
-            if (gate.open) {
+            // Keep manual exit override usable even when unlinked so players are never trapped!
+            if (gate.manualOverrideTicks > 0) {
+                gate.manualOverrideTicks--;
+                if (!gate.open) {
+                    gate.open = true;
+                    gate.markDirtyAndSync();
+                }
+            } else if (gate.open) {
                 gate.open = false;
                 gate.markDirtyAndSync();
             }
@@ -565,8 +594,11 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
 
         int currentR = core.getShieldRadius();
         if (gate.placedRadius > 0 && currentR != gate.placedRadius) {
-            retractGate(sl, pos, gate, core, currentR);
-            return;
+            enterRadiusStandby(sl, pos, gate, core, currentR);
+        } else if (gate.radiusStandby && gate.placedRadius == currentR) {
+            gate.radiusStandby = false;
+            gate.lastWarnedRadius = currentR;
+            gate.markDirtyAndSync();
         }
 
         if (core.isSarcophagusActive()) {
@@ -585,10 +617,16 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
         }
 
         boolean powered = !core.isInoperable() && (core.isShieldActive() || core.isBackupChargeActive());
-        if (!powered) {
-            if (gate.open) {
+        if (!powered || gate.radiusStandby) {
+            // Blackout / unlinked / standby: keep manual exit override usable so players can always leave!
+            if (gate.manualOverrideTicks > 0) {
+                gate.manualOverrideTicks--;
+                if (!gate.open) {
+                    gate.open = true;
+                    gate.markDirtyAndSync();
+                }
+            } else if (gate.open) {
                 gate.open = false;
-                gate.manualOverrideTicks = 0;
                 gate.markDirtyAndSync();
             }
             return;
@@ -651,35 +689,30 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
         }
     }
 
-    private static void retractGate(ServerLevel sl, BlockPos pos, ShieldGateBlockEntity gate, BaseCoreBlockEntity core, int newR) {
+    private static void enterRadiusStandby(ServerLevel sl, BlockPos pos, ShieldGateBlockEntity gate, BaseCoreBlockEntity core, int newR) {
         int oldR = gate.placedRadius;
-        sl.removeBlock(pos, false);
-        ItemStack drop = new ItemStack(BaseNexusMod.SHIELD_GATE_ITEM.get());
-
-        Player recipient = null;
-        double bestDist = 48.0D * 48.0D;
-        for (ServerPlayer sp : sl.players()) {
-            if (core.isOwnerOrAlly(sp.getUUID())) {
-                double d = sp.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
-                if (d < bestDist) {
-                    bestDist = d;
-                    recipient = sp;
-                }
-            }
+        if (gate.radiusStandby && gate.lastWarnedRadius == newR) {
+            return;
         }
-        if (recipient == null || !recipient.getInventory().add(drop)) {
-            sl.addFreshEntity(new ItemEntity(sl, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, drop));
-        }
+        // Never silently delete the gate block on radius drift — switch to toggleable standby instead.
+        gate.radiusStandby = true;
+        gate.autoMode = false;
+        gate.lastWarnedRadius = newR;
+        gate.markDirtyAndSync();
 
-        sl.sendParticles(ParticleTypes.PORTAL, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 25, 0.5, 0.8, 0.5, 0.08);
-        sl.playSound(null, pos, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 1.0F, 1.2F);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 16, 0.4, 0.7, 0.4, 0.05);
+        sl.playSound(null, pos, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 0.85F, 1.15F);
 
-        Component msg = Component.literal("§e[Ворота щита] §fРадиус щита изменился (" + oldR + " -> " + newR + "). Ворота свернулись — установите их заново на новой границе!");
+        Component msg = Component.translatable("message.basenexus.shield_gate.radius_drift_standby", oldR, newR);
         for (ServerPlayer sp : sl.players()) {
             if (core.isOwnerOrAlly(sp.getUUID())) {
                 sp.displayClientMessage(msg, false);
             }
         }
+    }
+
+    public boolean isRadiusStandby() {
+        return radiusStandby;
     }
 
     public void markDirtyAndSync() {
@@ -703,6 +736,8 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
         tag.putInt("PlacedR", placedRadius);
         tag.putBoolean("Open", open);
         tag.putBoolean("Auto", autoMode);
+        tag.putBoolean("RadiusStandby", radiusStandby);
+        tag.putInt("LastWarnedR", lastWarnedRadius);
         tag.putInt("ManualTicks", manualOverrideTicks);
         MultiblockHelper.saveDummies(tag, gateDummies);
     }
@@ -723,6 +758,8 @@ public class ShieldGateBlockEntity extends BlockEntity implements GeoBlockEntity
         placedRadius = tag.getInt("PlacedR");
         open = tag.getBoolean("Open");
         autoMode = !tag.contains("Auto") || tag.getBoolean("Auto");
+        radiusStandby = tag.getBoolean("RadiusStandby");
+        lastWarnedRadius = tag.getInt("LastWarnedR");
         manualOverrideTicks = tag.getInt("ManualTicks");
     }
 
