@@ -78,16 +78,17 @@ public final class PrologueCinematicsClient {
         Minecraft mc = Minecraft.getInstance();
         switch (effectId) {
             case "cryo_wakeup" -> {
-                wakeupTotal = Math.max(60, ticks);
+                // V22: lengthened to match 6.0s (120t) smooth cryo_wakeup player animation!
+                wakeupTotal = Math.max(120, ticks);
                 wakeupTicks = wakeupTotal;
-                com.basenexus.client.anim.NexusPlayerAnimController.playLocal("cryo_wakeup", 5);
+                com.basenexus.client.anim.NexusPlayerAnimController.playLocal("cryo_wakeup", 6);
                 applyXaeroHidden(true);
             }
             case "locker_fade" -> {
-                // V18: clean 2.0s (40t) fade-to-black locker dressing — NO awkward dressing pose!
+                // Clean 2.0s (40t) fade-to-black locker dressing — NO awkward dressing pose!
                 lockerFadeTotal = 40;
                 lockerFadeTicks = lockerFadeTotal;
-                com.basenexus.client.anim.NexusPlayerAnimController.stopLocal(2);
+                com.basenexus.client.anim.NexusPlayerAnimController.stopLocalForce(2);
                 applyXaeroHidden(true);
                 if (mc.level != null && mc.player != null) {
                     mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(),
@@ -97,9 +98,10 @@ public final class PrologueCinematicsClient {
                 }
             }
             case "case_pickup" -> {
-                casePickupTotal = Math.max(30, ticks);
+                // V22: lengthened to match 3.5s (70t) smooth seed_zero_pickup player animation!
+                casePickupTotal = Math.max(70, ticks);
                 casePickupTicks = casePickupTotal;
-                com.basenexus.client.anim.NexusPlayerAnimController.playLocal("seed_zero_pickup", 4);
+                com.basenexus.client.anim.NexusPlayerAnimController.playLocal("seed_zero_pickup", 5);
                 applyXaeroHidden(true);
             }
             case "whiteout_tinnitus" -> {
@@ -140,7 +142,7 @@ public final class PrologueCinematicsClient {
             lockerFadeTicks--;
             // Guarantee clean idle standing pose when emerging from the 2.0s fade-to-black locker swap.
             if (lockerFadeTicks == lockerFadeTotal / 2) {
-                com.basenexus.client.anim.NexusPlayerAnimController.stopLocal(0);
+                com.basenexus.client.anim.NexusPlayerAnimController.stopLocalForce(0);
             }
         }
         if (casePickupTicks > 0) {

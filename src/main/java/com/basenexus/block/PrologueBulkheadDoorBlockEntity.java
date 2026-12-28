@@ -91,6 +91,23 @@ public class PrologueBulkheadDoorBlockEntity extends BlockEntity {
         syncStateAndLeaves(true);
     }
 
+    public void unlockWithFeedback() {
+        PrologueBulkheadDoorBlockEntity anchor = resolveAnchorEntity();
+        if (anchor != null && anchor != this) {
+            anchor.unlockWithFeedback();
+            return;
+        }
+        if (!this.locked) return;
+        this.locked = false;
+        syncStateAndLeaves(false);
+        if (level instanceof net.minecraft.server.level.ServerLevel sl) {
+            sl.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.45F);
+            sl.sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER,
+                    worldPosition.getX() + 0.5D, worldPosition.getY() + 1.5D, worldPosition.getZ() + 0.5D,
+                    16, 0.8D, 0.8D, 0.8D, 0.05D);
+        }
+    }
+
     @Nullable
     private PrologueBulkheadDoorBlockEntity resolveAnchorEntity() {
         if (level == null || level.isClientSide) return this;

@@ -149,14 +149,20 @@ public final class GridSabotageHandler {
                         cp.getX() + 0.5D, cp.getY() + 0.6D, cp.getZ() + 0.5D,
                         12, 0.3D, 0.25D, 0.3D, 0.04D
                 );
-                SelfDestructSequence.broadcastVoice(sl, cp, 48.0D, "basenexus.sd.voice.err_mycelium_cable");
+                BaseCoreBlockEntity nearestCore = BaseCoreRegistry.findNearestCore(sl, cp, 96.0D);
+                if (!com.basenexus.prologue.PrologueSavedData.isPrologueActive(sl)
+                        && (nearestCore == null || !nearestCore.isPrologueSiteCore(sl))) {
+                    SelfDestructSequence.broadcastVoice(sl, cp, 48.0D, "basenexus.sd.voice.err_mycelium_cable");
+                }
             }
         }
     }
 
     private static void warnNearbyAllies(ServerLevel sl, BlockPos polePos) {
-        Component msg = Component.translatable("message.basenexus.sabotage.pole_damaged");
+        if (com.basenexus.prologue.PrologueSavedData.isPrologueActive(sl)) return;
         BaseCoreBlockEntity nearestCore = BaseCoreRegistry.findNearestCore(sl, polePos, 96.0D);
+        if (nearestCore != null && nearestCore.isPrologueSiteCore(sl)) return;
+        Component msg = Component.translatable("message.basenexus.sabotage.pole_damaged");
         AABB alertBox = new AABB(polePos).inflate(ALERT_RADIUS);
         for (ServerPlayer player : sl.getEntitiesOfClass(ServerPlayer.class, alertBox)) {
             if (nearestCore == null || nearestCore.isOwnerOrAlly(player.getUUID())) {

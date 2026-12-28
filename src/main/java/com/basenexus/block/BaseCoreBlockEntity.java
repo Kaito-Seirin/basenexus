@@ -581,9 +581,28 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     public boolean isDestroyed() { return coreState == CoreState.DESTROYED; }
     public boolean isInoperable() { return coreState != CoreState.OPERATIONAL; }
     public boolean isFacilityLocked() { return facilityLocked; }
+    public boolean isPrologueSiteCore(@Nullable ServerLevel sl) {
+        if (facilityLocked || breachedRuin) return true;
+        return ownerUuid == null && sl != null && com.basenexus.prologue.PrologueSavedData.isPrologueActive(sl);
+    }
     public void setFacilityLocked(boolean locked) {
-        if (this.facilityLocked != locked) {
-            this.facilityLocked = locked;
+        boolean changed = (this.facilityLocked != locked);
+        this.facilityLocked = locked;
+        if (locked) {
+            // Keep Prologue Site-01 core pre-charged (>=85%) so it never flashes FE: 1% or trips player alerts!
+            int targetFe = Math.round(getMaxEnergy() * 0.85F);
+            if (this.energyStored < targetFe) {
+                this.energyStored = targetFe;
+                changed = true;
+            }
+            if (this.blackoutActive || this.circuitEnabledMask != 0b1111 || !this.hadPowerOnce) {
+                this.blackoutActive = false;
+                this.circuitEnabledMask = 0b1111;
+                this.hadPowerOnce = true;
+                changed = true;
+            }
+        }
+        if (changed) {
             markDirtyAndSync();
         }
     }
@@ -704,7 +723,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     }
 
     public void triggerBlackout(ServerLevel sl) {
-        if (blackoutActive) return;
+        if (blackoutActive || isPrologueSiteCore(sl)) return;
         blackoutActive = true;
         circuitEnabledMask = 0;
         shieldActive = false;
@@ -1929,7 +1948,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 effectiveDmg *= 0.50F;
             }
             shieldHp -= effectiveDmg;
-            if (shieldHp > 0.0F && shieldHp < getMaxShieldHp() * 0.25F
+            if (!isPrologueSiteCore(sl) && shieldHp > 0.0F && shieldHp < getMaxShieldHp() * 0.25F
                     && sl.getGameTime() - lastDiagShieldLowTick >= 1200L) {
                 lastDiagShieldLowTick = sl.getGameTime();
                 SelfDestructSequence.broadcastVoice(sl, worldPosition, 128.0D, "basenexus.sd.voice.diag_shield_low");
@@ -1938,10 +1957,12 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 shieldHp = 0;
                 shieldActive = false;
                 SelfDestructSequence.broadcastShieldBreach(sl, worldPosition, (float) getShieldRadius(), getPaintColor(), false);
-                SelfDestructSequence.broadcastVoice(sl, worldPosition, 128.0D, "basenexus.sd.voice.shield_collapse");
-                if (hasModule(ModuleType.BACKUP_CHARGE)) {
-                    backupChargeTicks = BACKUP_CHARGE_DURATION;
-                    notifyAllies(sl, Component.literal("§e[Резервный конденсатор] §fЩит пробит! Питание Ворот и турелей продлено на 30с."));
+                if (!isPrologueSiteCore(sl)) {
+                    SelfDestructSequence.broadcastVoice(sl, worldPosition, 128.0D, "basenexus.sd.voice.shield_collapse");
+                    if (hasModule(ModuleType.BACKUP_CHARGE)) {
+                        backupChargeTicks = BACKUP_CHARGE_DURATION;
+                        notifyAllies(sl, Component.literal("§e[Резервный конденсатор] §fЩит пробит! Питание Ворот и турелей продлено на 30с."));
+                    }
                 }
                 float sfx = BaseNexusConfig.NEXUS_SFX_VOLUME.get().floatValue();
                 if (sfx > 0.01F) {
@@ -1952,7 +1973,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             if (invulnerableTicks > 0) return;
             float incoming = postAbortCooldownTicks > 0 ? amount * 2.5F : amount;
             coreHp -= incoming;
-            if (coreHp > 0.0F && coreHp < getMaxCoreHp() * 0.35F
+            if (!isPrologueSiteCore(sl) && coreHp > 0.0F && coreHp < getMaxCoreHp() * 0.35F
                     && sl.getGameTime() - lastDiagCrystalCritTick >= 1200L) {
                 lastDiagCrystalCritTick = sl.getGameTime();
                 SelfDestructSequence.broadcastVoice(sl, worldPosition, 128.0D, "basenexus.sd.voice.diag_crystal_critical");
@@ -1986,7 +2007,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 notifyAllies(sl, Component.literal("§c[КРИТИЧНО] Ядро Базы сломано (BROKEN)! Требуется ремкомплект или Аварийный ремонт."));
             }
         }
-        if (amount >= 2.0F && (!isCircuitEnabled(PowerCircuit.DEFENSE) || energyStored < 200)
+        if (!isPrologueSiteCore(sl) && amount >= 2.0F && (!isCircuitEnabled(PowerCircuit.DEFENSE) || energyStored < 200)
                 && !isInoperable() && sl.getGameTime() - lastDiagTurretsOfflineTick >= 1200L) {
             lastDiagTurretsOfflineTick = sl.getGameTime();
             SelfDestructSequence.broadcastVoice(sl, worldPosition, 128.0D, "basenexus.sd.voice.diag_turrets_offline");
@@ -2105,6 +2126,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     }
 
     private void notifyAllies(ServerLevel sl, Component msg) {
+        if (isPrologueSiteCore(sl)) return;
         for (ServerPlayer sp : sl.players()) {
             if (isOwnerOrAlly(sp.getUUID()) && sp.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5) <= 4096.0D) {
                 sp.displayClientMessage(msg, false);
@@ -2284,7 +2306,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 }
             }
         }
-        if (core.hadPowerOnce && !core.blackoutActive && !core.isInoperable() && core.energyStored <= 0 && (core.shieldActive || core.overloaded)) {
+        if (!core.isPrologueSiteCore(sl) && core.hadPowerOnce && !core.blackoutActive && !core.isInoperable() && core.energyStored <= 0 && (core.shieldActive || core.overloaded)) {
             core.triggerBlackout(sl);
             syncNeeded = true;
         }
@@ -2411,7 +2433,9 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                         sl.sendParticles(ParticleTypes.LARGE_SMOKE, pos.getX() + 0.5, pos.getY() + 1.2, pos.getZ() + 0.5, 24, 0.8, 0.8, 0.8, 0.04);
                         float sv = BaseNexusConfig.SHIELD_HUM_VOLUME.get().floatValue();
                         if (sv > 0.01F) sl.playSound(null, pos, BaseNexusMod.SHIELD_DISABLE_SOUND.get(), SoundSource.BLOCKS, 0.85F * sv, 1.0F);
-                        SelfDestructSequence.broadcastVoice(sl, pos, 128.0D, "basenexus.sd.voice.overload_warning");
+                        if (!core.isPrologueSiteCore(sl)) {
+                            SelfDestructSequence.broadcastVoice(sl, pos, 128.0D, "basenexus.sd.voice.overload_warning");
+                        }
                         core.notifyAllies(sl, Component.literal(wasSarcophagus
                                 ? "§4[Саркофаг] Перегрев 100%! Аварийный сброс изоляции, щит отключён на 15с!"
                                 : "§c[Овердрайв] Перегрев 100%! Щит отключён на 15с для охлаждения."));
@@ -3097,7 +3121,8 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         this.shieldColorRgb = colorRgb;
         if (active) {
             this.blackoutActive = false;
-            this.energyStored = Math.max(this.energyStored, 200_000);
+            this.circuitEnabledMask = 0b1111;
+            this.energyStored = Math.max(this.energyStored, Math.round(getMaxEnergy() * 0.85F));
         }
         markDirtyAndSync();
     }

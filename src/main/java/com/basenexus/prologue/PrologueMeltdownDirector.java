@@ -234,12 +234,56 @@ public final class PrologueMeltdownDirector {
     }
 
     public static void spawnCourtyardGuards(ServerLevel sl, PrologueSavedData data) {
+        // V22: use @compat-spore-npc spread-out 14-guard perimeter around the surface T5 core!
+        BlockPos corePos = resolvePrologueT5Pos(data);
+        if (sl.isLoaded(corePos)) {
+            com.basenexus.compat.EasyNpcCompat.spawnCourtyardDefensePerimeter(sl, corePos, 14);
+        }
         if (npcSpawnHook == null) return;
         List<BlockPos> guards = data.getEastGuardSpawnPoints();
         for (int i = 0; i < guards.size(); i++) {
             BlockPos gp = guards.get(i);
             if (!sl.isLoaded(gp)) continue;
-            npcSpawnHook.spawnPitGuard(sl, gp, 90.0F, "Aegis-Nexus Guard #" + (i + 1));
+            // Only fill Checkpoint Alpha / interior spots via hook (surface perimeter handled above)
+            if (gp.getY() >= data.getSurfaceY() - 2) continue;
+            net.minecraft.world.phys.AABB occBox = new net.minecraft.world.phys.AABB(gp).inflate(2.5D, 2.0D, 2.5D);
+            boolean occupied = !sl.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, occBox,
+                    e -> e.isAlive() && (e.getTags().contains("basenexus_aegis_guard")
+                            || e.getTags().contains("basenexus_guard_npc")
+                            || e.getTags().contains("basenexus_prologue_guard"))).isEmpty();
+            if (occupied) continue;
+            npcSpawnHook.spawnPitGuard(sl, gp, 90.0F, "Aegis Sec-" + (i + 1));
+        }
+    }
+
+    /**
+     * V22: Immediately unlocks ALL Site-01 escape bulkheads when Seed-Zero is picked up,
+     * with clear green sparks, chime, and chat feedback.
+     */
+    public static void unlockEscapeBulkheads(ServerLevel sl, PrologueSavedData data) {
+        BlockPos[] gates = new BlockPos[]{
+                data.getGalleryGatePos(),
+                data.getDeconGatePos(),
+                data.getSurfaceGatePos()
+        };
+        boolean unlockedAny = false;
+        for (BlockPos gp : gates) {
+            if (gp == null || gp.equals(BlockPos.ZERO) || !sl.isLoaded(gp)) continue;
+            if (sl.getBlockEntity(gp) instanceof com.basenexus.block.PrologueBulkheadDoorBlockEntity bh) {
+                if (bh.isLocked()) {
+                    bh.unlockWithFeedback();
+                    unlockedAny = true;
+                }
+            } else if (sl.getBlockEntity(gp) instanceof ShieldGateBlockEntity gate) {
+                gate.setAutoModeRemote(false);
+                gate.setOpenRemote(true);
+                unlockedAny = true;
+            }
+        }
+        if (unlockedAny) {
+            for (ServerPlayer sp : PrologueEvents.getOnlineParticipants(sl, data)) {
+                sp.displayClientMessage(Component.translatable("message.basenexus.bulkhead.unlocked"), false);
+            }
         }
     }
 
@@ -343,11 +387,14 @@ public final class PrologueMeltdownDirector {
             tickDeconBeat(sl, data, players);
         }
 
-        // Beat 3 — Sealed Cargo Airlock Lift -> East Surface Exit Bunker
+        // Beat 3 — Sealed Cargo Airlock Lift -> ONLY triggered when player physically enters Lift chamber!
         int liftX = data.getLiftBottomAnchor().getX();
+        int liftZ = data.getLiftBottomAnchor().getZ();
         boolean playerInLift = players.stream().anyMatch(p ->
-                p.getY() < data.getSurfaceY() - 3 && p.getX() >= liftX - 3);
-        if (!data.isLiftTriggered() && (playerInLift || (data.isDeconUnlocked() && rem <= tLift))) {
+                p.getY() < data.getSurfaceY() - 3
+                        && Math.abs(p.getX() - (liftX + 0.5D)) <= 5.5D
+                        && Math.abs(p.getZ() - (liftZ + 0.5D)) <= 5.5D);
+        if (!data.isLiftTriggered() && playerInLift) {
             triggerLiftBeat(sl, data);
         }
         if (!data.isLiftWarningSent() && rem <= tWarn90) {
@@ -454,8 +501,13 @@ public final class PrologueMeltdownDirector {
             BlockPos gg = data.getGalleryGatePos();
             if (sl.isLoaded(gg)) {
                 if (sl.getBlockEntity(gg) instanceof com.basenexus.block.PrologueBulkheadDoorBlockEntity bh) {
-                    bh.setOpenRemote(false);
-                } else if (sl.getBlockEntity(gg) instanceof ShieldGateBlockEntity gate) {
+                    // V22: NEVER re-lock escape bulkhead after Seed-Zero pickup!
+                    if (data.isCasePickedUp()) {
+                        bh.setLocked(false);
+                    } else {
+                        bh.setOpenRemote(false);
+                    }
+                } else if (sl.getBlockEntity(gg) instanceof ShieldGateBlockEntity gate && !data.isCasePickedUp()) {
                     gate.setOpenRemote(false);
                 }
             }
@@ -520,7 +572,9 @@ public final class PrologueMeltdownDirector {
         BlockPos dg = data.getDeconGatePos();
         if (sl.isLoaded(dg)) {
             if (sl.getBlockEntity(dg) instanceof com.basenexus.block.PrologueBulkheadDoorBlockEntity bh) {
-                bh.setOpenRemote(true);
+                bh.setLocked(false);
+                bh.setOpen(true);
+                bh.unlockWithFeedback();
             } else if (sl.getBlockEntity(dg) instanceof ShieldGateBlockEntity gate) {
                 gate.setOpenRemote(true);
             }
@@ -582,9 +636,15 @@ public final class PrologueMeltdownDirector {
         data.setLiftWarped(true);
         data.advanceCheckpoint(PrologueSavedData.Checkpoint.SURFACE);
 
+        BlockPos bot = data.getLiftBottomAnchor();
         BlockPos top = data.getLiftTopAnchor();
         for (int i = 0; i < players.size(); i++) {
             ServerPlayer sp = players.get(i);
+            // V22: only transition players physically standing inside the sealed Cargo Lift chamber!
+            boolean insideLift = sp.getY() < data.getSurfaceY() - 3
+                    && Math.abs(sp.getX() - (bot.getX() + 0.5D)) <= 7.5D
+                    && Math.abs(sp.getZ() - (bot.getZ() + 0.5D)) <= 7.5D;
+            if (!insideLift) continue;
             double oz = (i % 2 == 0 ? -0.6D : 0.6D) * (players.size() > 1 ? 1.0D : 0.0D);
             sp.teleportTo(sl, top.getX() + 0.5D, top.getY(), top.getZ() + 0.5D + oz, -90.0F, 0.0F);
             sp.fallDistance = 0.0F;
@@ -628,20 +688,22 @@ public final class PrologueMeltdownDirector {
         emitEffectAll(sl, data, "shockwave_shake", 75, 1.0F);
 
         if (sl.isLoaded(crater)) {
-            sl.sendParticles(ParticleTypes.SONIC_BOOM, cx, cy, cz, 14, 5.0D, 3.5D, 5.0D, 0.0D);
-            sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy, cz, 16, 5.0D, 3.0D, 5.0D, 0.0D);
-            sl.sendParticles(ParticleTypes.DRAGON_BREATH, cx, cy, cz, 80, 6.0D, 4.0D, 6.0D, 0.24D);
-            sl.sendParticles(ParticleTypes.CRIMSON_SPORE, cx, cy, cz, 90, 6.5D, 4.2D, 6.5D, 0.22D);
-            sl.sendParticles(ParticleTypes.PORTAL, cx, cy, cz, 70, 5.5D, 3.8D, 5.5D, 0.36D);
-            sl.sendParticles(ParticleTypes.FLAME, cx, cy, cz, 60, 5.0D, 3.0D, 5.0D, 0.22D);
-            spawnMeltdownColumn(sl, cx, cy, cz, 48, 3);
-            spawnMeltdownRing(sl, cx, cy, cz, 12.0D, 24, 0.16D);
-            spawnMeltdownRing(sl, cx, cy + 1.0D, cz, 22.0D, 30, 0.22D);
-            spawnMeltdownRing(sl, cx, cy + 2.0D, cz, 32.0D, 36, 0.26D);
+            sl.sendParticles(ParticleTypes.SONIC_BOOM, cx, cy, cz, 28, 8.0D, 4.5D, 8.0D, 0.0D);
+            sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, cy, cz, 30, 9.0D, 4.0D, 9.0D, 0.0D);
+            sl.sendParticles(ParticleTypes.DRAGON_BREATH, cx, cy, cz, 120, 9.0D, 5.0D, 9.0D, 0.28D);
+            sl.sendParticles(ParticleTypes.CRIMSON_SPORE, cx, cy, cz, 140, 10.5D, 5.5D, 10.5D, 0.24D);
+            sl.sendParticles(ParticleTypes.PORTAL, cx, cy, cz, 100, 8.5D, 4.5D, 8.5D, 0.40D);
+            sl.sendParticles(ParticleTypes.FLAME, cx, cy, cz, 110, 9.0D, 4.0D, 9.0D, 0.28D);
+            sl.sendParticles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, cx, cy + 4.0D, cz, 45, 7.0D, 5.0D, 7.0D, 0.08D);
+            spawnMeltdownColumn(sl, cx, cy, cz, 64, 4);
+            spawnMeltdownRing(sl, cx, cy, cz, 14.0D, 28, 0.20D);
+            spawnMeltdownRing(sl, cx, cy + 1.5D, cz, 26.0D, 36, 0.26D);
+            spawnMeltdownRing(sl, cx, cy + 3.0D, cz, 38.0D, 44, 0.30D);
             spawnMeltdownLightning(sl, cx, cy, cz);
-            for (int li = 0; li < 6; li++) {
-                double ang = (Math.PI * 2.0D * li) / 6.0D;
-                spawnMeltdownLightning(sl, cx + Math.cos(ang) * 14.0D, cy, cz + Math.sin(ang) * 14.0D);
+            for (int li = 0; li < 10; li++) {
+                double ang = (Math.PI * 2.0D * li) / 10.0D;
+                spawnMeltdownLightning(sl, cx + Math.cos(ang) * (14.0D + (li % 2) * 10.0D), cy,
+                        cz + Math.sin(ang) * (14.0D + (li % 2) * 10.0D));
             }
         }
 
@@ -861,7 +923,10 @@ public final class PrologueMeltdownDirector {
         BlockState state = redOn ? Blocks.RED_STAINED_GLASS.defaultBlockState() : Blocks.SEA_LANTERN.defaultBlockState();
         for (BlockPos sp : data.getStrobePositions()) {
             if (sl.isLoaded(sp)) {
-                sl.setBlock(sp, state, Block.UPDATE_CLIENTS);
+                BlockState cur = sl.getBlockState(sp);
+                if (cur.is(Blocks.SEA_LANTERN) || cur.is(Blocks.RED_STAINED_GLASS) || cur.is(Blocks.GRAY_CONCRETE)) {
+                    sl.setBlock(sp, state, Block.UPDATE_CLIENTS);
+                }
             }
         }
     }

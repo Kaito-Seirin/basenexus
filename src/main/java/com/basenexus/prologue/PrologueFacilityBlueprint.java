@@ -104,16 +104,22 @@ public final class PrologueFacilityBlueprint {
         data.setCheckpointPos(PrologueSavedData.Checkpoint.LIFT, mid.offset(99, 1, 60));
         data.setCheckpointPos(PrologueSavedData.Checkpoint.SURFACE, o.offset(104, 1, 60));
 
-        // West Breach Spore spawns & East Garrison + Checkpoint Alpha Guard spawns
-        for (int z : new int[]{40, 56, 72, 88}) {
+        // West Breach Spore spawns & 14 spread-out East/Perimeter Guard spawns + 2 Checkpoint Alpha guards
+        for (int z : new int[]{36, 48, 60, 72, 84, 96}) {
             data.getWestSporeSpawnPoints().add(o.offset(12, 1, z));
         }
-        for (int z : new int[]{46, 56, 68, 78}) {
-            data.getEastGuardSpawnPoints().add(o.offset(112, 1, z));
+        int[][] surfGuards = new int[][]{
+                {112, 40}, {112, 52}, {112, 68}, {112, 80},
+                {88, 42},  {88, 86},  {76, 40},  {76, 88},
+                {64, 40},  {64, 88},  {52, 44},  {52, 84},
+                {96, 56},  {96, 72}
+        };
+        for (int[] sg : surfGuards) {
+            data.getEastGuardSpawnPoints().add(o.offset(sg[0], 1, sg[1]));
         }
-        // Checkpoint Alpha active TaCZ firefight guards on B1
-        data.getEastGuardSpawnPoints().add(mid.offset(60, 1, 60));
-        data.getEastGuardSpawnPoints().add(mid.offset(68, 1, 60));
+        // Checkpoint Alpha active TaCZ firefight guards on B1 (spaced 12m apart!)
+        data.getEastGuardSpawnPoints().add(mid.offset(58, 1, 60));
+        data.getEastGuardSpawnPoints().add(mid.offset(70, 1, 60));
         data.getGuardMarkerPositions().addAll(data.getEastGuardSpawnPoints());
 
         // Zone 1 (Immediate Synchronous): Cryo Bay w/ 12 CryoPods (2 live + 10 DECEASED)
@@ -143,8 +149,9 @@ public final class PrologueFacilityBlueprint {
 
         for (int lx = 48; lx <= 80; lx++) {
             for (int lz = 96; lz <= 116; lz++) {
-                // Solid concrete foundation skirt underneath Cryo Bay to seal any cave clips
+                // Solid concrete foundation & ceiling caps to seal any aquifer/cave clips
                 sl.setBlock(ug.offset(lx, -1, lz), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), BUILD_FLAGS);
+                sl.setBlock(ug.offset(lx, 6, lz), Blocks.DEEPSLATE_BRICKS.defaultBlockState(), BUILD_FLAGS);
                 for (int dy = 0; dy <= 5; dy++) {
                     BlockPos p = ug.offset(lx, dy, lz);
                     if (dy == 0) {
@@ -159,7 +166,8 @@ public final class PrologueFacilityBlueprint {
                             sl.setBlock(p, floor, BUILD_FLAGS);
                         }
                     } else if (dy == 5) {
-                        boolean lamp = (lx == 56 || lx == 64 || lx == 72) && (lz == 100 || lz == 106 || lz == 112);
+                        // Straight aligned recessed ceiling light strips (zero zig-zag/floating lamps!)
+                        boolean lamp = (lx == 56 || lx == 64 || lx == 72) && lz >= 98 && lz <= 114 && (lz % 2 == 0);
                         sl.setBlock(p, lamp ? light : trim, BUILD_FLAGS);
                     } else if (lx == 48 || lx == 80 || lz == 116) {
                         sl.setBlock(p, dy == 1 ? trim : wall, BUILD_FLAGS);
@@ -172,14 +180,11 @@ public final class PrologueFacilityBlueprint {
                 }
             }
         }
-        // Overhead industrial cryo pipes & status consoles
-        for (int lz = 98; lz <= 114; lz += 4) {
-            sl.setBlock(ug.offset(54, 4, lz), Blocks.CHAIN.defaultBlockState(), BUILD_FLAGS);
-            sl.setBlock(ug.offset(74, 4, lz), Blocks.CHAIN.defaultBlockState(), BUILD_FLAGS);
-        }
-        // Cryo Bay telemetry consoles + A.R.I.A. stasis control racks (synchronous!)
+        // Cryo Bay telemetry consoles (strictly Cryo Bay + Bio-Lab!) & A.R.I.A. stasis control racks
         placeConsoleNow(sl, ug.offset(60, 1, 98), Direction.SOUTH);
         placeConsoleNow(sl, ug.offset(68, 1, 98), Direction.SOUTH);
+        placeConsoleNow(sl, ug.offset(60, 1, 112), Direction.NORTH);
+        placeConsoleNow(sl, ug.offset(68, 1, 112), Direction.NORTH);
         placeServerRackNow(sl, ug.offset(56, 1, 97), Direction.SOUTH, false);
         placeServerRackNow(sl, ug.offset(72, 1, 97), Direction.SOUTH, false);
 
@@ -194,9 +199,9 @@ public final class PrologueFacilityBlueprint {
             placeCryoPodNow(sl, data, ug.offset(77, 1, lz), Direction.WEST, idx++, true);
         }
 
-        // Strobe anchors
+        // Flush ceiling strobe anchors at dy=5 (never floating at dy=4!)
         for (int lx : new int[]{50, 78}) {
-            BlockPos sp = ug.offset(lx, 4, 98);
+            BlockPos sp = ug.offset(lx, 5, 98);
             data.getStrobePositions().add(sp);
             sl.setBlock(sp, light, BUILD_FLAGS);
         }
@@ -248,26 +253,35 @@ public final class PrologueFacilityBlueprint {
         queueLocker(data, ug.offset(72, 1, 86), Direction.WEST, LockerRole.SITE_SECURITY);
         queueLocker(data, ug.offset(64, 1, 82), Direction.SOUTH, LockerRole.SOLO_OVERRIDE);
 
-        // Medical cots, glass dividers & Armory loot crate (first tools found after empty-handed wake!)
+        // Medical cots with grounded privacy curbs (zero floating glass panes!)
         for (int lz : new int[]{78, 82, 90}) {
-            data.enqueueChunkBuild(ug.offset(50, 1, lz), Blocks.QUARTZ_BLOCK.defaultBlockState());
+            data.enqueueChunkBuild(ug.offset(49, 1, lz), Blocks.QUARTZ_BLOCK.defaultBlockState());
+            data.enqueueChunkBuild(ug.offset(50, 1, lz), Blocks.WHITE_WOOL.defaultBlockState());
             data.enqueueChunkBuild(ug.offset(51, 1, lz), Blocks.WHITE_WOOL.defaultBlockState());
-            data.enqueueChunkBuild(ug.offset(52, 1, lz), Blocks.CYAN_STAINED_GLASS_PANE.defaultBlockState());
-            data.enqueueChunkBuild(ug.offset(52, 2, lz), Blocks.CYAN_STAINED_GLASS_PANE.defaultBlockState());
-            data.enqueueChunkBuild(ug.offset(78, 1, lz), Blocks.QUARTZ_BLOCK.defaultBlockState());
+            data.enqueueChunkBuild(ug.offset(79, 1, lz), Blocks.QUARTZ_BLOCK.defaultBlockState());
+            data.enqueueChunkBuild(ug.offset(78, 1, lz), Blocks.WHITE_WOOL.defaultBlockState());
             data.enqueueChunkBuild(ug.offset(77, 1, lz), Blocks.WHITE_WOOL.defaultBlockState());
+            // Grounded medical partition screen between cots (wall-anchored curb)
+            if (lz != 90) {
+                data.enqueueChunkBuild(ug.offset(49, 1, lz + 2), white);
+                data.enqueueChunkBuild(ug.offset(50, 1, lz + 2), white);
+                data.enqueueChunkBuild(ug.offset(49, 2, lz + 2), Blocks.CYAN_STAINED_GLASS_PANE.defaultBlockState());
+                data.enqueueChunkBuild(ug.offset(50, 2, lz + 2), Blocks.CYAN_STAINED_GLASS_PANE.defaultBlockState());
+            }
         }
-        // Armory weapon/tool crate (thermal cutter, hacking device, bio mask) + sample tank & console
+        // Armory weapon/tool crate (thermal cutter, hacking device, bio mask) + sample tank & telemetry bench
         data.enqueueChunkBuild(ug.offset(64, 1, 79), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.SOUTH));
         data.enqueueChunkBuild(ug.offset(63, 1, 79), Blocks.OBSERVER.defaultBlockState());
         data.enqueueChunkBuild(ug.offset(65, 1, 79), Blocks.LODESTONE.defaultBlockState());
+        data.enqueueChunkBuild(ug.offset(68, 1, 76), BaseNexusMod.TELEMETRY_MONITOR.get().defaultBlockState());
+        data.enqueueChunkBuild(ug.offset(69, 1, 76), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.SOUTH));
         queueSpecimenTank(data, ug.offset(56, 1, 76), Direction.SOUTH, false);
-        queueConsole(data, ug.offset(68, 1, 76), Direction.SOUTH);
-        data.getStrobePositions().add(ug.offset(52, 4, 76));
-        data.getStrobePositions().add(ug.offset(76, 4, 76));
+        data.getStrobePositions().add(ug.offset(52, 5, 76));
+        data.getStrobePositions().add(ug.offset(76, 5, 76));
 
         // Zone 3: Virex Bio-Lab [18..47, 74..95]
         carveRoom(data, ug, 18, 47, 74, 95, 5, tile, white, gray, light);
+        dressIndustrialRoom(data, ug, 18, 47, 74, 95, 5, 8, Blocks.CYAN_STAINED_GLASS_PANE.defaultBlockState());
         openDoorway(data, ug, 47, 47, 83, 86, 1, 3);
         openDoorway(data, ug, 31, 34, 74, 74, 1, 3); // North to Substation/Cooling
         // V21 real 2-block VirexSpecimenTanks (center breached tank spills mycelium onto floor!)
@@ -281,34 +295,46 @@ public final class PrologueFacilityBlueprint {
         }
         data.enqueueChunkBuild(ug.offset(30, 0, 80), Blocks.MYCELIUM.defaultBlockState());
         data.enqueueChunkBuild(ug.offset(24, 0, 90), Blocks.MYCELIUM.defaultBlockState());
+        // Bio-Lab CryoManifoldConsole monitoring tanks + Vivarium + specimen desks
         queueConsole(data, ug.offset(34, 1, 82), Direction.NORTH);
         data.enqueueChunkBuild(ug.offset(34, 1, 86), BaseNexusMod.SPORE_VIVARIUM_BLOCK.get().defaultBlockState());
+        data.enqueueChunkBuild(ug.offset(21, 1, 86), Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+        data.enqueueChunkBuild(ug.offset(21, 1, 87), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.EAST));
 
         // Zone 4: A.R.I.A. Server Room [81..108, 74..95]
         carveRoom(data, ug, 81, 108, 74, 95, 5, obs, slate, obs, cyan);
+        dressIndustrialRoom(data, ug, 81, 108, 74, 95, 5, 8, Blocks.CYAN_STAINED_GLASS_PANE.defaultBlockState());
         openDoorway(data, ug, 81, 81, 83, 86, 1, 3);
         for (int lx = 86; lx <= 104; lx += 4) {
             boolean damaged = (lx == 86);
             queueServerRack(data, ug.offset(lx, 1, 78), Direction.SOUTH, damaged);
             queueServerRack(data, ug.offset(lx, 1, 88), Direction.NORTH, damaged);
-            data.enqueueChunkBuild(ug.offset(lx, 4, 78), Blocks.CHAIN.defaultBlockState());
-            data.enqueueChunkBuild(ug.offset(lx, 4, 88), Blocks.CHAIN.defaultBlockState());
         }
         data.enqueueChunkBuild(ug.offset(94, 1, 84), BaseNexusMod.TELEMETRY_MONITOR.get().defaultBlockState());
-        queueConsole(data, ug.offset(92, 1, 84), Direction.SOUTH);
-        queueConsole(data, ug.offset(96, 1, 84), Direction.SOUTH);
+        data.enqueueChunkBuild(ug.offset(92, 1, 84), Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+        data.enqueueChunkBuild(ug.offset(92, 2, 84), Blocks.OBSERVER.defaultBlockState());
+        data.enqueueChunkBuild(ug.offset(96, 1, 84), Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+        data.enqueueChunkBuild(ug.offset(96, 2, 84), Blocks.OBSERVER.defaultBlockState());
 
         // Zone 5: Substation / Cooling [18..47, 48..73]
         carveRoom(data, ug, 18, 47, 48, 73, 5, slate, slate, gray, light);
+        dressIndustrialRoom(data, ug, 18, 47, 48, 73, 5, 8, Blocks.YELLOW_CONCRETE.defaultBlockState());
         openDoorway(data, ug, 31, 34, 73, 73, 1, 3);
         openDoorway(data, ug, 47, 47, 58, 62, 1, 3); // East to Seed-Zero Vault
         data.enqueueChunkBuild(ug.offset(26, 1, 56), BaseNexusMod.CORE_COOLING_UNIT_BLOCK.get().defaultBlockState());
         data.enqueueChunkBuild(ug.offset(32, 1, 56), BaseNexusMod.NEXUS_CAPACITOR_BLOCK.get().defaultBlockState());
         data.enqueueChunkBuild(ug.offset(38, 1, 56), BaseNexusMod.NEXUS_CAPACITOR_BLOCK.get().defaultBlockState());
-        queueConsole(data, ug.offset(32, 1, 59), Direction.NORTH);
+        data.enqueueChunkBuild(ug.offset(32, 1, 59), BaseNexusMod.TELEMETRY_MONITOR.get().defaultBlockState());
+        data.enqueueChunkBuild(ug.offset(22, 1, 58), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.EAST));
+        // Continuous 1-block-step Energy Cable bus connecting Cooling Unit -> Capacitors cleanly!
+        for (int lx = 27; lx <= 31; lx++) {
+            data.enqueueChunkBuild(ug.offset(lx, 1, 56), BaseNexusMod.ENERGY_CABLE_BLOCK.get().defaultBlockState());
+        }
+        for (int lx = 33; lx <= 37; lx++) {
+            data.enqueueChunkBuild(ug.offset(lx, 1, 56), BaseNexusMod.ENERGY_CABLE_BLOCK.get().defaultBlockState());
+        }
         for (int lx = 22; lx <= 44; lx++) {
             data.enqueueChunkBuild(ug.offset(lx, 1, 64), Blocks.PACKED_ICE.defaultBlockState());
-            data.enqueueChunkBuild(ug.offset(lx, 1, 52), BaseNexusMod.ENERGY_CABLE_BLOCK.get().defaultBlockState());
         }
 
         // Zone 6: Seed-Zero Vault [48..80, 48..73] hosting REAL SeedZeroPedestalBlock!
@@ -360,15 +386,26 @@ public final class PrologueFacilityBlueprint {
         // Keep stairwell entrance floor clear + framed security walls & handrails
         openDoorway(data, mid, 63, 65, 46, 54, 1, 4);
         dressCheckpointAlpha(data, mid);
-        data.getStrobePositions().add(mid.offset(50, 4, 60));
-        data.getStrobePositions().add(mid.offset(78, 4, 60));
+        data.getStrobePositions().add(mid.offset(50, 5, 60));
+        data.getStrobePositions().add(mid.offset(78, 5, 60));
 
-        // Zone 8: Reactor Gallery Overlook [48..80, 26..51] with reinforced skylight to Surface Courtyard!
+        // Zone 8: Reactor Gallery Overlook [48..80, 26..51] with WATERTIGHT skylight shaft to Surface Courtyard!
         carveRoom(data, mid, 48, 80, 26, 51, 5, tile, slate, gray, light);
         dressIndustrialRoom(data, mid, 48, 80, 26, 51, 5, 8, Blocks.YELLOW_CONCRETE.defaultBlockState());
         openDoorway(data, mid, 63, 65, 51, 52, 1, 3);
         frameBulkheadWallNS(data, data.getGalleryGatePos());
         queueBulkheadDoor3x3(data, data.getGalleryGatePos(), Direction.SOUTH, true, false);
+        // Watertight vertical shaft walls around skylight pit [56..72, 30..36] (stops caves & creeper drop-holes!)
+        for (int sy = mid.getY() + 5; sy < o.getY(); sy++) {
+            for (int lx = 55; lx <= 73; lx++) {
+                data.enqueueChunkBuild(new BlockPos(o.getX() + lx, sy, o.getZ() + 29), slate);
+                data.enqueueChunkBuild(new BlockPos(o.getX() + lx, sy, o.getZ() + 37), slate);
+            }
+            for (int lz = 30; lz <= 36; lz++) {
+                data.enqueueChunkBuild(new BlockPos(o.getX() + 55, sy, o.getZ() + lz), slate);
+                data.enqueueChunkBuild(new BlockPos(o.getX() + 73, sy, o.getZ() + lz), slate);
+            }
+        }
         for (int lx = 56; lx <= 72; lx++) {
             for (int lz = 30; lz <= 36; lz++) {
                 for (int sy = mid.getY() + 5; sy < o.getY(); sy++) {
@@ -379,18 +416,33 @@ public final class PrologueFacilityBlueprint {
                 data.getGalleryGlassPositions().add(gp.immutable());
             }
         }
-        // Overlook steel railing + dual telemetry consoles framing the skylight pit
+        // Surface skylight iron rim framing the glass pit cleanly
+        for (int lx = 55; lx <= 73; lx++) {
+            data.enqueueChunkBuild(o.offset(lx, 0, 29), Blocks.IRON_BLOCK.defaultBlockState());
+            data.enqueueChunkBuild(o.offset(lx, 0, 37), Blocks.IRON_BLOCK.defaultBlockState());
+        }
+        for (int lz = 30; lz <= 36; lz++) {
+            data.enqueueChunkBuild(o.offset(55, 0, lz), Blocks.IRON_BLOCK.defaultBlockState());
+            data.enqueueChunkBuild(o.offset(73, 0, lz), Blocks.IRON_BLOCK.defaultBlockState());
+        }
+        // Overlook steel railing (anchored to end pillars) + logical telemetry desks (NO CryoManifoldConsole!)
+        data.enqueueChunkBuild(mid.offset(54, 1, 37), gray);
+        data.enqueueChunkBuild(mid.offset(74, 1, 37), gray);
         for (int lx = 55; lx <= 73; lx++) {
             data.enqueueChunkBuild(mid.offset(lx, 1, 37), Blocks.IRON_BARS.defaultBlockState());
         }
         data.enqueueChunkBuild(mid.offset(58, 1, 39), BaseNexusMod.TELEMETRY_MONITOR.get().defaultBlockState());
-        queueConsole(data, mid.offset(57, 1, 39), Direction.NORTH);
+        data.enqueueChunkBuild(mid.offset(57, 1, 39), Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+        data.enqueueChunkBuild(mid.offset(57, 2, 39), Blocks.OBSERVER.defaultBlockState());
         data.enqueueChunkBuild(mid.offset(70, 1, 39), BaseNexusMod.TELEMETRY_MONITOR.get().defaultBlockState());
-        queueConsole(data, mid.offset(71, 1, 39), Direction.NORTH);
+        data.enqueueChunkBuild(mid.offset(71, 1, 39), Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+        data.enqueueChunkBuild(mid.offset(71, 2, 39), Blocks.OBSERVER.defaultBlockState());
+        data.enqueueChunkBuild(mid.offset(52, 1, 44), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.EAST));
+        data.enqueueChunkBuild(mid.offset(76, 1, 44), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.WEST));
         queueServerRack(data, mid.offset(51, 1, 30), Direction.EAST, true);
         queueServerRack(data, mid.offset(77, 1, 30), Direction.WEST, false);
-        data.getStrobePositions().add(mid.offset(52, 4, 38));
-        data.getStrobePositions().add(mid.offset(76, 4, 38));
+        data.getStrobePositions().add(mid.offset(52, 5, 38));
+        data.getStrobePositions().add(mid.offset(76, 5, 38));
 
         // Zone 9: Decon Airlock [81..94, 52..68] — decon_chamber_controller FLUSH at dy=1!
         carveRoom(data, mid, 81, 94, 52, 68, 5, tile, white, gray, light);
@@ -401,9 +453,9 @@ public final class PrologueFacilityBlueprint {
             BlockPos lp = mid.offset(lx, 5, 60);
             data.enqueueChunkBuild(lp, light);
             data.getDeconCeilingLampPositions().add(lp.immutable());
-            // Overhead spray-nozzle rail along decon mist corridor
-            data.enqueueChunkBuild(mid.offset(lx, 4, 57), Blocks.IRON_BARS.defaultBlockState());
-            data.enqueueChunkBuild(mid.offset(lx, 4, 63), Blocks.IRON_BARS.defaultBlockState());
+            // Flush ceiling-mounted decon nozzle ribs (never floating at dy=4!)
+            data.enqueueChunkBuild(mid.offset(lx, 5, 57), Blocks.IRON_BLOCK.defaultBlockState());
+            data.enqueueChunkBuild(mid.offset(lx, 5, 63), Blocks.IRON_BLOCK.defaultBlockState());
         }
         // Solid hazard floor threshold leading into Decon bulkhead
         for (int lz = 59; lz <= 61; lz++) {
@@ -430,9 +482,10 @@ public final class PrologueFacilityBlueprint {
         data.getDeconWeldBoltPositions().add(boltS.immutable());
         data.enqueueChunkBuild(mid.offset(84, 1, 65), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.NORTH));
         data.enqueueChunkBuild(mid.offset(83, 1, 65), Blocks.POLISHED_BASALT.defaultBlockState());
-        queueConsole(data, mid.offset(86, 1, 55), Direction.SOUTH);
-        data.getStrobePositions().add(mid.offset(86, 4, 54));
-        data.getStrobePositions().add(mid.offset(86, 4, 66));
+        data.enqueueChunkBuild(mid.offset(83, 1, 54), Blocks.POLISHED_BASALT.defaultBlockState());
+        data.enqueueChunkBuild(mid.offset(84, 1, 54), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.SOUTH));
+        data.getStrobePositions().add(mid.offset(86, 5, 54));
+        data.getStrobePositions().add(mid.offset(86, 5, 66));
 
         // Zone 10: Cargo Lift Chamber [95..109, 52..68]
         carveRoom(data, mid, 95, 109, 52, 68, 6, Blocks.IRON_BLOCK.defaultBlockState(), slate, Blocks.IRON_BLOCK.defaultBlockState(), light);
@@ -482,17 +535,27 @@ public final class PrologueFacilityBlueprint {
                     top = (border || hLeft || hRight || hBar) ? hazard : asphalt;
                 } else if (courtyard) {
                     top = (Math.abs(lx - 64) == 15 || Math.abs(lz - 64) == 15) ? hazard : floor;
-                } else if (westBreach && h % 4 == 0) {
-                    top = mycelium;
-                } else if (westBreach && h % 13 == 0) {
-                    top = flesh;
+                } else if (westBreach) {
+                    // Organic clustered breach terrain (zero checkerboard!)
+                    double blob = organicNoise(lx, lz);
+                    if (blob > 0.78D && lx <= 26) {
+                        top = flesh;
+                    } else if (blob > 0.48D && lx <= 36 - Math.abs(lz - 64) * 0.12D) {
+                        top = mycelium;
+                    } else if (blob > 0.25D) {
+                        top = Blocks.COARSE_DIRT.defaultBlockState();
+                    } else {
+                        top = Blocks.CRACKED_DEEPSLATE_BRICKS.defaultBlockState();
+                    }
                 } else {
                     top = road ? asphalt : concrete;
                 }
                 data.enqueueChunkBuild(o.offset(lx, 0, lz), top);
-                // Clear trees/terrain inside full active footprint (dy = 1..6)
-                if (courtyard || helipad || road || perimeterEdge || (lx >= 94 && lx <= 118 && lz >= 14 && lz <= 114)) {
-                    for (int dy = 1; dy <= 6; dy++) {
+                // Clear trees/terrain inside full active footprint (dy = 1..8)
+                if (courtyard || helipad || road || perimeterEdge
+                        || (lx >= 94 && lx <= 118 && lz >= 14 && lz <= 114)
+                        || (lx >= 28 && lx <= 72 && lz >= 10 && lz <= 26)) {
+                    for (int dy = 1; dy <= 8; dy++) {
                         data.enqueueChunkBuild(o.offset(lx, dy, lz), air);
                     }
                 }
@@ -591,19 +654,34 @@ public final class PrologueFacilityBlueprint {
             }
         }
 
-        // Zone 14: North Power Plant [28..92, 10..26]
+        // Zone 14: North Power Plant [28..92, 10..26] — CONTINUOUS 1-block-step cable chains to Core T5!
         BlockPos pw = o.offset(34, 1, 14);
         data.enqueueChunkBuild(pw.offset(0, 0, 0), BaseNexusMod.RELIC_SOLAR_ARRAY_BLOCK.get().defaultBlockState());
         data.enqueueChunkBuild(pw.offset(8, 0, 0), BaseNexusMod.RELIC_RTG_CORE_BLOCK.get().defaultBlockState());
         data.enqueueChunkBuild(pw.offset(16, 0, 0), BaseNexusMod.DIESEL_ATS_BLOCK.get().defaultBlockState());
         data.enqueueChunkBuild(pw.offset(24, 0, 0), BaseNexusMod.NEXUS_CAPACITOR_BLOCK.get().defaultBlockState());
         data.enqueueChunkBuild(pw.offset(30, 0, 0), BaseNexusMod.POWER_RELAY_POLE_BLOCK.get().defaultBlockState());
+        // Vertical feeders from EVERY power plant generator down into trunk lz=18
+        for (int gx : new int[]{34, 42, 50, 58, 64}) {
+            for (int lz = 15; lz <= 18; lz++) {
+                data.enqueueChunkBuild(o.offset(gx, 1, lz), BaseNexusMod.ENERGY_CABLE_BLOCK.get().defaultBlockState());
+            }
+        }
+        // Continuous horizontal bus (34..64, 1, 18)
         for (int lx = 34; lx <= 64; lx++) {
             data.enqueueChunkBuild(o.offset(lx, 1, 18), BaseNexusMod.ENERGY_CABLE_BLOCK.get().defaultBlockState());
         }
-        for (int lz = 18; lz <= 56; lz++) {
+        // Continuous south trunk (64, 1, 18..63) directly into Core T5 at (64, 1, 64)!
+        for (int lz = 18; lz <= 63; lz++) {
             data.enqueueChunkBuild(o.offset(64, 1, lz), BaseNexusMod.ENERGY_CABLE_BLOCK.get().defaultBlockState());
         }
+        // Courtyard perimeter defensive barricades & supply crates
+        for (int cz : new int[]{46, 54, 74, 82}) {
+            data.enqueueChunkBuild(o.offset(82, 1, cz), Blocks.ANDESITE_WALL.defaultBlockState());
+            data.enqueueChunkBuild(o.offset(83, 1, cz), Blocks.GRAY_CONCRETE.defaultBlockState());
+        }
+        data.enqueueChunkBuild(o.offset(84, 1, 56), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.WEST));
+        data.enqueueChunkBuild(o.offset(84, 1, 72), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.WEST));
     }
 
     private static void queueWatchtower(PrologueSavedData data, BlockPos base, boolean ruined, BlockState beacon) {
@@ -637,16 +715,20 @@ public final class PrologueFacilityBlueprint {
                                   int x0, int x1, int z0, int z1, int height,
                                   BlockState floor, BlockState wall, BlockState trim, BlockState light) {
         BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState shell = Blocks.DEEPSLATE_BRICKS.defaultBlockState();
         for (int lx = x0; lx <= x1; lx++) {
             for (int lz = z0; lz <= z1; lz++) {
-                // Solid foundation skirt beneath room to seal caves/void clipping!
+                // Watertight floor & ceiling outer caps sealing aquifers/caves!
                 data.enqueueChunkBuild(origin.offset(lx, -1, lz), Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+                data.enqueueChunkBuild(origin.offset(lx, height + 1, lz), shell);
                 for (int dy = 0; dy <= height; dy++) {
                     BlockPos p = origin.offset(lx, dy, lz);
                     if (dy == 0) {
                         data.enqueueChunkBuild(p, floor);
                     } else if (dy == height) {
-                        boolean lamp = ((lx + lz) % 8 == 0) && lx > x0 && lx < x1 && lz > z0 && lz < z1;
+                        // Clean straight architectural ceiling light grid (ZERO diagonal zig-zags!)
+                        boolean lamp = ((lx - x0) % 6 == 3) && ((lz - z0) % 4 == 2)
+                                && lx > x0 + 1 && lx < x1 - 1 && lz > z0 + 1 && lz < z1 - 1;
                         data.enqueueChunkBuild(p, lamp ? light : trim);
                     } else if (lx == x0 || lx == x1 || lz == z0 || lz == z1) {
                         data.enqueueChunkBuild(p, dy == 1 ? trim : wall);
@@ -745,11 +827,12 @@ public final class PrologueFacilityBlueprint {
                 data.enqueueChunkBuild(mid.offset(lx, 3, lz), iron);
             }
         }
-        // Booth control desk + telemetry terminal + server rack inside
+        // Booth control desk + telemetry terminal + server rack inside (NO CryoManifoldConsole!)
         queueServerRack(data, mid.offset(51, 1, 55), Direction.SOUTH, true);
-        queueConsole(data, mid.offset(52, 1, 55), Direction.SOUTH);
+        data.enqueueChunkBuild(mid.offset(52, 1, 55), Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+        data.enqueueChunkBuild(mid.offset(52, 2, 55), Blocks.OBSERVER.defaultBlockState());
         data.enqueueChunkBuild(mid.offset(53, 1, 55), BaseNexusMod.TELEMETRY_MONITOR.get().defaultBlockState());
-        data.enqueueChunkBuild(mid.offset(54, 1, 55), Blocks.OBSERVER.defaultBlockState());
+        data.enqueueChunkBuild(mid.offset(54, 1, 55), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.SOUTH));
 
         // 2. Staggered Tactical Jersey Barriers + Sandbag Cover Lanes (keep central lane lx=63..65 open!)
         for (int lx : new int[]{54, 55, 58, 70, 73, 74}) {
@@ -779,10 +862,22 @@ public final class PrologueFacilityBlueprint {
         data.enqueueChunkBuild(mid.offset(76, 1, 56), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.SOUTH));
         data.enqueueChunkBuild(mid.offset(52, 1, 72), crate);
 
-        // 5. Security Fence Divider + Bulkhead Keycard Consoles & Hazard Threshold Strips
-        for (int lx = 50; lx <= 78; lx++) {
-            if (lx >= 61 && lx <= 67) continue; // Keep wide firelane & player corridor open!
-            if (lx >= 57 && lx <= 59) continue;
+        // 5. Anchored Security Fence Divider (posts grounded cleanly on ends — zero floating bars!)
+        data.enqueueChunkBuild(mid.offset(50, 1, 66), gray);
+        data.enqueueChunkBuild(mid.offset(50, 2, 66), gray);
+        data.enqueueChunkBuild(mid.offset(56, 1, 66), gray);
+        data.enqueueChunkBuild(mid.offset(56, 2, 66), gray);
+        data.enqueueChunkBuild(mid.offset(60, 1, 66), gray);
+        data.enqueueChunkBuild(mid.offset(60, 2, 66), gray);
+        data.enqueueChunkBuild(mid.offset(68, 1, 66), gray);
+        data.enqueueChunkBuild(mid.offset(68, 2, 66), gray);
+        data.enqueueChunkBuild(mid.offset(78, 1, 66), gray);
+        data.enqueueChunkBuild(mid.offset(78, 2, 66), gray);
+        for (int lx = 51; lx <= 55; lx++) {
+            data.enqueueChunkBuild(mid.offset(lx, 1, 66), bars);
+            data.enqueueChunkBuild(mid.offset(lx, 2, 66), bars);
+        }
+        for (int lx = 69; lx <= 77; lx++) {
             data.enqueueChunkBuild(mid.offset(lx, 1, 66), bars);
             data.enqueueChunkBuild(mid.offset(lx, 2, 66), bars);
         }
@@ -799,13 +894,6 @@ public final class PrologueFacilityBlueprint {
         for (int lz = 59; lz <= 61; lz++) {
             data.enqueueChunkBuild(mid.offset(78, 0, lz), yellow);
             data.enqueueChunkBuild(mid.offset(79, 0, lz), dark);
-        }
-
-        // 6. Overhead hanging light rigs (above player head height dy=4)
-        for (int lx : new int[]{56, 64, 72}) {
-            data.enqueueChunkBuild(mid.offset(lx, 4, 60), Blocks.CHAIN.defaultBlockState());
-            data.enqueueChunkBuild(mid.offset(lx, 4, 68), Blocks.CHAIN.defaultBlockState());
-            data.enqueueChunkBuild(mid.offset(lx, 4, 61), Blocks.END_ROD.defaultBlockState());
         }
     }
 
@@ -908,30 +996,114 @@ public final class PrologueFacilityBlueprint {
                 .setValue(CryoManifoldConsoleBlock.FACING, facing), BUILD_FLAGS);
     }
 
+    private static double organicNoise(int x, int z) {
+        double v = Math.sin(x * 0.17D + z * 0.11D) * 0.35D
+                + Math.cos(x * 0.09D - z * 0.21D) * 0.35D
+                + Math.sin((x + z) * 0.07D) * 0.20D
+                + Math.cos(x * 0.31D + z * 0.29D) * 0.10D;
+        return Math.max(0.0D, Math.min(1.0D, (v + 1.0D) * 0.5D));
+    }
+
     public static void queueHalfRuin(PrologueSavedData data) {
         BlockPos o = data.getOrigin();
         BlockPos vault = data.getCraterVaultPos();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState blackstone = Blocks.BLACKSTONE.defaultBlockState();
+        BlockState basalt = Blocks.BASALT.defaultBlockState();
+        BlockState obsidian = Blocks.OBSIDIAN.defaultBlockState();
+        BlockState cracked = Blocks.CRACKED_DEEPSLATE_BRICKS.defaultBlockState();
+        BlockState gravel = Blocks.GRAVEL.defaultBlockState();
+        BlockState magma = Blocks.MAGMA_BLOCK.defaultBlockState();
+        BlockState netherrack = Blocks.NETHERRACK.defaultBlockState();
+        BlockState mycelium = Blocks.MYCELIUM.defaultBlockState();
+        BlockState wart = Blocks.NETHER_WART_BLOCK.defaultBlockState();
+        BlockState fire = Blocks.FIRE.defaultBlockState();
 
-        for (int lx = 18; lx <= 76; lx++) {
-            for (int lz = 36; lz <= 92; lz++) {
-                int dx = lx - 64;
-                int dz = lz - 64;
-                double dist = Math.sqrt(dx * dx + dz * dz);
-                if (dist > 34.0D) continue;
+        // 1. Real organic demolition across the WEST & CENTRAL ~50% of the surface complex!
+        for (int lx = 2; lx <= 86; lx++) {
+            for (int lz = 12; lz <= 116; lz++) {
+                double n = organicNoise(lx, lz);
+                double dMain = Math.hypot(lx - 52, lz - 64);
+                double dNorth = Math.hypot(lx - 34, lz - 46);
+                double dSouth = Math.hypot(lx - 38, lz - 84);
+                // Protect the breached T5 Core plinth right at (62..66, 62..66)
                 if (lx >= 62 && lx <= 66 && lz >= 62 && lz <= 66) continue;
-                int h = Math.abs((lx * 29 + lz * 13) ^ (lx * lz));
-                if (lx <= 50) {
-                    BlockState g = (h % 5 == 0) ? Blocks.NETHER_WART_BLOCK.defaultBlockState()
-                            : (h % 3 == 0) ? Blocks.MYCELIUM.defaultBlockState()
-                            : Blocks.CRIMSON_NYLIUM.defaultBlockState();
-                    data.enqueueChunkRuin(o.offset(lx, 0, lz), g);
-                    if (h % 23 == 0) data.enqueueChunkRuin(o.offset(lx, 1, lz), Blocks.CAMPFIRE.defaultBlockState());
-                } else if (dist <= 13.0D) {
-                    data.enqueueChunkRuin(o.offset(lx, 0, lz), (h % 4 == 0)
-                            ? Blocks.BLACKSTONE.defaultBlockState()
-                            : (h % 3 == 0 ? Blocks.BASALT.defaultBlockState() : Blocks.OBSIDIAN.defaultBlockState()));
+
+                boolean inMainCrater = dMain <= 14.5D + n * 4.5D;
+                boolean inSubCrater = dNorth <= 8.0D + n * 3.0D || dSouth <= 8.5D + n * 3.0D;
+                if (inMainCrater || inSubCrater) {
+                    int depth = (dMain < 8.0D) ? 2 : 1;
+                    for (int dy = 1; dy <= 7; dy++) {
+                        data.enqueueChunkRuin(o.offset(lx, dy, lz), air);
+                    }
+                    for (int dy = 0; dy >= -depth + 1; dy--) {
+                        data.enqueueChunkRuin(o.offset(lx, dy, lz), air);
+                    }
+                    BlockState floor = (n > 0.72D) ? obsidian
+                            : (n > 0.50D ? magma
+                            : (n > 0.28D ? basalt : blackstone));
+                    data.enqueueChunkRuin(o.offset(lx, -depth, lz), floor);
+                    if (n > 0.76D && ((lx * 7 + lz * 13) % 11 == 0)) {
+                        data.enqueueChunkRuin(o.offset(lx, -depth, lz), netherrack);
+                        data.enqueueChunkRuin(o.offset(lx, -depth + 1, lz), fire);
+                    }
+                    continue;
+                }
+
+                // Organic blasted rubble apron, cracked concrete & creeping mycelium (NO checkerboard!)
+                double dCore = Math.hypot(lx - 64, lz - 64);
+                if (dCore <= 38.0D && lx <= 78) {
+                    if (n > 0.68D && lx <= 48) {
+                        data.enqueueChunkRuin(o.offset(lx, 0, lz), wart);
+                    } else if (n > 0.44D && lx <= 56) {
+                        data.enqueueChunkRuin(o.offset(lx, 0, lz), mycelium);
+                    } else if (n > 0.30D) {
+                        data.enqueueChunkRuin(o.offset(lx, 0, lz), cracked);
+                    } else {
+                        data.enqueueChunkRuin(o.offset(lx, 0, lz), gravel);
+                    }
+                    // Scattered rubble piles & sparse smoke/fire pockets
+                    int h = Math.abs((lx * 31 + lz * 17) ^ (lx * lz));
+                    if (n > 0.78D && h % 29 == 0) {
+                        data.enqueueChunkRuin(o.offset(lx, 1, lz), Blocks.CAMPFIRE.defaultBlockState());
+                    } else if (n < 0.22D && h % 19 == 0) {
+                        data.enqueueChunkRuin(o.offset(lx, 1, lz), (h % 2 == 0) ? cracked : Blocks.COBBLESTONE.defaultBlockState());
+                    }
+                    // Blast courtyard pylons & west/central wall fragments outward
+                    if ((lx == 60 || lx == 68) && (lz == 60 || lz == 68)) {
+                        for (int dy = 3; dy <= 6; dy++) {
+                            data.enqueueChunkRuin(o.offset(lx, dy, lz), air);
+                        }
+                    }
                 }
             }
+        }
+
+        // 2. Collapse North & South West-Half Perimeter Walls into jagged ruins!
+        for (int lx = 0; lx <= 58; lx++) {
+            double n = organicNoise(lx, 0);
+            int maxKeep = 1 + (int) Math.round(n * 2.0D);
+            for (int dy = maxKeep + 1; dy <= 5; dy++) {
+                data.enqueueChunkRuin(o.offset(lx, dy, 0), air);
+                data.enqueueChunkRuin(o.offset(lx, dy, 127), air);
+            }
+        }
+
+        // 3. Breach Reactor Gallery Skylight Glass & Iron Rim dramatically!
+        for (int lx = 56; lx <= 72; lx++) {
+            for (int lz = 30; lz <= 36; lz++) {
+                double n = organicNoise(lx, lz);
+                if (n > 0.35D) {
+                    data.enqueueChunkRuin(o.offset(lx, 0, lz), (n > 0.65D) ? air : Blocks.IRON_BARS.defaultBlockState());
+                } else {
+                    data.enqueueChunkRuin(o.offset(lx, 0, lz), obsidian);
+                }
+            }
+        }
+
+        // 4. Blow upper decks off the North Power Plant generators edge (leaving ruined industrial silhouette)
+        for (int lx = 34; lx <= 62; lx += 4) {
+            data.enqueueChunkRuin(o.offset(lx, 1, 18), (lx % 8 == 0) ? magma : air);
         }
 
         // East Rim Signal Mast

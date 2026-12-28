@@ -45,7 +45,9 @@ public final class TaczNpcShooterBridge {
     private static final int DEFAULT_DUMMY_RESERVE = 9999;
     private static final int GUARD_RELOAD_COOLDOWN_TICKS = 38;
     public static final double MAX_AIM_VERTICAL_DELTA = 3.0D;
+    public static final double MAX_AIM_VERTICAL_DELTA_DOWN = 10.0D;
     public static final double MIN_AIM_HORIZ_DIST_SQ = 0.25D;
+    public static final double MIN_AIM_HORIZ_DIST_SQ_TOWER = 4.0D;
     private static final float MAX_YAW_STEP_DEG = 28.0F;
     private static final float MAX_FIRE_YAW_ERR_DEG = 14.0F;
 
@@ -430,15 +432,22 @@ public final class TaczNpcShooterBridge {
 
     /**
      * Checks geometric stability before locking aim/firing to prevent spinning NPCs
-     * ({@code atan2(0,0)} flips when a target stands directly above/below a guard).
+     * ({@code atan2(0,0)} flips when a target stands directly above/below a guard):
+     * - Level / upward: {@code |dy| <= 3.0m} and {@code horizSq >= 0.25} (0.5m horizontal).
+     * - Elevated watchtower firing DOWN: {@code target.Y < guard.Y && drop <= 10.0m && horizSq >= 4.0}
+     *   (2.0m horizontal) so tower guards shoot Spore mobs below without spinning flips.
      */
     public static boolean isStableAimGeometry(@Nullable Mob guard, @Nullable LivingEntity target) {
         if (guard == null || target == null || !target.isAlive() || target.isRemoved()) return false;
         if (!guard.hasLineOfSight(target)) return false;
-        if (Math.abs(target.getY() - guard.getY()) > MAX_AIM_VERTICAL_DELTA) return false;
+        double drop = guard.getY() - target.getY(); // positive when target is below guard
         double dx = target.getX() - guard.getX();
         double dz = target.getZ() - guard.getZ();
-        return (dx * dx + dz * dz) >= MIN_AIM_HORIZ_DIST_SQ;
+        double horizSq = dx * dx + dz * dz;
+        if (drop > MAX_AIM_VERTICAL_DELTA) {
+            return drop <= MAX_AIM_VERTICAL_DELTA_DOWN && horizSq >= MIN_AIM_HORIZ_DIST_SQ_TOWER;
+        }
+        return Math.abs(drop) <= MAX_AIM_VERTICAL_DELTA && horizSq >= MIN_AIM_HORIZ_DIST_SQ;
     }
 
     /**
@@ -476,7 +485,7 @@ public final class TaczNpcShooterBridge {
                 return true;
             }
 
-            // 2. Gate aim/shoot strictly on LOS, vertical band (<=3m), and non-zero horizontal distance (>=0.5m).
+            // 2. Gate aim/shoot strictly on LOS, vertical band (<=3m up / <=10m down), and horizontal anti-spin margin.
             if (!isStableAimGeometry(guard, target)) {
                 h.aim.invoke(operator, false);
                 return true;

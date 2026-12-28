@@ -52,7 +52,7 @@ public final class PrologueStructurePlacer {
     public static final int COMPLEX_SIZE = 128; // V17: 8x8 chunks, 3 levels, 14 furnished zones
     public static final int BUILD_BLOCKS_PER_TICK = 900;
     public static final int GENERATING_BLOCKS_PER_TICK = 2400;
-    public static final int RUIN_BLOCKS_PER_TICK = 256;
+    public static final int RUIN_BLOCKS_PER_TICK = 512;
     public static final int BUILD_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     public static final int RUIN_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
@@ -161,8 +161,14 @@ public final class PrologueStructurePlacer {
                 int wx = origin.getX() + ox;
                 int wz = origin.getZ() + oz;
                 int h = gen.getBaseHeight(wx, wz, Heightmap.Types.WORLD_SURFACE_WG, sl, rs);
-                if (h < seaLevel + 1 || h > seaLevel + 34) {
+                if (h < seaLevel + 2 || h > seaLevel + 34) {
                     return false;
+                }
+                if (sl.hasChunk(wx >> 4, wz >> 4)) {
+                    BlockPos surfProbe = new BlockPos(wx, h, wz);
+                    if (!sl.getFluidState(surfProbe).isEmpty() || !sl.getFluidState(surfProbe.below()).isEmpty()) {
+                        return false;
+                    }
                 }
                 if (h < minH) minH = h;
                 if (h > maxH) maxH = h;
@@ -692,7 +698,10 @@ public final class PrologueStructurePlacer {
     }
 
     public static void finalizePlacedBlockEntities(ServerLevel sl, PrologueSavedData data) {
-        // Courtyard Base Core T5: LOCKED to Aegis-Nexus facility (even in creative!)
+        // V22: Watertight drain + surface canopy wipe on all loaded chunks inside Site-01!
+        data.drainLoadedWaterAndCanopy(sl);
+
+        // Courtyard Base Core T5: LOCKED to Aegis-Nexus facility (even in creative!) and pre-charged!
         BlockPos corePos = data.getCoreT5Pos();
         if (sl.isLoaded(corePos) && sl.getBlockEntity(corePos) instanceof BaseCoreBlockEntity core) {
             if (core.getTier() < 5) {
@@ -707,12 +716,16 @@ public final class PrologueStructurePlacer {
                 core.assembleMultiblock();
             }
             core.setFacilityLocked(true);
+            core.setPrologueShieldState(true, 1.0F, 0x00E5FF);
             core.markDirtyAndSync();
         }
 
         configureGate(sl, data.getGalleryGatePos(), true);
-        configureGate(sl, data.getDeconGatePos(), false);
+        configureGate(sl, data.getDeconGatePos(), data.isDeconUnlocked());
         configureGate(sl, data.getSurfaceGatePos(), true);
+        if (data.isCasePickedUp()) {
+            PrologueMeltdownDirector.unlockEscapeBulkheads(sl, data);
+        }
 
         if (data.getLockerPositions().size() >= 3) {
             configureLocker(sl, data.getLockerPositions().get(0), LockerRole.RESEARCH_LEAD);

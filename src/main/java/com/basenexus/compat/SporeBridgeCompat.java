@@ -70,10 +70,11 @@ public final class SporeBridgeCompat {
     public static final int MAX_PURGE_RADIUS = 20;
 
     public static final String PROLOGUE_WAVE_TAG = "basenexus_prologue_wave";
+    private static final double SURFACE_LAYER_TOLERANCE = 3.0D;
     private static final int WEST_WING_WAVE_INTERVAL_TICKS = 160;
-    private static final int WEST_WING_MAX_ALIVE_SPORE = 14;
-    private static final int WEST_WING_MIN_SPAWN = 2;
-    private static final int WEST_WING_MAX_SPAWN = 3;
+    private static final int WEST_WING_MAX_ALIVE_SPORE = 28;
+    private static final int WEST_WING_MIN_SPAWN = 4;
+    private static final int WEST_WING_MAX_SPAWN = 6;
 
     /** Safe West Wing Virex Spore breach wave pools (verified in spore_1.21.1_2.2.0j_neo.jar). */
     private static final String[] WEST_WAVE_COMMON = {
@@ -465,6 +466,15 @@ public final class SporeBridgeCompat {
                 return;
             }
             AABB sectorBounds = provider.getActiveSector01Bounds(sl);
+            if (nextTarget != null && !samePrologueVerticalLayer(sl, mob, nextTarget)) {
+                LivingEntity guard = findNearestGuard(sl, mobPos, PROLOGUE_GUARD_BIAS_RADIUS, sectorBounds);
+                if (guard != null) {
+                    event.setNewAboutToBeSetTarget(guard);
+                } else {
+                    event.setCanceled(true);
+                }
+                return;
+            }
             if (nextTarget == null || nextTarget instanceof Player) {
                 LivingEntity guard = findNearestGuard(sl, mobPos, PROLOGUE_GUARD_BIAS_RADIUS, sectorBounds);
                 if (guard != null) {
@@ -724,6 +734,11 @@ public final class SporeBridgeCompat {
             LivingEntity guard = findNearestGuard(level, anchor, PROLOGUE_GUARD_BIAS_RADIUS, capBox);
             if (guard != null) {
                 mob.setTarget(guard);
+            } else {
+                BlockPos surfCore = PrologueSavedData.getSurfaceCorePos(level);
+                if (surfCore != null && !surfCore.equals(BlockPos.ZERO)) {
+                    mob.getNavigation().moveTo(surfCore.getX() + 0.5D, surfCore.getY(), surfCore.getZ() + 0.5D, 1.15D);
+                }
             }
 
             if (level.addFreshEntity(mob)) {
@@ -1134,6 +1149,22 @@ public final class SporeBridgeCompat {
         return snap;
     }
 
+    private static boolean samePrologueVerticalLayer(ServerLevel level, Entity a, Entity b) {
+        return samePrologueVerticalLayerY(level, a.getY(), b.getY());
+    }
+
+    private static boolean samePrologueVerticalLayerY(ServerLevel level, double yA, double yB) {
+        try {
+            if (!PrologueSavedData.isPrologueActive(level)) return true;
+            PrologueSavedData data = PrologueSavedData.get(level);
+            if (!level.dimension().location().equals(data.getDimensionId())) return true;
+            double surfFloor = data.getSurfaceY() - SURFACE_LAYER_TOLERANCE;
+            return (yA >= surfFloor) == (yB >= surfFloor);
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
     @Nullable
     private static LivingEntity findNearestGuard(ServerLevel level, BlockPos origin, double radius,
                                                    @Nullable AABB sectorBounds) {
@@ -1142,7 +1173,10 @@ public final class SporeBridgeCompat {
             search = search.intersect(sectorBounds.inflate(4.0D));
         }
         Vec3 center = Vec3.atCenterOf(origin);
-        return level.getEntitiesOfClass(LivingEntity.class, search, SporeBridgeCompat::isGuardNpc).stream()
+        double originY = origin.getY();
+        return level.getEntitiesOfClass(LivingEntity.class, search,
+                        g -> isGuardNpc(g) && samePrologueVerticalLayerY(level, originY, g.getY()))
+                .stream()
                 .min(Comparator.comparingDouble(g -> g.position().distanceToSqr(center)))
                 .orElse(null);
     }

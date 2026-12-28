@@ -1,7 +1,7 @@
 {
   "itemGroup.basenexus": "Base Nexus",
   "block.basenexus.base_core": "Base Core",
-  "block.basenexus.nexus_dummy": "Base Core Frame",
+  "block.basenexus.nexus_dummy": "Facility Frame",
   "block.basenexus.control_terminal": "Control Terminal",
   "block.basenexus.shield_gate": "Shield Gate",
   "block.basenexus.kinetic_input": "Kinetic Input",
@@ -991,5 +991,12 @@
   "message.basenexus.shield_gate.quarantine.clean_first": "§c[Bio-Quarantine] Complete decontamination first!",
   "message.basenexus.shield_gate.quarantine.alarm": "§c[BIO-QUARANTINE] Infection detected (Spore/Hordes)! Passage sealed. Shift+RMB gate -> Decontaminate (%s FE).",
   "message.basenexus.shield_gate.blackout_exit_override": "§e[Shield Gate] §fCore unpowered / unlinked — manual emergency exit override engaged.",
-  "message.basenexus.shield_gate.radius_drift_standby": "§e[Shield Gate] §fShield radius changed (%s -> %s). Gate switched to standby — manual exit stays available, or Shift+RMB / break to relocate!"
+  "message.basenexus.shield_gate.radius_drift_standby": "§e[Shield Gate] §fShield radius changed (%s -> %s). Gate switched to standby — manual exit stays available, or Shift+RMB / break to relocate!",
+  "message.basenexus.bulkhead.unlocked": "§a[Site-01] §fEscape bulkheads unlocked — head to Decon Airlock!",
+  "message.basenexus.decon.already_running": "§b[Decon] §fCycle already running (%ss left)...",
+  "message.basenexus.decon.no_energy": "§c[Decon] Not enough FE energy (%s/%s)!",
+  "message.basenexus.decon.no_fluid": "§c[Decon] Not enough fluid (%s mB water/coolant/napalm required)!",
+  "message.basenexus.decon.cycle_start": "§e[Decon] §f15-second UV purge engaged! Alarm attracts hostiles!",
+  "message.basenexus.decon.progress": "§b[Decon]: §fPurging... §e%ss",
+  "message.basenexus.decon.complete": "§a[Decon Chamber] §fBiological contamination completely purged!"
 }

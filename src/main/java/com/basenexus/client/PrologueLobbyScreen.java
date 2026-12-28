@@ -34,6 +34,7 @@ public class PrologueLobbyScreen extends Screen {
     private int top;
     private NexusUiKit.TacticalButton readyBtn;
     private NexusUiKit.TacticalButton startSoloBtn;
+    private boolean renderingBody = false;
 
     public PrologueLobbyScreen() {
         super(Component.translatable("screen.basenexus.prologue.title"));
@@ -105,9 +106,18 @@ public class PrologueLobbyScreen extends Screen {
     }
 
     @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (renderingBody) return; // Prevent MC 1.21.1 super.render() from painting over panel/text!
+        g.fill(0, 0, this.width, this.height, 0xCC050910);
+    }
+
+    @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        g.fill(0, 0, this.width, this.height, NexusUiKit.BG_BACKDROP);
-        NexusUiKit.drawPanel(g, left, top, PANEL_W, PANEL_H, NexusUiKit.CYAN);
+        this.left = (this.width - PANEL_W) / 2;
+        this.top = (this.height - PANEL_H) / 2;
+
+        g.fill(0, 0, this.width, this.height, 0xD8050910);
+        NexusUiKit.drawPanel(g, left, top, PANEL_W, PANEL_H, NexusUiKit.CYAN, true);
         NexusUiKit.drawHeaderBar(g, this.font, left + 2, top + 2, PANEL_W - 4, 24,
                 Component.translatable("screen.basenexus.prologue.title"), NexusUiKit.CYAN);
 
@@ -152,7 +162,12 @@ public class PrologueLobbyScreen extends Screen {
         Component hint = Component.translatable("screen.basenexus.prologue.e4mc_hint");
         g.drawCenteredString(this.font, hint, left + PANEL_W / 2, top + PANEL_H - 16, NexusUiKit.TEXT_DIM);
 
-        super.render(g, mouseX, mouseY, partialTick);
+        renderingBody = true;
+        try {
+            super.render(g, mouseX, mouseY, partialTick);
+        } finally {
+            renderingBody = false;
+        }
     }
 
     @Override

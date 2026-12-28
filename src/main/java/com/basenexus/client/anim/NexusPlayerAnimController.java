@@ -44,6 +44,7 @@ public final class NexusPlayerAnimController {
     public static final String ANIM_SEED_ZERO_DRAW = "seed_zero_draw";
     public static final String ANIM_SEED_ZERO_DEPLOY = "seed_zero_deploy";
     public static final String ANIM_TACTICAL_TABLE_OPERATE = "tactical_table_operate";
+    public static final String ANIM_HELMET_EQUIP = "helmet_equip";
 
     public static final List<String> ALL_ANIMS = List.of(
             ANIM_CRYO_WAKEUP,
@@ -56,11 +57,22 @@ public final class NexusPlayerAnimController {
             ANIM_SEED_ZERO_PICKUP,
             ANIM_SEED_ZERO_DRAW,
             ANIM_SEED_ZERO_DEPLOY,
-            ANIM_TACTICAL_TABLE_OPERATE
+            ANIM_TACTICAL_TABLE_OPERATE,
+            ANIM_HELMET_EQUIP
+    );
+
+    /** Minimum protected cutscene playback durations (ms) so idle/loop/tool ticks never cut them short. */
+    private static final Map<String, Long> PROTECTED_CUTSCENE_MS = Map.of(
+            ANIM_CRYO_WAKEUP, 6000L,
+            ANIM_SEED_ZERO_PICKUP, 3500L,
+            ANIM_SEED_ZERO_DEPLOY, 4000L,
+            ANIM_HELMET_EQUIP, 2400L
     );
 
     private static final int LAYER_PRIORITY = 1000;
     private static final Map<AbstractClientPlayer, Object> PLAYER_LAYERS = new WeakHashMap<>();
+    private static final Map<UUID, String> ACTIVE_CUTSCENE_ID = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<UUID, Long> ACTIVE_CUTSCENE_UNTIL_MS = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static boolean initialized = false;
     private static boolean available = false;
@@ -207,7 +219,25 @@ public final class NexusPlayerAnimController {
     public static boolean stopLocal(int fadeTicks) {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.player == null) return false;
-        return stopForPlayer(mc.player, fadeTicks);
+        return stopForPlayer(mc.player, fadeTicks, false);
+    }
+
+    public static boolean stopLocalForce(int fadeTicks) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.player == null) return false;
+        return stopForPlayer(mc.player, fadeTicks, true);
+    }
+
+    public static boolean isCutsceneAnimPlaying(UUID playerUuid) {
+        if (playerUuid == null) return false;
+        Long until = ACTIVE_CUTSCENE_UNTIL_MS.get(playerUuid);
+        if (until == null) return false;
+        if (System.currentTimeMillis() >= until) {
+            ACTIVE_CUTSCENE_UNTIL_MS.remove(playerUuid);
+            ACTIVE_CUTSCENE_ID.remove(playerUuid);
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -221,7 +251,7 @@ public final class NexusPlayerAnimController {
         Player p = mc.level.getPlayerByUUID(playerUuid);
         if (!(p instanceof AbstractClientPlayer clientPlayer)) return;
         if (stop || animId == null || animId.isBlank()) {
-            stopForPlayer(clientPlayer, Math.max(0, fadeTicks));
+            stopForPlayer(clientPlayer, Math.max(0, fadeTicks), false);
         } else {
             playForPlayer(clientPlayer, animId, Math.max(0, fadeTicks), false);
         }
@@ -229,10 +259,25 @@ public final class NexusPlayerAnimController {
 
     public static boolean playForPlayer(AbstractClientPlayer player, String animId, int fadeTicks, boolean firstPersonModel) {
         if (!available || player == null || animId == null || animId.isBlank()) return false;
+        String cleanId = animId.trim();
+        UUID uuid = player.getUUID();
+        boolean incomingCutscene = PROTECTED_CUTSCENE_MS.containsKey(cleanId);
+
+        // V22: Protect active one-shot cutscene animations from premature interruption or accidental restarts.
+        if (isCutsceneAnimPlaying(uuid)) {
+            if (!incomingCutscene) {
+                return false;
+            }
+            String active = ACTIVE_CUTSCENE_ID.get(uuid);
+            if (cleanId.equals(active)) {
+                return false;
+            }
+        }
+
         Object layer = resolveLayer(player);
         if (layer == null) return false;
 
-        Object keyframeAnim = resolveAnimation(animId.trim());
+        Object keyframeAnim = resolveAnimation(cleanId);
         if (keyframeAnim == null) return false;
 
         try {
@@ -248,15 +293,29 @@ public final class NexusPlayerAnimController {
             } else {
                 setAnimationMethod.invoke(layer, animPlayer);
             }
+            if (incomingCutscene) {
+                ACTIVE_CUTSCENE_ID.put(uuid, cleanId);
+                ACTIVE_CUTSCENE_UNTIL_MS.put(uuid, System.currentTimeMillis() + PROTECTED_CUTSCENE_MS.get(cleanId));
+            }
             return true;
         } catch (Throwable t) {
-            BaseNexusMod.LOGGER.debug("[BaseNexus] Failed playing player anim '{}': {}", animId, t.toString());
+            BaseNexusMod.LOGGER.debug("[BaseNexus] Failed playing player anim '{}': {}", cleanId, t.toString());
             return false;
         }
     }
 
     public static boolean stopForPlayer(AbstractClientPlayer player, int fadeTicks) {
+        return stopForPlayer(player, fadeTicks, false);
+    }
+
+    public static boolean stopForPlayer(AbstractClientPlayer player, int fadeTicks, boolean force) {
         if (!available || player == null) return false;
+        UUID uuid = player.getUUID();
+        if (!force && isCutsceneAnimPlaying(uuid)) {
+            return false;
+        }
+        ACTIVE_CUTSCENE_UNTIL_MS.remove(uuid);
+        ACTIVE_CUTSCENE_ID.remove(uuid);
         Object layer = resolveLayer(player);
         if (layer == null) return false;
         try {

@@ -1,7 +1,7 @@
 {
   "format_version": "1.8.0",
   "animations": {
-    "animation.basenexus.liquidation_code_use": {
+    "liquidation_code_use": {
       "loop": false,
       "animation_length": 2.8,
       "bones": {

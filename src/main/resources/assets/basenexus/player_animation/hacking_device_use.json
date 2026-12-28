@@ -1,7 +1,7 @@
 {
   "format_version": "1.8.0",
   "animations": {
-    "animation.basenexus.hacking_device_use": {
+    "hacking_device_use": {
       "loop": true,
       "animation_length": 2.0,
       "bones": {

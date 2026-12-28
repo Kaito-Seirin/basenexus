@@ -191,19 +191,19 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
         if (active) {
             if (player != null) {
                 int secLeft = (CYCLE_DURATION - cycleTicks + 19) / 20;
-                player.displayClientMessage(Component.literal("§b[Дезинфекция] §fЦикл уже идёт (осталось " + secLeft + "с)..."), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.decon.already_running", secLeft), true);
             }
             return;
         }
         if (energyStored < FE_PER_TICK * 20) {
             if (player != null) {
-                player.displayClientMessage(Component.literal("§c[Дезинфекция] Недостаточно энергии FE (" + energyStored + "/" + MAX_ENERGY + ")!"), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.decon.no_energy", energyStored, MAX_ENERGY), true);
             }
             return;
         }
         if (fluidTank.getFluidAmount() < FLUID_PER_CYCLE) {
             if (player != null) {
-                player.displayClientMessage(Component.literal("§c[Дезинфекция] Недостаточно жидкости (нужно " + FLUID_PER_CYCLE + " mB воды/охладителя/напалма)!"), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.decon.no_fluid", FLUID_PER_CYCLE), true);
             }
             return;
         }
@@ -215,7 +215,7 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
             SelfDestructSequence.broadcastVoice(sl, worldPosition, 32.0D, "basenexus.sd.voice.decon_start");
         }
         if (player != null) {
-            player.displayClientMessage(Component.literal("§e[Дезинфекция] §fЗапущен 15-секундный цикл UV-очистки! Тревога привлекает врагов!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.decon.cycle_start"), true);
         }
         markDirtyAndSync();
     }
@@ -270,6 +270,8 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
                 int secLeft = Math.max(1, (PROLOGUE_MIST_DURATION - chamber.prologueMistTicks + 19) / 20);
                 sl.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.75F, 1.1F);
                 for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, interiorBox)) {
+                    sp.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                            net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 40, 4, false, false));
                     sp.displayClientMessage(Component.translatable("message.basenexus.decon.mist_progress", secLeft), true);
                 }
             }
@@ -323,7 +325,9 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
         if (chamber.cycleTicks % 20 == 1) {
             int secLeft = Math.max(1, (CYCLE_DURATION - chamber.cycleTicks + 19) / 20);
             for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, interiorBox)) {
-                sp.displayClientMessage(Component.literal("§b[Дезинфекция]: §fОчистка... §e" + secLeft + "с"), true);
+                sp.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                        net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 40, 4, false, false));
+                sp.displayClientMessage(Component.translatable("message.basenexus.decon.progress", secLeft), true);
             }
         }
 
@@ -360,7 +364,7 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
         for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, interiorBox)) {
             curePlayer(sp);
             curedPlayers++;
-            sp.displayClientMessage(Component.literal("§a[Камера дезинфекции] §fБиологическое заражение полностью устранено!"), true);
+            sp.displayClientMessage(Component.translatable("message.basenexus.decon.complete"), true);
         }
 
         double cx = worldPosition.getX() + 0.5D;
@@ -477,11 +481,11 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
         sl.destroyBlock(worldPosition, true);
     }
 
-    private static final VoxelShape ROOF_HEADROOM_SHAPE = Block.box(0, 8, 0, 16, 16, 16);
-    private static final VoxelShape WALL_NEG_X = Block.box(9, 0, 0, 16, 16, 16);
-    private static final VoxelShape WALL_POS_X = Block.box(0, 0, 0, 7, 16, 16);
-    private static final VoxelShape WALL_NEG_Z = Block.box(0, 0, 9, 16, 16, 16);
-    private static final VoxelShape WALL_POS_Z = Block.box(0, 0, 0, 16, 16, 7);
+    private static final VoxelShape ROOF_HEADROOM_SHAPE = Block.box(0, 12, 0, 16, 16, 16);
+    private static final VoxelShape WALL_NEG_X = Block.box(11, 0, 0, 16, 16, 16);
+    private static final VoxelShape WALL_POS_X = Block.box(0, 0, 0, 5, 16, 16);
+    private static final VoxelShape WALL_NEG_Z = Block.box(0, 0, 11, 16, 16, 16);
+    private static final VoxelShape WALL_POS_Z = Block.box(0, 0, 0, 16, 16, 5);
 
     @Override
     public VoxelShape getDummyShape(BlockPos dummyPos, BlockState state, BlockGetter level, CollisionContext ctx) {
@@ -509,24 +513,25 @@ public class DecontaminationChamberBlockEntity extends BlockEntity implements Ge
             if (isSideWall) {
                 return sideWallShape(dx, dz);
             }
-            return Shapes.block();
+            return Shapes.empty();
         }
         if (dy == 1) {
             if (dx == 0 && dz == 0) {
                 return Shapes.empty();
             }
-            if (isDoorway && !active) {
+            // NEVER trap or suffocate players inside the doorway during prologue mist or normal operation!
+            if (isDoorway) {
                 return Shapes.empty();
             }
             if (isSideWall) {
                 return sideWallShape(dx, dz);
             }
-            return Shapes.block();
+            return Shapes.empty();
         }
-        if (dy == 2 && (dx == 0 && dz == 0 || isDoorway)) {
-            return ROOF_HEADROOM_SHAPE;
+        if (dy == 2) {
+            return prologueMistActive ? Shapes.empty() : ROOF_HEADROOM_SHAPE;
         }
-        return Shapes.block();
+        return Shapes.empty();
     }
 
     private static VoxelShape sideWallShape(int dx, int dz) {

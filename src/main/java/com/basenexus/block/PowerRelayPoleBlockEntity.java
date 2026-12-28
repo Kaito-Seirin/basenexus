@@ -134,7 +134,9 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
         sl.playSound(null, worldPosition, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 0.7F, 1.5F);
         sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, worldPosition.getX() + 0.5D, topY, worldPosition.getZ() + 0.5D, 25, 0.4, 0.4, 0.4, 0.12);
         sl.sendParticles(ParticleTypes.LARGE_SMOKE, worldPosition.getX() + 0.5D, topY, worldPosition.getZ() + 0.5D, 12, 0.25, 0.25, 0.25, 0.03);
-        SelfDestructSequence.broadcastVoice(sl, worldPosition, 64.0D, "basenexus.sd.voice.err_pole_overload");
+        if (!isSuppressedForPrologue(sl, worldPosition)) {
+            SelfDestructSequence.broadcastVoice(sl, worldPosition, 64.0D, "basenexus.sd.voice.err_pole_overload");
+        }
         setChanged();
         sl.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
@@ -474,7 +476,9 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
                 sl.playSound(null, pos, BaseNexusMod.SHIELD_DISABLE_SOUND.get(), SoundSource.BLOCKS, 0.4F, 0.9F);
                 be.lastOverloadWarnTick = sl.getGameTime();
                 be.warnNearbyAllies(sl, pos, "§cПерегрузка опоры ЛЭП — передача отключена на 10с! Замените на СН/ВН!");
-                SelfDestructSequence.broadcastVoice(sl, pos, 64.0D, "basenexus.sd.voice.err_pole_overload");
+                if (!isSuppressedForPrologue(sl, pos)) {
+                    SelfDestructSequence.broadcastVoice(sl, pos, 64.0D, "basenexus.sd.voice.err_pole_overload");
+                }
                 be.setChanged();
             }
         } else if (be.overloadTicks > 0) {
@@ -482,7 +486,14 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
         }
     }
 
+    private static boolean isSuppressedForPrologue(ServerLevel sl, BlockPos pos) {
+        if (com.basenexus.prologue.PrologueSavedData.isPrologueActive(sl)) return true;
+        BaseCoreBlockEntity core = BaseCoreRegistry.findNearestCore(sl, pos, 64.0D);
+        return core != null && core.isPrologueSiteCore(sl);
+    }
+
     private void warnNearbyAllies(ServerLevel sl, BlockPos pos, String message) {
+        if (isSuppressedForPrologue(sl, pos)) return;
         BaseCoreBlockEntity core = BaseCoreRegistry.findNearestCore(sl, pos, 64.0D);
         Component msg = Component.literal(message);
         for (Player p : sl.getEntitiesOfClass(Player.class, new AABB(pos).inflate(28.0D))) {

@@ -55,6 +55,17 @@ public class UndergroundCableBlock extends Block implements EntityBlock {
     }
 
     @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        if (level.isClientSide || oldState.is(state.getBlock())) return;
+        boolean riser = shouldBeRiser(level, pos);
+        if (state.getValue(RISER) != riser) {
+            level.setBlock(pos, state.setValue(RISER, riser), Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
+        }
+        level.updateNeighborsAt(pos, this);
+    }
+
+    @Override
     protected BlockState updateShape(BlockState state, Direction dir, BlockState neighborState,
                                      LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         return state.setValue(RISER, shouldBeRiser(level, pos));

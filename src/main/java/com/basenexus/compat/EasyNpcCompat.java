@@ -1,6 +1,7 @@
 package com.basenexus.compat;
 
 import com.basenexus.BaseNexusMod;
+import com.basenexus.prologue.PrologueSavedData;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -75,11 +76,17 @@ public final class EasyNpcCompat {
     public static final String AEGIS_GUARD_TAG = "BaseNexusAegisGuard";
     public static final String OUTPOST_TRADER_TAG = "basenexus_outpost_trader";
 
-    private static final double GUARD_TARGET_SCAN_RADIUS = 34.0D;
+    private static final double GUARD_TARGET_SCAN_RADIUS = 44.0D;
     private static final double GUARD_MAX_VERT_DELTA = 3.0D;
     private static final double GUARD_MAX_VERT_DELTA_DOWN = 10.0D;
     private static final double GUARD_MIN_HORIZ_SQ = 0.25D;
     private static final double GUARD_MIN_HORIZ_SQ_TOWER = 4.0D;
+    private static final double MIN_GUARD_SEPARATION = 2.6D;
+    private static final double MIN_GUARD_SEPARATION_SQ = MIN_GUARD_SEPARATION * MIN_GUARD_SEPARATION;
+    private static final double SURFACE_LAYER_TOLERANCE = 3.0D;
+    private static final int SPORE_SURFACE_NUDGE_INTERVAL = 20;
+    private static final double SPORE_SURFACE_CORE_SCAN_RADIUS = 72.0D;
+    private static final double SPORE_SURFACE_GUARD_AGGRO_RADIUS = 22.0D;
     private static final long MISSING_GUARD_PRUNE_TICKS = 1200L; // 60s unloaded TTL
     private static final int GUARD_RETARGET_INTERVAL_TICKS = 20;
     private static final double GUARD_MAX_HEALTH = 50.0D;
@@ -197,6 +204,7 @@ public final class EasyNpcCompat {
             villager.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
             npc = villager;
         } else {
+            applyEasyNpcAppearance(npc, "PROFESSOR_01", "LOOK_AT");
             npc.setItemSlot(EquipmentSlot.CHEST, dyedLeather(Items.LEATHER_CHESTPLATE, COLOR_SCIENTIST_SLATE));
             npc.setItemSlot(EquipmentSlot.LEGS, dyedLeather(Items.LEATHER_LEGGINGS, COLOR_SECURITY_BLACK));
             npc.setItemSlot(EquipmentSlot.FEET, dyedLeather(Items.LEATHER_BOOTS, COLOR_SECURITY_BLACK));
@@ -217,25 +225,30 @@ public final class EasyNpcCompat {
     }
 
     /**
-     * Spawns an active combat Aegis-Nexus Security Guard with the black/white/lime tactical
-     * aesthetic and real TaCZ firearm loadout via {@link TaczNpcShooterBridge}.
-     *
-     * <p>When {@code easy_npc} is absent, spawns a re-aligned ranged {@link Pillager} tagged
-     * {@value #AEGIS_GUARD_TAG} (no daylight burn, cannot join raids, never targets players,
-     * fires real TaCZ bullets when TaCZ is loaded or crossbow bolts otherwise).</p>
+     * Spawns an active combat Aegis-Nexus Security Guard with built-in {@code SECURITY_01}
+     * full-sleeve uniform (when Easy NPC loaded — eliminates bare Steve/Alex arms under vests!),
+     * ZeroContact tactical armor, real TaCZ firearm loadout, >=2.6m separation from sibling guards,
+     * and non-stacked {@code LOOK_AT} nametags.
      */
     @Nullable
     public static Mob spawnSecurityGuard(ServerLevel level, BlockPos pos, @Nullable String customName,
                                          TaczNpcShooterBridge.GuardLoadout loadout) {
-        Component name = resolveName(customName, "entity.basenexus.npc.security_guard");
-        Mob npc = hasEasyNpc() ? trySpawnEasyNpcEntity(level, pos, "humanoid", name) : null;
+        BlockPos safePos = findSeparatedGuardSpawnPos(level, pos);
+        if (safePos == null) {
+            return null;
+        }
+        Component name = resolveGuardName(customName);
+        Mob npc = hasEasyNpc() ? trySpawnEasyNpcEntity(level, safePos, "humanoid", name) : null;
         if (npc == null) {
             Pillager fallback = EntityType.PILLAGER.create(level);
             if (fallback == null) return null;
             fallback.setCanJoinRaid(false);
             fallback.setPatrolLeader(false);
-            fallback.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
+            fallback.moveTo(safePos.getX() + 0.5D, safePos.getY(), safePos.getZ() + 0.5D, 0.0F, 0.0F);
             npc = fallback;
+        } else {
+            // Apply full-sleeve dark-blue security uniform under sleeveless ZeroContact vests + subtle LOOK_AT nametags.
+            applyEasyNpcAppearance(npc, "SECURITY_01", "LOOK_AT");
         }
 
         // Equip real ZeroContact tactical helmet & standalone vest when installed (safe dyed-leather fallback).
@@ -254,7 +267,8 @@ public final class EasyNpcCompat {
             npc.setHealth((float) GUARD_MAX_HEALTH);
         }
 
-        finalizeNpc(npc, pos, name, GUARD_NPC_TAG, 12);
+        finalizeNpc(npc, safePos, name, GUARD_NPC_TAG, 16);
+        npc.setCustomNameVisible(false); // Eliminates stacked floating nametag clutter across the courtyard.
         npc.addTag(AEGIS_GUARD_TAG);
         npc.setCanPickUpLoot(false);
         realignCombatGuardAi(npc);
@@ -264,6 +278,43 @@ public final class EasyNpcCompat {
             return npc;
         }
         return null;
+    }
+
+    /**
+     * Spawns a spread-out defensive perimeter of {@code 12..20} Aegis-Nexus guards around the
+     * surface T5 core courtyard (guaranteed {@code >= 2.6m} horizontal spacing, rotating loadouts,
+     * facing outward toward incoming Virex Spore waves).
+     */
+    public static List<Mob> spawnCourtyardDefensePerimeter(ServerLevel level, BlockPos coreT5Pos, int desiredCount) {
+        if (level == null || coreT5Pos == null || coreT5Pos.equals(BlockPos.ZERO)) return List.of();
+        int count = Math.max(12, Math.min(20, desiredCount));
+        List<Mob> spawned = new ArrayList<>(count);
+        TaczNpcShooterBridge.GuardLoadout[] loadouts = {
+                TaczNpcShooterBridge.GuardLoadout.RIFLE,
+                TaczNpcShooterBridge.GuardLoadout.HEAVY_MG,
+                TaczNpcShooterBridge.GuardLoadout.RIFLE,
+                TaczNpcShooterBridge.GuardLoadout.SIDEARM
+        };
+
+        for (int i = 0; i < count; i++) {
+            double angle = (Math.PI * 2.0D * i) / count;
+            double radius = (i % 2 == 0) ? 11.5D : 14.5D;
+            int gx = coreT5Pos.getX() + (int) Math.round(Math.cos(angle) * radius);
+            int gz = coreT5Pos.getZ() + (int) Math.round(Math.sin(angle) * radius);
+            BlockPos ground = snapToSurfaceStandable(level, new BlockPos(gx, coreT5Pos.getY(), gz));
+            if (ground == null) continue;
+
+            String label = String.format("Aegis Sec-%02d", i + 1);
+            Mob guard = spawnSecurityGuard(level, ground, label, loadouts[i % loadouts.length]);
+            if (guard != null) {
+                float outwardYaw = (float) (Math.atan2(Math.sin(angle), Math.cos(angle)) * (180.0D / Math.PI)) - 90.0F;
+                guard.setYRot(outwardYaw);
+                guard.setYHeadRot(outwardYaw);
+                guard.yBodyRot = outwardYaw;
+                spawned.add(guard);
+            }
+        }
+        return spawned;
     }
 
     /**
@@ -317,6 +368,11 @@ public final class EasyNpcCompat {
 
         // Keep Prologue West Wing Virex Spore breach waves active during meltdown (loaded chunks + capped).
         SporeBridgeCompat.tickPrologueWestWingSporeWaves(level);
+
+        // Keep surface Spore raiders focused on the surface T5 core & surface guards (not underground rooms!).
+        if (now % SPORE_SURFACE_NUDGE_INTERVAL == 0L) {
+            nudgeSurfaceSporeTowardCore(level);
+        }
 
         Set<UUID> set = TRACKED_GUARDS.get(level);
         if (set == null || set.isEmpty()) return;
@@ -401,6 +457,7 @@ public final class EasyNpcCompat {
     private static boolean canEngageTarget(Mob guard, @Nullable LivingEntity target) {
         if (!isValidGuardTarget(target)) return false;
         if (guard.distanceToSqr(target) > GUARD_TARGET_SCAN_RADIUS * GUARD_TARGET_SCAN_RADIUS) return false;
+        if (guard.level() instanceof ServerLevel sl && !samePrologueVerticalLayer(sl, guard, target)) return false;
         double drop = guard.getY() - target.getY(); // positive when target is below guard
         double dx = target.getX() - guard.getX();
         double dz = target.getZ() - guard.getZ();
@@ -436,6 +493,30 @@ public final class EasyNpcCompat {
         LivingEntity next = event.getNewAboutToBeSetTarget();
         if (next != null && !isValidGuardTarget(next)) {
             event.setCanceled(true);
+        }
+    }
+
+    /**
+     * Runs after {@code SporeBridgeCompat}'s HIGH handler: stops surface Spore monsters in Site-01
+     * from ignoring the surface T5 courtyard battle to lock onto underground NPCs or players.
+     */
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void onPrologueSurfaceSporeTarget(LivingChangeTargetEvent event) {
+        if (!ModIntegrations.hasSpore()) return;
+        if (!(event.getEntity() instanceof Mob mob) || !(mob.level() instanceof ServerLevel sl)) return;
+        if (!ModIntegrations.isSporeEntity(mob)) return;
+
+        PrologueSavedData data = getActivePrologueData(sl);
+        if (data == null || !isOnSurfaceSide(data, mob)) return;
+
+        LivingEntity next = event.getNewAboutToBeSetTarget();
+        if (next != null && !isOnSurfaceSide(data, next)) {
+            LivingEntity surfaceGuard = findNearestSurfaceGuard(sl, data, mob.blockPosition(), SPORE_SURFACE_GUARD_AGGRO_RADIUS);
+            if (surfaceGuard != null) {
+                event.setNewAboutToBeSetTarget(surfaceGuard);
+            } else {
+                event.setCanceled(true);
+            }
         }
     }
 
@@ -648,5 +729,157 @@ public final class EasyNpcCompat {
             return Component.literal(customName);
         }
         return Component.translatable(translationKey);
+    }
+
+    private static Component resolveGuardName(@Nullable String customName) {
+        if (customName != null && !customName.isBlank()) {
+            String trimmed = customName.trim();
+            if (trimmed.startsWith("Aegis-Nexus Guard #")) {
+                String num = trimmed.substring("Aegis-Nexus Guard #".length()).trim();
+                return Component.literal("Aegis Sec-" + num);
+            }
+            return Component.literal(trimmed);
+        }
+        return Component.translatable("entity.basenexus.npc.security_guard");
+    }
+
+    /** Applies built-in EasyNPC humanoid skin variant & LOOK_AT nametag visibility via pure reflection. */
+    private static void applyEasyNpcAppearance(Mob npc, String variantName, String nameVisibilityName) {
+        try {
+            Class<?> variantCap = Class.forName("de.markusbordihn.easynpc.entity.easynpc.data.VariantDataCapable");
+            if (variantCap.isInstance(npc)) {
+                variantCap.getMethod("setSkinVariantType", String.class).invoke(npc, variantName);
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            Class<?> displayCap = Class.forName("de.markusbordihn.easynpc.entity.easynpc.data.DisplayAttributeDataCapable");
+            if (displayCap.isInstance(npc)) {
+                @SuppressWarnings({"unchecked", "rawtypes"})
+                Class<Enum> attrTypeCls = (Class<Enum>) Class.forName("de.markusbordihn.easynpc.data.display.DisplayAttributeType");
+                @SuppressWarnings({"unchecked", "rawtypes"})
+                Class<Enum> visTypeCls = (Class<Enum>) Class.forName("de.markusbordihn.easynpc.data.display.NameVisibilityType");
+                Object attr = Enum.valueOf(attrTypeCls, "NAME_VISIBILITY");
+                Object vis = Enum.valueOf(visTypeCls, nameVisibilityName);
+                displayCap.getMethod("setDisplayAttribute", attrTypeCls, Enum.class).invoke(npc, attr, vis);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Nullable
+    private static BlockPos findSeparatedGuardSpawnPos(ServerLevel level, BlockPos requested) {
+        if (isGuardSpawnClear(level, requested)) return requested;
+        for (int r = 3; r <= 6; r++) {
+            for (int i = 0; i < 12; i++) {
+                double ang = (Math.PI * 2.0D * i) / 12.0D;
+                BlockPos cand = requested.offset(
+                        (int) Math.round(Math.cos(ang) * r), 0, (int) Math.round(Math.sin(ang) * r));
+                BlockPos ground = snapToSurfaceStandable(level, cand);
+                if (ground != null && isGuardSpawnClear(level, ground)) {
+                    return ground;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean isGuardSpawnClear(ServerLevel level, BlockPos pos) {
+        if (!level.isLoaded(pos)) return false;
+        AABB check = new AABB(pos).inflate(MIN_GUARD_SEPARATION, 2.5D, MIN_GUARD_SEPARATION);
+        Vec3 center = Vec3.atCenterOf(pos);
+        for (Entity e : level.getEntities(null, check)) {
+            if (!e.isAlive() || e.isRemoved() || !isAegisGuard(e)) continue;
+            double dx = e.getX() - center.x;
+            double dz = e.getZ() - center.z;
+            if ((dx * dx + dz * dz) < MIN_GUARD_SEPARATION_SQ && Math.abs(e.getY() - pos.getY()) <= 2.5D) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Nullable
+    private static BlockPos snapToSurfaceStandable(ServerLevel level, BlockPos around) {
+        if (!level.isLoaded(around)) return null;
+        for (int dy = 3; dy >= -3; dy--) {
+            BlockPos feet = around.offset(0, dy, 0);
+            BlockPos below = feet.below();
+            BlockPos head = feet.above();
+            if (level.getBlockState(below).isSolidRender(level, below)
+                    && level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
+                    && level.getBlockState(head).getCollisionShape(level, head).isEmpty()
+                    && level.getFluidState(feet).isEmpty()) {
+                return feet;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static PrologueSavedData getActivePrologueData(ServerLevel level) {
+        try {
+            if (!PrologueSavedData.isPrologueActive(level)) return null;
+            PrologueSavedData data = PrologueSavedData.get(level);
+            if (!level.dimension().location().equals(data.getDimensionId())) return null;
+            return data;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static boolean isOnSurfaceSide(PrologueSavedData data, Entity e) {
+        return e.getY() >= data.getSurfaceY() - SURFACE_LAYER_TOLERANCE;
+    }
+
+    private static boolean samePrologueVerticalLayer(ServerLevel level, Entity a, Entity b) {
+        PrologueSavedData data = getActivePrologueData(level);
+        if (data == null) return true;
+        return isOnSurfaceSide(data, a) == isOnSurfaceSide(data, b);
+    }
+
+    @Nullable
+    private static LivingEntity findNearestSurfaceGuard(ServerLevel level, PrologueSavedData data,
+                                                        BlockPos origin, double radius) {
+        AABB search = new AABB(origin).inflate(radius, 12.0D, radius);
+        Vec3 center = Vec3.atCenterOf(origin);
+        return level.getEntitiesOfClass(LivingEntity.class, search,
+                        g -> g.isAlive() && !g.isRemoved() && isAegisGuard(g) && isOnSurfaceSide(data, g))
+                .stream()
+                .min(Comparator.comparingDouble(g -> g.position().distanceToSqr(center)))
+                .orElse(null);
+    }
+
+    /**
+     * Redirects surface Virex Spore raiders in Site-01 toward the surface T5 core courtyard
+     * (and nearby surface guards), clearing any erroneous underground NPC/player targets.
+     */
+    private static void nudgeSurfaceSporeTowardCore(ServerLevel level) {
+        if (!ModIntegrations.hasSpore()) return;
+        PrologueSavedData data = getActivePrologueData(level);
+        if (data == null) return;
+        BlockPos corePos = data.getCoreT5Pos();
+        if (corePos == null || corePos.equals(BlockPos.ZERO)) return;
+
+        double surfFloor = data.getSurfaceY() - SURFACE_LAYER_TOLERANCE;
+        AABB scan = new AABB(corePos).inflate(SPORE_SURFACE_CORE_SCAN_RADIUS, 18.0D, SPORE_SURFACE_CORE_SCAN_RADIUS);
+        for (Mob mob : level.getEntitiesOfClass(Mob.class, scan,
+                m -> m.isAlive() && !m.isRemoved() && ModIntegrations.isSporeEntity(m))) {
+            if (mob.getY() < surfFloor) continue;
+            LivingEntity cur = mob.getTarget();
+            boolean badUndergroundTarget = (cur != null && cur.getY() < surfFloor);
+            if (badUndergroundTarget) {
+                mob.setTarget(null);
+                cur = null;
+            }
+            if (cur == null) {
+                LivingEntity nearGuard = findNearestSurfaceGuard(level, data, mob.blockPosition(), SPORE_SURFACE_GUARD_AGGRO_RADIUS);
+                if (nearGuard != null) {
+                    mob.setTarget(nearGuard);
+                } else if (mob.distanceToSqr(corePos.getX() + 0.5D, corePos.getY(), corePos.getZ() + 0.5D) > 25.0D) {
+                    mob.getNavigation().moveTo(corePos.getX() + 0.5D, corePos.getY(), corePos.getZ() + 0.5D, 1.15D);
+                }
+            }
+        }
     }
 }

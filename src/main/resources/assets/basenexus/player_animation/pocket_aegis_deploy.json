@@ -1,7 +1,7 @@
 {
   "format_version": "1.8.0",
   "animations": {
-    "animation.basenexus.pocket_aegis_deploy": {
+    "pocket_aegis_deploy": {
       "loop": false,
       "animation_length": 1.7,
       "bones": {

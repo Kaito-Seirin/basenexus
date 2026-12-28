@@ -101,21 +101,35 @@ public class EnergyCableBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
-        Level level = ctx.getLevel();
-        BlockPos pos = ctx.getClickedPos();
-        return defaultBlockState()
-                .setValue(NORTH, canConnectTo(level, pos, Direction.NORTH))
-                .setValue(SOUTH, canConnectTo(level, pos, Direction.SOUTH))
-                .setValue(EAST, canConnectTo(level, pos, Direction.EAST))
-                .setValue(WEST, canConnectTo(level, pos, Direction.WEST))
-                .setValue(UP, canConnectTo(level, pos, Direction.UP))
-                .setValue(DOWN, canConnectTo(level, pos, Direction.DOWN));
+        return computeConnectedState(ctx.getLevel(), ctx.getClickedPos(), defaultBlockState());
+    }
+
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        if (level.isClientSide || oldState.is(state.getBlock())) return;
+        // Ensures programmatic setBlock(..., UPDATE_CLIENTS) during prologue/worldgen connects all 3D arms immediately!
+        BlockState connected = computeConnectedState(level, pos, state);
+        if (connected != state) {
+            level.setBlock(pos, connected, Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
+        }
+        level.updateNeighborsAt(pos, this);
     }
 
     @Override
     protected BlockState updateShape(BlockState state, Direction dir, BlockState neighborState,
                                      LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         return state.setValue(propFor(dir), canConnectTo(level, pos, dir));
+    }
+
+    public static BlockState computeConnectedState(LevelReader level, BlockPos pos, BlockState baseState) {
+        return baseState
+                .setValue(NORTH, canConnectTo(level, pos, Direction.NORTH))
+                .setValue(SOUTH, canConnectTo(level, pos, Direction.SOUTH))
+                .setValue(EAST, canConnectTo(level, pos, Direction.EAST))
+                .setValue(WEST, canConnectTo(level, pos, Direction.WEST))
+                .setValue(UP, canConnectTo(level, pos, Direction.UP))
+                .setValue(DOWN, canConnectTo(level, pos, Direction.DOWN));
     }
 
     public static BooleanProperty propFor(Direction dir) {
@@ -150,6 +164,17 @@ public class EnergyCableBlock extends BaseEntityBlock {
                 || b instanceof SensorRadarBlock
                 || b instanceof HoloTacticalTableBlock
                 || b instanceof ShieldGateBlock
+                || b instanceof ControlTerminalBlock
+                || b instanceof CoreCoolingUnitBlock
+                || b instanceof OutpostNodeBlock
+                || b instanceof OutpostTeleporterBlock
+                || b instanceof PrototypeAssemblyBenchBlock
+                || b instanceof DieselAtsControllerBlock
+                || b instanceof DecontaminationChamberBlock
+                || b instanceof CryoPodBlock
+                || b instanceof AriaServerRackBlock
+                || b instanceof VirexSpecimenTankBlock
+                || b instanceof CryoManifoldConsoleBlock
                 || b instanceof NexusDummyBlock) {
             return true;
         }

@@ -35,6 +35,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
@@ -61,16 +62,13 @@ import java.util.UUID;
 public class PrologueEvents {
     private static final int WAKEUP_DURATION_TICKS = 90;  // 4.5s light-adaptation wakeup
     private static final int BRIEFING_AUTO_TICKS = 1200;  // 60s safety fallback
-    private static final int STRAGGLER_WARN_TICKS = 160;  // 8s warning before auto-TP
     private static final int GENERATING_MAX_TICKS = 200;  // 10s anti-stall cap on unloaded edge chunks
     private static int generatingTicks = 0;
 
-    private static final Map<UUID, Integer> STRAGGLER_TIMERS = new HashMap<>();
     private static final Map<UUID, List<ItemStack>> DEATH_INV_SNAPSHOT = new HashMap<>();
     private static final Map<UUID, List<ItemStack>> STASHED_INVENTORY = new HashMap<>();
 
     public static void clearTransientState() {
-        STRAGGLER_TIMERS.clear();
         DEATH_INV_SNAPSHOT.clear();
         STASHED_INVENTORY.clear();
         generatingTicks = 0;
@@ -321,9 +319,11 @@ public class PrologueEvents {
         if (data.isCasePickedUp()) return;
         data.setCasePickedUp(true);
         ensureSeedZeroCase(sp, data);
+        // V22: IMMEDIATELY unlock ALL escape bulkheads with clear green visual/audio feedback!
+        PrologueMeltdownDirector.unlockEscapeBulkheads(sl, data);
         PrologueMeltdownDirector.emitCueAll(sl, data,
                 PrologueMeltdownDirector.CUE_SEED_ZERO_PICKUP, "ALLIED", 0xFFB020, 7500);
-        PrologueMeltdownDirector.emitEffectPlayer(sl, sp, "case_pickup", 50, 1.0F);
+        PrologueMeltdownDirector.emitEffectPlayer(sl, sp, "case_pickup", 70, 1.0F);
         PrologueMeltdownDirector.emitWaypoint(sl, sp, "waypoint.basenexus.exit",
                 data.getDeconControllerPos(), 0x28E08B);
         sp.displayClientMessage(Component.translatable("message.basenexus.seed_zero.picked_up"), false);
@@ -433,7 +433,6 @@ public class PrologueEvents {
             }
             case MELTDOWN -> {
                 PrologueMeltdownDirector.tick(sl, data);
-                tickStragglerGuard(sl, data);
                 if (data.isCasePickedUp() && overworld.getGameTime() % 40L == 0L) {
                     for (ServerPlayer sp : getOnlineParticipants(sl, data)) {
                         ensureSeedZeroCase(sp, data);
@@ -461,39 +460,17 @@ public class PrologueEvents {
         }
     }
 
-    private static void tickStragglerGuard(ServerLevel sl, PrologueSavedData data) {
-        // V18: NEVER auto-teleport players before Seed-Zero Case is picked up (keep bulkhead locked w/ waypoint instead!)
-        if (!data.isCasePickedUp()) return;
-        PrologueSavedData.Checkpoint cp = data.getCheckpoint();
-        if (cp == PrologueSavedData.Checkpoint.CRYO) return;
+    // V22: All mid-play automatic straggler teleports removed! Players walk and explore freely.
 
-        BlockPos targetPos = data.getCheckpointPos(cp);
-        for (ServerPlayer sp : getOnlineParticipants(sl, data)) {
-            boolean behind = switch (cp) {
-                case GALLERY -> sp.getY() < data.getSurfaceY() - 3 && sp.getZ() > data.getGalleryGatePos().getZ() + 4;
-                case DECON -> sp.getY() < data.getSurfaceY() - 3 && sp.getX() < data.getDeconControllerPos().getX() - 8;
-                case LIFT -> sp.getY() < data.getSurfaceY() - 3 && sp.getX() < data.getLiftBottomAnchor().getX() - 6;
-                case SURFACE -> sp.getY() < data.getLiftTopAnchor().getY() - 6;
-                default -> false;
-            };
-            UUID uid = sp.getUUID();
-            if (!behind) {
-                STRAGGLER_TIMERS.remove(uid);
-                continue;
-            }
-            int ticks = STRAGGLER_TIMERS.getOrDefault(uid, 0) + 1;
-            STRAGGLER_TIMERS.put(uid, ticks);
-            if (ticks % 20 == 0 && ticks < STRAGGLER_WARN_TICKS) {
-                sp.displayClientMessage(Component.translatable("message.basenexus.prologue.straggler_warn",
-                        (STRAGGLER_WARN_TICKS - ticks) / 20), true);
-            }
-            if (ticks >= STRAGGLER_WARN_TICKS) {
-                STRAGGLER_TIMERS.remove(uid);
-                sp.teleportTo(sl, targetPos.getX() + 0.5D, targetPos.getY(), targetPos.getZ() + 0.5D, -90.0F, 0.0F);
-                sp.fallDistance = 0.0F;
-                sp.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 60, 4, false, false));
-                sp.displayClientMessage(Component.translatable("message.basenexus.prologue.straggler_tp"), true);
-            }
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer sp) || !(sp.level() instanceof ServerLevel sl)) return;
+        if (!PrologueSavedData.isPrologueActive(sl)) return;
+        PrologueSavedData data = PrologueSavedData.get(sl);
+        BlockPos decon = data.getDeconControllerPos();
+        if (!decon.equals(BlockPos.ZERO) && sp.blockPosition().distSqr(decon) <= 6.25D) {
+            // Zero damage of ANY kind (suffocation/inWall/magic/mob) inside the Site-01 Decon Chamber!
+            event.setCanceled(true);
         }
     }
 

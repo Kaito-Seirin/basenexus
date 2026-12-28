@@ -84,6 +84,7 @@ public class EnergyCableBlockEntity extends BlockEntity {
 
     private final CableEnergyStorage storage = new CableEnergyStorage(this::setChanged, () -> !this.manuallyDeenergized);
     private int bfsCooldown = 0;
+    private int shapeSyncCooldown = 0;
     private int spreadCheckCooldown = 0;
     private int drainCooldown = 0;
     private boolean myceliumInfected = false;
@@ -140,6 +141,24 @@ public class EnergyCableBlockEntity extends BlockEntity {
 
     public static void tickServer(Level level, BlockPos pos, BlockState state, EnergyCableBlockEntity be) {
         if (!(level instanceof ServerLevel sl)) return;
+
+        // Self-heal visual cable arms / riser state for cables placed programmatically or in older worlds!
+        if (be.shapeSyncCooldown <= 0) {
+            be.shapeSyncCooldown = 40;
+            if (state.getBlock() instanceof EnergyCableBlock) {
+                BlockState expected = EnergyCableBlock.computeConnectedState(sl, pos, state);
+                if (expected != state) {
+                    sl.setBlock(pos, expected, Block.UPDATE_CLIENTS);
+                }
+            } else if (state.getBlock() instanceof UndergroundCableBlock) {
+                boolean expectedRiser = UndergroundCableBlock.shouldBeRiser(sl, pos);
+                if (state.getValue(UndergroundCableBlock.RISER) != expectedRiser) {
+                    sl.setBlock(pos, state.setValue(UndergroundCableBlock.RISER, expectedRiser), Block.UPDATE_CLIENTS);
+                }
+            }
+        } else {
+            be.shapeSyncCooldown--;
+        }
 
         // Mycelium infection drain (20% FE drain every 1s) & slow spread (every 10s)
         if (be.myceliumInfected) {

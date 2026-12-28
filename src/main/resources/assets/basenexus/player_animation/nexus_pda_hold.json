@@ -1,7 +1,7 @@
 {
   "format_version": "1.8.0",
   "animations": {
-    "animation.basenexus.nexus_pda_hold": {
+    "nexus_pda_hold": {
       "loop": true,
       "animation_length": 2.4,
       "bones": {

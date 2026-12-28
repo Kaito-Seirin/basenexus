@@ -146,6 +146,8 @@ public class PrologueSavedData extends SavedData {
     private final List<BlockPos> cryoPodPositions = new ArrayList<>();
     private final List<BlockPos> lockerPositions = new ArrayList<>();
 
+    private final Set<Long> drainedChunks = new HashSet<>();
+
     // Chunk-keyed build & ruin queues (survive restarts; drain only in loaded chunks!)
     private final Map<Long, Deque<ChunkBlockEdit>> pendingBuildChunks = new HashMap<>();
     private int buildTotalCount = 0;
@@ -256,6 +258,19 @@ public class PrologueSavedData extends SavedData {
         return data.craterVaultPos;
     }
 
+    @Nullable
+    public static BlockPos getSurfaceCorePos(ServerLevel level) {
+        if (level == null) return null;
+        PrologueSavedData data = get(level);
+        if (!data.structurePlaced || data.coreT5Pos.equals(BlockPos.ZERO)) return null;
+        return data.coreT5Pos;
+    }
+
+    public static int getSurfaceDefenseY(ServerLevel level) {
+        if (level == null) return 64;
+        return get(level).surfaceY;
+    }
+
     public static boolean isWeldedBolt(ServerLevel level, BlockPos pos) {
         if (level == null || pos == null) return false;
         PrologueSavedData data = get(level);
@@ -315,9 +330,114 @@ public class PrologueSavedData extends SavedData {
         }
         if (q.isEmpty()) {
             pendingBuildChunks.remove(chunkKey);
+            drainFluidsAndCanopyInChunk(sl, chunkKey);
         }
         if (placed > 0) setDirty();
         return placed;
+    }
+
+    /**
+     * Sweeps a finished chunk intersecting Site-01 bounds:
+     * - Underground (ugY-2..surfaceY-1): removes ALL fluids/waterlogged states and seals outer fluid edges.
+     * - Above surface (surfaceY+1..surfaceY+26): wipes ALL trees/leaves/logs/grass/snow/fluids on courtyard.
+     */
+    public void drainFluidsAndCanopyInChunk(ServerLevel sl, long chunkKey) {
+        if (!hasBounds || !sl.dimension().location().equals(dimensionId)) return;
+        if (!drainedChunks.add(chunkKey)) return;
+        int cx = ChunkPos.getX(chunkKey);
+        int cz = ChunkPos.getZ(chunkKey);
+        if (!sl.hasChunk(cx, cz)) {
+            drainedChunks.remove(chunkKey);
+            return;
+        }
+        int xStart = Math.max(cx << 4, (int) Math.floor(sectorBounds.minX));
+        int xEnd = Math.min((cx << 4) + 15, (int) Math.ceil(sectorBounds.maxX));
+        int zStart = Math.max(cz << 4, (int) Math.floor(sectorBounds.minZ));
+        int zEnd = Math.min((cz << 4) + 15, (int) Math.ceil(sectorBounds.maxZ));
+        if (xStart > xEnd || zStart > zEnd) return;
+
+        int ugMinY = Math.max(sl.getMinBuildHeight(), ugOrigin.getY() - 2);
+        int surfTopY = Math.min(sl.getMaxBuildHeight() - 1, surfaceY + 26);
+        int bx0 = origin.getX();
+        int bz0 = origin.getZ();
+        int bx1 = bx0 + 127;
+        int bz1 = bz0 + 127;
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState seal = Blocks.DEEPSLATE_BRICKS.defaultBlockState();
+        BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
+        int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+        for (int x = xStart; x <= xEnd; x++) {
+            boolean outerX = x <= bx0 + 1 || x >= bx1 - 1;
+            for (int z = zStart; z <= zEnd; z++) {
+                boolean outer = outerX || z <= bz0 + 1 || z >= bz1 - 1;
+                // Underground fluid wipe & watertight perimeter seal
+                for (int y = ugMinY; y < surfaceY; y++) {
+                    mp.set(x, y, z);
+                    BlockState st = sl.getBlockState(mp);
+                    if (st.isAir()) continue;
+                    if (!st.getFluidState().isEmpty()) {
+                        if (st.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)
+                                && st.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)) {
+                            sl.setBlock(mp, st.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, false), flags);
+                        } else {
+                            sl.setBlock(mp, outer ? seal : air, flags);
+                        }
+                    } else if (st.is(Blocks.KELP) || st.is(Blocks.KELP_PLANT) || st.is(Blocks.SEAGRASS) || st.is(Blocks.TALL_SEAGRASS)) {
+                        sl.setBlock(mp, air, flags);
+                    }
+                }
+                // Surface canopy / foliage / snow / fluid wipe inside Site-01 128x128 footprint
+                if (x >= bx0 - 2 && x <= bx1 + 2 && z >= bz0 - 2 && z <= bz1 + 2) {
+                    for (int y = surfaceY + 1; y <= surfTopY; y++) {
+                        mp.set(x, y, z);
+                        BlockState st = sl.getBlockState(mp);
+                        if (st.isAir()) continue;
+                        if (isWipeableSurfaceClutter(st)) {
+                            sl.setBlock(mp, air, flags);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    public void drainLoadedWaterAndCanopy(ServerLevel sl) {
+        if (!hasBounds || !sl.dimension().location().equals(dimensionId)) return;
+        int minCx = ((int) Math.floor(sectorBounds.minX)) >> 4;
+        int maxCx = ((int) Math.ceil(sectorBounds.maxX)) >> 4;
+        int minCz = ((int) Math.floor(sectorBounds.minZ)) >> 4;
+        int maxCz = ((int) Math.ceil(sectorBounds.maxZ)) >> 4;
+        for (int cx = minCx; cx <= maxCx; cx++) {
+            for (int cz = minCz; cz <= maxCz; cz++) {
+                if (sl.hasChunk(cx, cz)) {
+                    drainFluidsAndCanopyInChunk(sl, ChunkPos.asLong(cx, cz));
+                }
+            }
+        }
+    }
+
+    private static boolean isWipeableSurfaceClutter(BlockState st) {
+        if (!st.getFluidState().isEmpty()) return true;
+        if (st.is(net.minecraft.tags.BlockTags.LOGS)
+                || st.is(net.minecraft.tags.BlockTags.LEAVES)
+                || st.is(net.minecraft.tags.BlockTags.SAPLINGS)
+                || st.is(net.minecraft.tags.BlockTags.FLOWERS)
+                || st.is(net.minecraft.tags.BlockTags.REPLACEABLE_BY_TREES)) {
+            return true;
+        }
+        return st.is(Blocks.SHORT_GRASS) || st.is(Blocks.TALL_GRASS)
+                || st.is(Blocks.FERN) || st.is(Blocks.LARGE_FERN)
+                || st.is(Blocks.VINE) || st.is(Blocks.DEAD_BUSH)
+                || st.is(Blocks.SNOW) || st.is(Blocks.SNOW_BLOCK) || st.is(Blocks.POWDER_SNOW)
+                || st.is(Blocks.ICE) || st.is(Blocks.PACKED_ICE) || st.is(Blocks.BLUE_ICE)
+                || st.is(Blocks.BAMBOO) || st.is(Blocks.SUGAR_CANE) || st.is(Blocks.CACTUS)
+                || st.is(Blocks.LILY_PAD) || st.is(Blocks.SWEET_BERRY_BUSH)
+                || st.is(Blocks.BROWN_MUSHROOM) || st.is(Blocks.RED_MUSHROOM)
+                || st.is(Blocks.BROWN_MUSHROOM_BLOCK) || st.is(Blocks.RED_MUSHROOM_BLOCK)
+                || st.is(Blocks.MUSHROOM_STEM) || st.is(Blocks.MOSS_CARPET)
+                || st.is(Blocks.KELP) || st.is(Blocks.KELP_PLANT)
+                || st.is(Blocks.SEAGRASS) || st.is(Blocks.TALL_SEAGRASS);
     }
 
     public int drainRuinChunk(ServerLevel sl, long chunkKey, int maxBudget, int flags) {
@@ -377,6 +497,7 @@ public class PrologueSavedData extends SavedData {
         pendingRuinChunks.clear();
         ruinTotalCount = 0;
         ruinDoneCount = 0;
+        drainedChunks.clear();
         setDirty();
     }
 
@@ -447,6 +568,7 @@ public class PrologueSavedData extends SavedData {
         pendingRuinChunks.clear();
         ruinTotalCount = 0;
         ruinDoneCount = 0;
+        drainedChunks.clear();
         readyPlayers.clear();
         wokenPlayers.clear();
         claimedKits.clear();
