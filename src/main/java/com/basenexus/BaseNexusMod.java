@@ -188,6 +188,33 @@ public class BaseNexusMod {
     public static final DeferredBlock<CryoManifoldConsoleBlock> CRYO_MANIFOLD_CONSOLE_BLOCK = BLOCKS.register("cryo_manifold_console",
             () -> new CryoManifoldConsoleBlock(BlockBehaviour.Properties.of()
                     .strength(4.0F, 150.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 6)));
+    // V23 Site-01 Aftermath Blocks
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> VITRIFIED_CRATER_SLAG_BLOCK = BLOCKS.register("vitrified_crater_slag",
+            () -> new net.minecraft.world.level.block.Block(BlockBehaviour.Properties.of()
+                    .strength(4.0F, 30.0F).sound(SoundType.BASALT).lightLevel(s -> 5)));
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> SCORCHED_MYCELIUM_BLOCK = BLOCKS.register("scorched_mycelium",
+            () -> new net.minecraft.world.level.block.Block(BlockBehaviour.Properties.of()
+                    .strength(1.5F, 8.0F).sound(SoundType.NETHER_WART).lightLevel(s -> 2)));
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> CHARRED_FLESH_CRUST_BLOCK = BLOCKS.register("charred_flesh_crust",
+            () -> new net.minecraft.world.level.block.Block(BlockBehaviour.Properties.of()
+                    .strength(2.0F, 10.0F).sound(SoundType.NETHER_WART)));
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> EMBER_ASH_LAYER_BLOCK = BLOCKS.register("ember_ash_layer",
+            () -> new net.minecraft.world.level.block.Block(BlockBehaviour.Properties.of()
+                    .strength(0.5F, 2.0F).sound(SoundType.SAND).noOcclusion().noCollission()) {
+                private static final net.minecraft.world.phys.shapes.VoxelShape ASH_SHAPE =
+                        net.minecraft.world.level.block.Block.box(0, 0, 0, 16, 1, 16);
+                @Override
+                protected net.minecraft.world.phys.shapes.VoxelShape getShape(
+                        net.minecraft.world.level.block.state.BlockState st,
+                        net.minecraft.world.level.BlockGetter lvl,
+                        net.minecraft.core.BlockPos p,
+                        net.minecraft.world.phys.shapes.CollisionContext ctx) {
+                    return ASH_SHAPE;
+                }
+            });
+    public static final DeferredBlock<FallenSoldierBlock> FALLEN_SOLDIER_BLOCK = BLOCKS.register("fallen_soldier_block",
+            () -> new FallenSoldierBlock(BlockBehaviour.Properties.of()
+                    .strength(2.0F, 12.0F).sound(SoundType.METAL).noOcclusion().noCollission()));
 
     public static final DeferredItem<BlockItem> ENERGY_COLLECTOR_ITEM = ITEMS.register("energy_collector",
             () -> new BlockItem(ENERGY_COLLECTOR_BLOCK.get(), new Item.Properties()));
@@ -284,6 +311,23 @@ public class BaseNexusMod {
             () -> new NexusGeoBlockItem(ARIA_SERVER_RACK_BLOCK.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
     public static final DeferredItem<NexusGeoBlockItem> CRYO_MANIFOLD_CONSOLE_ITEM = ITEMS.register("cryo_manifold_console",
             () -> new NexusGeoBlockItem(CRYO_MANIFOLD_CONSOLE_BLOCK.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+    // V23 Site-01 Aftermath Block Items & Loot Items
+    public static final DeferredItem<BlockItem> VITRIFIED_CRATER_SLAG_ITEM = ITEMS.register("vitrified_crater_slag",
+            () -> new BlockItem(VITRIFIED_CRATER_SLAG_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<BlockItem> SCORCHED_MYCELIUM_ITEM = ITEMS.register("scorched_mycelium",
+            () -> new BlockItem(SCORCHED_MYCELIUM_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<BlockItem> CHARRED_FLESH_CRUST_ITEM = ITEMS.register("charred_flesh_crust",
+            () -> new BlockItem(CHARRED_FLESH_CRUST_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<BlockItem> EMBER_ASH_LAYER_ITEM = ITEMS.register("ember_ash_layer",
+            () -> new BlockItem(EMBER_ASH_LAYER_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<BlockItem> FALLEN_SOLDIER_ITEM = ITEMS.register("fallen_soldier_block",
+            () -> new BlockItem(FALLEN_SOLDIER_BLOCK.get(), new Item.Properties()));
+    public static final DeferredItem<Item> AEGIS_DOGTAG = ITEMS.register("aegis_dogtag",
+            () -> new Item(new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+    public static final DeferredItem<Item> BROKEN_RIFLE_PARTS = ITEMS.register("broken_rifle_parts",
+            () -> new Item(new Item.Properties().stacksTo(16)));
+    public static final DeferredItem<Item> ENCRYPTED_LOG_DATAPAD = ITEMS.register("encrypted_log_datapad",
+            () -> new Item(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.RARE)));
     public static final DeferredItem<SeedZeroCaseItem> SEED_ZERO_CASE = ITEMS.register("seed_zero_case", SeedZeroCaseItem::new);
 
     // Tactical Artifacts & Protocol Phoenix
@@ -420,6 +464,8 @@ public class BaseNexusMod {
             BLOCK_ENTITIES.register("aria_server_rack", () -> BlockEntityType.Builder.of(AriaServerRackBlockEntity::new, ARIA_SERVER_RACK_BLOCK.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CryoManifoldConsoleBlockEntity>> CRYO_MANIFOLD_CONSOLE_BE =
             BLOCK_ENTITIES.register("cryo_manifold_console", () -> BlockEntityType.Builder.of(CryoManifoldConsoleBlockEntity::new, CRYO_MANIFOLD_CONSOLE_BLOCK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FallenSoldierBlockEntity>> FALLEN_SOLDIER_BE =
+            BLOCK_ENTITIES.register("fallen_soldier_block", () -> BlockEntityType.Builder.of(FallenSoldierBlockEntity::new, FALLEN_SOLDIER_BLOCK.get()).build(null));
 
     // Menus
     public static final DeferredHolder<MenuType<?>, MenuType<ControlTerminalMenu>> CONTROL_TERMINAL_MENU =
@@ -599,6 +645,14 @@ public class BaseNexusMod {
                         output.accept(SKY_GATE_CONTROLLER_ITEM.get());
                         output.accept(SPORE_VIVARIUM_ITEM.get());
                         output.accept(VIREX_SPECIMEN_TANK_ITEM.get());
+                        output.accept(VITRIFIED_CRATER_SLAG_ITEM.get());
+                        output.accept(SCORCHED_MYCELIUM_ITEM.get());
+                        output.accept(CHARRED_FLESH_CRUST_ITEM.get());
+                        output.accept(EMBER_ASH_LAYER_ITEM.get());
+                        output.accept(FALLEN_SOLDIER_ITEM.get());
+                        output.accept(AEGIS_DOGTAG.get());
+                        output.accept(BROKEN_RIFLE_PARTS.get());
+                        output.accept(ENCRYPTED_LOG_DATAPAD.get());
                         output.accept(BIO_CONTAINMENT_CAPSULE.get());
                         output.accept(BIO_FILTER_MASK.get());
                         output.accept(HACKING_DEVICE.get());

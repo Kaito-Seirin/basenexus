@@ -234,11 +234,16 @@ public final class PrologueMeltdownDirector {
     }
 
     public static void spawnCourtyardGuards(ServerLevel sl, PrologueSavedData data) {
-        // V22: use @compat-spore-npc spread-out 14-guard perimeter around the surface T5 core!
+        // V23: Strict tiered gating — never spawn surface battle while squad is still on B2!
+        if (data.getSurfaceStage() < 2 || data.isSurfaceBattleSpawned()) return;
         BlockPos corePos = resolvePrologueT5Pos(data);
-        if (sl.isLoaded(corePos)) {
-            com.basenexus.compat.EasyNpcCompat.spawnCourtyardDefensePerimeter(sl, corePos, 14);
+        int aliveCount = countLiveAegisGuards(sl, corePos, 56.0D);
+        int needed = Math.max(0, 14 - aliveCount);
+        if (needed > 0 && sl.isLoaded(corePos)) {
+            int spawned = com.basenexus.compat.EasyNpcCompat.spawnCourtyardDefensePerimeter(sl, corePos, needed).size();
+            data.setSurfaceGuardsSpawnedCount(aliveCount + Math.max(0, spawned));
         }
+        data.setSurfaceBattleSpawned(true);
         if (npcSpawnHook == null) return;
         List<BlockPos> guards = data.getEastGuardSpawnPoints();
         for (int i = 0; i < guards.size(); i++) {
@@ -246,14 +251,25 @@ public final class PrologueMeltdownDirector {
             if (!sl.isLoaded(gp)) continue;
             // Only fill Checkpoint Alpha / interior spots via hook (surface perimeter handled above)
             if (gp.getY() >= data.getSurfaceY() - 2) continue;
-            net.minecraft.world.phys.AABB occBox = new net.minecraft.world.phys.AABB(gp).inflate(2.5D, 2.0D, 2.5D);
+            net.minecraft.world.phys.AABB occBox = new net.minecraft.world.phys.AABB(gp).inflate(2.6D, 2.0D, 2.6D);
             boolean occupied = !sl.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, occBox,
-                    e -> e.isAlive() && (e.getTags().contains("basenexus_aegis_guard")
-                            || e.getTags().contains("basenexus_guard_npc")
-                            || e.getTags().contains("basenexus_prologue_guard"))).isEmpty();
+                    e -> e.isAlive() && isTaggedAegisGuard(e)).isEmpty();
             if (occupied) continue;
             npcSpawnHook.spawnPitGuard(sl, gp, 90.0F, "Aegis Sec-" + (i + 1));
         }
+    }
+
+    private static boolean isTaggedAegisGuard(net.minecraft.world.entity.LivingEntity e) {
+        var tags = e.getTags();
+        return tags.contains(com.basenexus.compat.EasyNpcCompat.AEGIS_GUARD_TAG)
+                || tags.contains(com.basenexus.compat.EasyNpcCompat.GUARD_NPC_TAG)
+                || tags.contains(com.basenexus.compat.EasyNpcCompat.BASENEXUS_NPC_TAG);
+    }
+
+    private static int countLiveAegisGuards(ServerLevel sl, BlockPos center, double radius) {
+        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(center).inflate(radius, 12.0D, radius);
+        return sl.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, box,
+                e -> e.isAlive() && !e.isRemoved() && isTaggedAegisGuard(e)).size();
     }
 
     /**
@@ -294,7 +310,7 @@ public final class PrologueMeltdownDirector {
         data.setMeltdownTicksRemaining(data.getMeltdownDurationTicks());
         data.setBreachAlertSent(true);
 
-        spawnCourtyardGuards(sl, data);
+        // V23: surface stays eerily SILENT (surfaceStage = 0) while players are still on B2!
         activatePrologueT5Dome(sl, data);
         emitCallsignCueAll(sl, data, CUE_BREACH_ALERT, "ALLIED", 0x2EE6FF, 13300);
         emitSfxMusicAll(sl, data, MUSIC_ESCAPE);
@@ -365,10 +381,23 @@ public final class PrologueMeltdownDirector {
             }
         }
 
-        // Beat 1 — Observation Gallery skylight crack + ShieldGate slam
+        // V23 Tiered surface pacing (0=SILENT -> 1=GALLERY_TEASE -> 2=FULL_BATTLE, monotonic!)
+        int curStage = data.getSurfaceStage();
+        if (curStage == 0 && rem % 120 == 0) {
+            for (ServerPlayer sp : players) {
+                sl.playSound(null, sp.blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.AMBIENT, 0.35F, 0.45F);
+            }
+        }
+        boolean anyOnSurface = players.stream().anyMatch(p -> p.getY() >= data.getSurfaceY() - 3.0D);
+        if (anyOnSurface && curStage < 2) {
+            data.advanceSurfaceStage(2);
+            spawnCourtyardGuards(sl, data);
+        }
+
+        // Beat 1 — Observation Gallery skylight crack + ShieldGate slam (advances surfaceStage -> 1!)
         int galZ = data.getGalleryGatePos().getZ();
         boolean playerInGallery = players.stream().anyMatch(p ->
-                p.getY() < data.getSurfaceY() - 3 && p.getZ() <= galZ - 2);
+                p.getY() < data.getSurfaceY() - 3 && p.getZ() <= galZ + 2);
         if (!data.isGalleryTriggered() && (rem <= tGallery || playerInGallery)) {
             triggerGalleryShow(sl, data);
         }
@@ -470,9 +499,15 @@ public final class PrologueMeltdownDirector {
         data.setGalleryTriggered(true);
         data.setGalleryBeatTimer(0);
         data.advanceCheckpoint(PrologueSavedData.Checkpoint.GALLERY);
-
+        // V23: Stage 1 GALLERY_TEASE (flares + distant volleys + preview Spore wave <= 6!)
+        data.advanceSurfaceStage(1);
+        BlockPos core = resolvePrologueT5Pos(data);
+        if (sl.isLoaded(core)) {
+            sl.playSound(null, core, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.HOSTILE, 2.2F, 0.72F);
+            sl.sendParticles(ParticleTypes.END_ROD, core.getX() - 10.0D, core.getY() + 12.0D, core.getZ() + 0.5D, 24, 3.0D, 3.0D, 3.0D, 0.14D);
+            sl.sendParticles(ParticleTypes.FLAME, core.getX() - 14.0D, core.getY() + 10.0D, core.getZ() + 4.0D, 18, 2.5D, 2.0D, 2.5D, 0.10D);
+        }
         emitCueAll(sl, data, CUE_GLASS_BULKHEAD, "ALLIED_TO_PROTOMIND", 0xFF3B4E, 9800);
-        spawnCourtyardGuards(sl, data);
         for (ServerPlayer sp : PrologueEvents.getOnlineParticipants(sl, data)) {
             emitWaypoint(sl, sp, "waypoint.basenexus.exit", data.getDeconControllerPos(), 0x28E08B);
         }
@@ -590,6 +625,9 @@ public final class PrologueMeltdownDirector {
         data.setLiftTriggered(true);
         data.setLiftSequenceTicks(0);
         data.advanceCheckpoint(PrologueSavedData.Checkpoint.LIFT);
+        // V23: Entering Lift triggers Stage 2 FULL_BATTLE reveal on the surface!
+        data.advanceSurfaceStage(2);
+        spawnCourtyardGuards(sl, data);
 
         if (!data.isLiftWarningSent()) {
             data.setLiftWarningSent(true);
@@ -716,8 +754,36 @@ public final class PrologueMeltdownDirector {
             sl.sendParticles(ParticleTypes.CLOUD, rx, cy - 0.5D, rz, 2, 0.8, 0.4, 0.8, 0.08);
         }
 
+        // Convert live surface defenders into static lootable fallen_soldier_block corpses!
+        BlockPos corePos = resolvePrologueT5Pos(data);
+        if (sl.isLoaded(corePos)) {
+            List<com.basenexus.compat.EasyNpcCompat.FallenGuardSpot> fallenSpots =
+                    com.basenexus.compat.EasyNpcCompat.convertSurfaceGuardsToFallen(sl, corePos, 10);
+            for (com.basenexus.compat.EasyNpcCompat.FallenGuardSpot spot : fallenSpots) {
+                if (!sl.isLoaded(spot.pos())) continue;
+                com.basenexus.block.FallenSoldierBlock.SoldierVariant variant = switch (spot.role()) {
+                    case "breacher" -> com.basenexus.block.FallenSoldierBlock.SoldierVariant.BREACHER;
+                    case "officer" -> com.basenexus.block.FallenSoldierBlock.SoldierVariant.OFFICER;
+                    default -> com.basenexus.block.FallenSoldierBlock.SoldierVariant.RIFLEMAN;
+                };
+                net.minecraft.core.Direction face = net.minecraft.core.Direction.Plane.HORIZONTAL.getRandomDirection(sl.random);
+                sl.setBlock(spot.pos(), BaseNexusMod.FALLEN_SOLDIER_BLOCK.get().defaultBlockState()
+                        .setValue(com.basenexus.block.FallenSoldierBlock.FACING, face)
+                        .setValue(com.basenexus.block.FallenSoldierBlock.VARIANT, variant)
+                        .setValue(com.basenexus.block.FallenSoldierBlock.LOOTED, false), Block.UPDATE_CLIENTS);
+            }
+        }
+
         // Start chunk-keyed half-destroyed / half-infected complex ruin!
         PrologueStructurePlacer.startCraterShell(sl, data);
+
+        // Mark intact Site-01 interior bulkheads as UNPOWERED_JAMMED for return pry-open!
+        for (BlockPos bp : new BlockPos[]{data.getGalleryGatePos(), data.getDeconGatePos(), data.getSurfaceGatePos()}) {
+            if (bp != null && !bp.equals(BlockPos.ZERO) && sl.isLoaded(bp)
+                    && sl.getBlockEntity(bp) instanceof com.basenexus.block.PrologueBulkheadDoorBlockEntity bh) {
+                bh.setUnpoweredJammed(true);
+            }
+        }
 
         data.setState(PrologueSavedData.State.ESCAPED);
         for (ServerPlayer sp : players) {

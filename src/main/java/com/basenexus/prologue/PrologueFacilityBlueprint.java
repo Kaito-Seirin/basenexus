@@ -1018,9 +1018,13 @@ public final class PrologueFacilityBlueprint {
         BlockState mycelium = Blocks.MYCELIUM.defaultBlockState();
         BlockState wart = Blocks.NETHER_WART_BLOCK.defaultBlockState();
         BlockState fire = Blocks.FIRE.defaultBlockState();
+        BlockState slag = BaseNexusMod.VITRIFIED_CRATER_SLAG_BLOCK.get().defaultBlockState();
+        BlockState scorchedMyc = BaseNexusMod.SCORCHED_MYCELIUM_BLOCK.get().defaultBlockState();
+        BlockState charredFlesh = BaseNexusMod.CHARRED_FLESH_CRUST_BLOCK.get().defaultBlockState();
+        BlockState ashLayer = BaseNexusMod.EMBER_ASH_LAYER_BLOCK.get().defaultBlockState();
 
-        // 1. Real organic demolition across the WEST & CENTRAL ~50% of the surface complex!
-        for (int lx = 2; lx <= 86; lx++) {
+        // 1. Real organic demolition + V23 concentric aftermath terrain rings across ~50% of surface!
+        for (int lx = 2; lx <= 88; lx++) {
             for (int lz = 12; lz <= 116; lz++) {
                 double n = organicNoise(lx, lz);
                 double dMain = Math.hypot(lx - 52, lz - 64);
@@ -1039,9 +1043,10 @@ public final class PrologueFacilityBlueprint {
                     for (int dy = 0; dy >= -depth + 1; dy--) {
                         data.enqueueChunkRuin(o.offset(lx, dy, lz), air);
                     }
-                    BlockState floor = (n > 0.72D) ? obsidian
+                    BlockState floor = (dMain <= 8.0D + n * 1.5D) ? slag
+                            : (n > 0.72D ? obsidian
                             : (n > 0.50D ? magma
-                            : (n > 0.28D ? basalt : blackstone));
+                            : (n > 0.28D ? basalt : blackstone)));
                     data.enqueueChunkRuin(o.offset(lx, -depth, lz), floor);
                     if (n > 0.76D && ((lx * 7 + lz * 13) % 11 == 0)) {
                         data.enqueueChunkRuin(o.offset(lx, -depth, lz), netherrack);
@@ -1050,9 +1055,19 @@ public final class PrologueFacilityBlueprint {
                     continue;
                 }
 
-                // Organic blasted rubble apron, cracked concrete & creeping mycelium (NO checkerboard!)
+                // Concentric aftermath rings around craterCenter (52, 64) — NO checkerboard!
                 double dCore = Math.hypot(lx - 64, lz - 64);
-                if (dCore <= 38.0D && lx <= 78) {
+                if (dMain <= 16.5D + n * 3.0D) {
+                    data.enqueueChunkRuin(o.offset(lx, 0, lz), scorchedMyc);
+                    if (n > 0.65D && ((lx * 13 + lz * 7) % 9 == 0)) {
+                        data.enqueueChunkRuin(o.offset(lx, 1, lz), ashLayer);
+                    }
+                } else if (dMain <= 22.5D + n * 3.0D && lx <= 66) {
+                    data.enqueueChunkRuin(o.offset(lx, 0, lz), n > 0.40D ? charredFlesh : scorchedMyc);
+                    if (n > 0.72D && ((lx * 5 + lz * 11) % 7 == 0)) {
+                        data.enqueueChunkRuin(o.offset(lx, 1, lz), ashLayer);
+                    }
+                } else if (dCore <= 38.0D && lx <= 84) {
                     if (n > 0.68D && lx <= 48) {
                         data.enqueueChunkRuin(o.offset(lx, 0, lz), wart);
                     } else if (n > 0.44D && lx <= 56) {
@@ -1062,12 +1077,14 @@ public final class PrologueFacilityBlueprint {
                     } else {
                         data.enqueueChunkRuin(o.offset(lx, 0, lz), gravel);
                     }
-                    // Scattered rubble piles & sparse smoke/fire pockets
+                    // Scattered rubble piles, ember ash tufts & sparse smoke/fire pockets
                     int h = Math.abs((lx * 31 + lz * 17) ^ (lx * lz));
                     if (n > 0.78D && h % 29 == 0) {
                         data.enqueueChunkRuin(o.offset(lx, 1, lz), Blocks.CAMPFIRE.defaultBlockState());
                     } else if (n < 0.22D && h % 19 == 0) {
                         data.enqueueChunkRuin(o.offset(lx, 1, lz), (h % 2 == 0) ? cracked : Blocks.COBBLESTONE.defaultBlockState());
+                    } else if (h % 23 == 0 && dCore <= 30.0D) {
+                        data.enqueueChunkRuin(o.offset(lx, 1, lz), ashLayer);
                     }
                     // Blast courtyard pylons & west/central wall fragments outward
                     if ((lx == 60 || lx == 68) && (lz == 60 || lz == 68)) {
@@ -1077,6 +1094,23 @@ public final class PrologueFacilityBlueprint {
                     }
                 }
             }
+        }
+
+        // Static fallen_soldier_block perimeter corpses around courtyard (always ensures 8 visible fallen defenders!)
+        int[][] corpseCoords = new int[][]{
+                {78, 52}, {80, 74}, {74, 42}, {74, 86},
+                {66, 40}, {66, 88}, {86, 62}, {84, 48}
+        };
+        com.basenexus.block.FallenSoldierBlock.SoldierVariant[] variants =
+                com.basenexus.block.FallenSoldierBlock.SoldierVariant.values();
+        Direction[] dirs = new Direction[]{Direction.EAST, Direction.SOUTH, Direction.NORTH, Direction.WEST};
+        for (int ci = 0; ci < corpseCoords.length; ci++) {
+            int cx = corpseCoords[ci][0];
+            int cz = corpseCoords[ci][1];
+            data.enqueueChunkRuin(o.offset(cx, 1, cz), BaseNexusMod.FALLEN_SOLDIER_BLOCK.get().defaultBlockState()
+                    .setValue(com.basenexus.block.FallenSoldierBlock.FACING, dirs[ci % dirs.length])
+                    .setValue(com.basenexus.block.FallenSoldierBlock.VARIANT, variants[ci % variants.length])
+                    .setValue(com.basenexus.block.FallenSoldierBlock.LOOTED, false));
         }
 
         // 2. Collapse North & South West-Half Perimeter Walls into jagged ruins!

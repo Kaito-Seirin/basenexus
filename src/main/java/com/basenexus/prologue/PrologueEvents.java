@@ -36,6 +36,12 @@ import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
+import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
+import net.minecraft.world.entity.MobSpawnType;
+import com.basenexus.compat.ColdSweatCompat;
+import com.basenexus.compat.EasyNpcCompat;
+import com.basenexus.compat.SporeBridgeCompat;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
@@ -71,6 +77,7 @@ public class PrologueEvents {
     public static void clearTransientState() {
         DEATH_INV_SNAPSHOT.clear();
         STASHED_INVENTORY.clear();
+        com.basenexus.block.PrologueBulkheadDoorBlockEntity.clearActivePries();
         generatingTicks = 0;
     }
 
@@ -382,6 +389,17 @@ public class PrologueEvents {
             PrologueStructurePlacer.drainLoadedRuins(sl, data);
         }
 
+        // V23: tick active unpowered bulkhead pry-open heartbeats (0 TPS when idle!)
+        com.basenexus.block.PrologueBulkheadDoorBlockEntity.tickActivePries(sl);
+
+        // V23: post-detonation extreme crater heat (3 concentric rings, throttled 1x/sec = 20t!)
+        if (data.getState() == PrologueSavedData.State.ESCAPED
+                && data.isStructurePlaced()
+                && !data.getCraterCenter().equals(BlockPos.ZERO)
+                && overworld.getGameTime() % 20L == 0L) {
+            tickCraterHeat(sl, data, overworld.getGameTime());
+        }
+
         if (!data.isActiveRun()) return;
 
         switch (data.getState()) {
@@ -461,6 +479,91 @@ public class PrologueEvents {
     }
 
     // V22: All mid-play automatic straggler teleports removed! Players walk and explore freely.
+
+    private static void tickCraterHeat(ServerLevel sl, PrologueSavedData data, long gameTime) {
+        BlockPos crater = data.getCraterCenter();
+        double cx = crater.getX() + 0.5D;
+        double cy = crater.getY() + 1.0D;
+        double cz = crater.getZ() + 0.5D;
+        boolean doBurnTick = (gameTime % 60L == 0L); // fair 1.0F / 3s only inside < 8m core
+
+        boolean anyoneClose = false;
+        for (ServerPlayer sp : sl.players()) {
+            if (sp.getY() < data.getSurfaceY() - 4.0D) continue;
+            double dist = Math.hypot(sp.getX() - cx, sp.getZ() - cz);
+            if (dist <= 42.0D) anyoneClose = true;
+            if (dist > 34.0D || sp.isSpectator()) continue;
+
+            if (dist <= 11.0D) {
+                if (!sp.isCreative()) {
+                    ColdSweatCompat.applyOverheatWave(sp, 0.72F);
+                    if (doBurnTick && dist < 8.0D && !sp.fireImmune()) {
+                        sp.hurt(sl.damageSources().hotFloor(), 1.0F);
+                    }
+                }
+                PrologueMeltdownDirector.emitEffectPlayer(sl, sp, "heat_core", 28, 1.0F);
+            } else if (dist <= 22.0D) {
+                if (!sp.isCreative()) {
+                    ColdSweatCompat.applyOverheatWave(sp, 0.45F);
+                }
+                PrologueMeltdownDirector.emitEffectPlayer(sl, sp, "heat_critical", 28, 0.95F);
+            } else {
+                if (!sp.isCreative()) {
+                    ColdSweatCompat.applyOverheatWave(sp, 0.20F);
+                }
+                PrologueMeltdownDirector.emitEffectPlayer(sl, sp, "heat_caution", 28, 0.45F);
+            }
+        }
+        if (anyoneClose && sl.isLoaded(crater)) {
+            sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, cx, cy + 1.0D, cz, 4, 5.0D, 1.2D, 5.0D, 0.03D);
+            sl.sendParticles(ParticleTypes.WHITE_ASH, cx, cy + 2.0D, cz, 8, 8.0D, 2.0D, 8.0D, 0.01D);
+        }
+    }
+
+    /**
+     * V23 Strict Site-01 chunk spawn whitelist (#196 #2):
+     * Blocks unwhitelisted natural Mob spawns inside active Site-01 bounds (+4m margin)
+     * WITHOUT touching bullets, items, XP orbs, lightning, drones, or loaded-from-disk entities!
+     */
+    private static boolean isBlockedSite01Spawn(ServerLevel sl, BlockPos pos, MobSpawnType spawnType, net.minecraft.world.entity.Entity entity) {
+        if (!PrologueSavedData.isPrologueActive(sl)) return false;
+        PrologueSavedData data = PrologueSavedData.get(sl);
+        if (!data.hasBounds() || !sl.dimension().location().equals(data.getDimensionId())) return false;
+        if (!data.getSectorBounds().inflate(4.0D).contains(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D)) {
+            return false;
+        }
+        if (spawnType == MobSpawnType.COMMAND || spawnType == MobSpawnType.SPAWN_EGG) {
+            return false;
+        }
+        if (entity != null) {
+            var tags = entity.getTags();
+            if (tags.contains(EasyNpcCompat.BASENEXUS_NPC_TAG)
+                    || tags.contains(EasyNpcCompat.AEGIS_GUARD_TAG)
+                    || tags.contains(EasyNpcCompat.GUARD_NPC_TAG)
+                    || tags.contains(SporeBridgeCompat.PROLOGUE_WAVE_TAG)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public void onMobSpawnPositionCheck(MobSpawnEvent.PositionCheck event) {
+        if (!(event.getLevel() instanceof ServerLevel sl)) return;
+        BlockPos pos = BlockPos.containing(event.getX(), event.getY(), event.getZ());
+        if (isBlockedSite01Spawn(sl, pos, event.getSpawnType(), event.getEntity())) {
+            event.setResult(MobSpawnEvent.PositionCheck.Result.FAIL);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public void onFinalizeSpawn(FinalizeSpawnEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel sl)) return;
+        BlockPos pos = BlockPos.containing(event.getX(), event.getY(), event.getZ());
+        if (isBlockedSite01Spawn(sl, pos, event.getSpawnType(), event.getEntity())) {
+            event.setSpawnCancelled(true);
+        }
+    }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public void onLivingIncomingDamage(LivingIncomingDamageEvent event) {

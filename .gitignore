@@ -2,6 +2,23 @@
 .toolchain/
 build/
 *.jar
+!basenexus-1.0.0-alpha.1.jar
+*.blend1
+__pycache__/
+*.pyc
+.colab_conn.json
+.cache/
+
+# Local development workspace files (kept locally, excluded from public backup)
+.agents/
+AI_DEVELOPMENT_RULES.md
+ARCHITECTURE_MAP.md
+PROJECT_STATUS.md
+CHANGELOG.md
+docs/
+scratch/
+tools/
+
 Новая папка/
 Новая папка.zip
 444.txt

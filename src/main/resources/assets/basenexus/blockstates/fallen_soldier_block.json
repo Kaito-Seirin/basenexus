@@ -1,0 +1,94 @@
+{
+  "variants": {
+    "facing=north,variant=rifleman,looted=false": {
+      "model": "basenexus:block/fallen_soldier_rifleman"
+    },
+    "facing=east,variant=rifleman,looted=false": {
+      "model": "basenexus:block/fallen_soldier_rifleman",
+      "y": 90
+    },
+    "facing=south,variant=rifleman,looted=false": {
+      "model": "basenexus:block/fallen_soldier_rifleman",
+      "y": 180
+    },
+    "facing=west,variant=rifleman,looted=false": {
+      "model": "basenexus:block/fallen_soldier_rifleman",
+      "y": 270
+    },
+    "facing=north,variant=rifleman,looted=true": {
+      "model": "basenexus:block/fallen_soldier_rifleman_looted"
+    },
+    "facing=east,variant=rifleman,looted=true": {
+      "model": "basenexus:block/fallen_soldier_rifleman_looted",
+      "y": 90
+    },
+    "facing=south,variant=rifleman,looted=true": {
+      "model": "basenexus:block/fallen_soldier_rifleman_looted",
+      "y": 180
+    },
+    "facing=west,variant=rifleman,looted=true": {
+      "model": "basenexus:block/fallen_soldier_rifleman_looted",
+      "y": 270
+    },
+    "facing=north,variant=breacher,looted=false": {
+      "model": "basenexus:block/fallen_soldier_breacher"
+    },
+    "facing=east,variant=breacher,looted=false": {
+      "model": "basenexus:block/fallen_soldier_breacher",
+      "y": 90
+    },
+    "facing=south,variant=breacher,looted=false": {
+      "model": "basenexus:block/fallen_soldier_breacher",
+      "y": 180
+    },
+    "facing=west,variant=breacher,looted=false": {
+      "model": "basenexus:block/fallen_soldier_breacher",
+      "y": 270
+    },
+    "facing=north,variant=breacher,looted=true": {
+      "model": "basenexus:block/fallen_soldier_breacher_looted"
+    },
+    "facing=east,variant=breacher,looted=true": {
+      "model": "basenexus:block/fallen_soldier_breacher_looted",
+      "y": 90
+    },
+    "facing=south,variant=breacher,looted=true": {
+      "model": "basenexus:block/fallen_soldier_breacher_looted",
+      "y": 180
+    },
+    "facing=west,variant=breacher,looted=true": {
+      "model": "basenexus:block/fallen_soldier_breacher_looted",
+      "y": 270
+    },
+    "facing=north,variant=officer,looted=false": {
+      "model": "basenexus:block/fallen_soldier_officer"
+    },
+    "facing=east,variant=officer,looted=false": {
+      "model": "basenexus:block/fallen_soldier_officer",
+      "y": 90
+    },
+    "facing=south,variant=officer,looted=false": {
+      "model": "basenexus:block/fallen_soldier_officer",
+      "y": 180
+    },
+    "facing=west,variant=officer,looted=false": {
+      "model": "basenexus:block/fallen_soldier_officer",
+      "y": 270
+    },
+    "facing=north,variant=officer,looted=true": {
+      "model": "basenexus:block/fallen_soldier_officer_looted"
+    },
+    "facing=east,variant=officer,looted=true": {
+      "model": "basenexus:block/fallen_soldier_officer_looted",
+      "y": 90
+    },
+    "facing=south,variant=officer,looted=true": {
+      "model": "basenexus:block/fallen_soldier_officer_looted",
+      "y": 180
+    },
+    "facing=west,variant=officer,looted=true": {
+      "model": "basenexus:block/fallen_soldier_officer_looted",
+      "y": 270
+    }
+  }
+}

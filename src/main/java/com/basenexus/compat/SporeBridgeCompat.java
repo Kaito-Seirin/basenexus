@@ -71,7 +71,9 @@ public final class SporeBridgeCompat {
 
     public static final String PROLOGUE_WAVE_TAG = "basenexus_prologue_wave";
     private static final double SURFACE_LAYER_TOLERANCE = 3.0D;
+    private static final double WAVE_PLAYER_NEAR_RADIUS = 96.0D;
     private static final int WEST_WING_WAVE_INTERVAL_TICKS = 160;
+    private static final int WEST_WING_STAGE1_MAX_ALIVE = 6;
     private static final int WEST_WING_MAX_ALIVE_SPORE = 28;
     private static final int WEST_WING_MIN_SPAWN = 4;
     private static final int WEST_WING_MAX_SPAWN = 6;
@@ -668,15 +670,27 @@ public final class SporeBridgeCompat {
 
         PrologueSavedData data;
         try {
-            if (!PrologueSavedData.isMeltdownActive(level)) return 0;
+            if (!PrologueSavedData.isPrologueActive(level)) return 0;
             data = PrologueSavedData.get(level);
             if (!level.dimension().location().equals(data.getDimensionId())) return 0;
         } catch (Throwable ignored) {
             return 0;
         }
 
+        // Tiered surface cutscene gate:
+        // 0 = SILENT (B2) -> ZERO spawns; 1 = GALLERY_TEASE -> cap 6; 2 = FULL_BATTLE -> cap 28.
+        int stage = getPrologueSurfaceStage(level, data);
+        if (stage <= 0) return 0;
+
         List<BlockPos> spawnPoints = data.getWestSporeSpawnPoints();
         if (spawnPoints == null || spawnPoints.isEmpty()) return 0;
+
+        BlockPos coreAnchor = PrologueSavedData.getSurfaceCorePos(level);
+        if (coreAnchor == null || coreAnchor.equals(BlockPos.ZERO)) {
+            coreAnchor = spawnPoints.get(0);
+        }
+        // Prevent unloaded-chunk infinite-wave trap: require an online player within 96m!
+        if (!anyOnlinePlayerNear(level, coreAnchor, WAVE_PLAYER_NEAR_RADIUS)) return 0;
 
         long nextAllowed = NEXT_WAVE_TIME.getOrDefault(level, now + 40L);
         if (now < nextAllowed) {
@@ -684,6 +698,8 @@ public final class SporeBridgeCompat {
             return 0;
         }
         NEXT_WAVE_TIME.put(level, now + WEST_WING_WAVE_INTERVAL_TICKS);
+
+        int maxAlive = (stage == 1) ? WEST_WING_STAGE1_MAX_ALIVE : WEST_WING_MAX_ALIVE_SPORE;
 
         // Count live Spore entities inside the active Site-01 bounds (strict cap!).
         AABB capBox = boundsProvider.getActiveSector01Bounds(level);
@@ -694,7 +710,7 @@ public final class SporeBridgeCompat {
         }
         int aliveSpore = level.getEntitiesOfClass(Mob.class, capBox,
                 m -> m.isAlive() && !m.isRemoved() && ModIntegrations.isSporeEntity(m)).size();
-        if (aliveSpore >= WEST_WING_MAX_ALIVE_SPORE) return 0;
+        if (aliveSpore >= maxAlive) return 0;
 
         List<BlockPos> loadedPoints = new ArrayList<>();
         for (BlockPos bp : spawnPoints) {
@@ -704,13 +720,15 @@ public final class SporeBridgeCompat {
         }
         if (loadedPoints.isEmpty()) return 0;
 
-        boolean escalated = data.getMeltdownTicksRemaining() < (data.getMeltdownDurationTicks() / 2);
+        boolean escalated = stage >= 2 && data.getMeltdownTicksRemaining() < (data.getMeltdownDurationTicks() / 2);
         List<EntityType<?>> pool = resolveSporeWavePool(escalated);
         if (pool.isEmpty()) return 0;
 
-        int remainingRoom = WEST_WING_MAX_ALIVE_SPORE - aliveSpore;
-        int want = Math.min(remainingRoom,
-                WEST_WING_MIN_SPAWN + level.random.nextInt(WEST_WING_MAX_SPAWN - WEST_WING_MIN_SPAWN + 1));
+        int remainingRoom = maxAlive - aliveSpore;
+        int burst = (stage == 1)
+                ? (1 + level.random.nextInt(2))
+                : (WEST_WING_MIN_SPAWN + level.random.nextInt(WEST_WING_MAX_SPAWN - WEST_WING_MIN_SPAWN + 1));
+        int want = Math.min(remainingRoom, burst);
         int spawned = 0;
 
         for (int i = 0; i < want; i++) {
@@ -747,6 +765,35 @@ public final class SporeBridgeCompat {
             }
         }
         return spawned;
+    }
+
+    private static int getPrologueSurfaceStage(ServerLevel level, PrologueSavedData data) {
+        // Call PrologueSavedData.getSurfaceStage(ServerLevel) reflectively until all V23 modules land.
+        try {
+            Method m = PrologueSavedData.class.getMethod("getSurfaceStage", ServerLevel.class);
+            Object r = m.invoke(null, level);
+            if (r instanceof Number n) return n.intValue();
+        } catch (NoSuchMethodException ignored) {
+            try {
+                Method inst = PrologueSavedData.class.getMethod("getSurfaceStage");
+                Object r = inst.invoke(data);
+                if (r instanceof Number n) return n.intValue();
+            } catch (Throwable ignored2) {
+            }
+        } catch (Throwable ignored) {
+        }
+        return data.getState() == PrologueSavedData.State.MELTDOWN ? 2 : 0;
+    }
+
+    private static boolean anyOnlinePlayerNear(ServerLevel level, BlockPos center, double radius) {
+        double rSq = radius * radius;
+        Vec3 c = Vec3.atCenterOf(center);
+        for (ServerPlayer sp : level.players()) {
+            if (sp.isAlive() && !sp.isRemoved() && sp.position().distanceToSqr(c) <= rSq) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static List<EntityType<?>> resolveSporeWavePool(boolean escalated) {

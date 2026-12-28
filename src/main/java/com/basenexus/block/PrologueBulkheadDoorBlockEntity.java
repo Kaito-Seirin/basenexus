@@ -4,17 +4,26 @@ import com.basenexus.BaseNexusMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 import javax.annotation.Nullable;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Lightweight BlockEntity for PrologueBulkheadDoorBlock.
@@ -23,10 +32,21 @@ import javax.annotation.Nullable;
  * ANY of the 9 blocks opens/closes all 9 cleanly (never half-open!).
  */
 public class PrologueBulkheadDoorBlockEntity extends BlockEntity {
+    private static final int PRY_DURATION_BARE = 48; // 2.4s bare-handed
+    private static final int PRY_DURATION_TOOL = 24; // 1.2s with thermal cutter / pickaxe
+    private static final long PRY_TIMEOUT_TICKS = 12L;
+    private static final Set<BlockPos> ACTIVE_PRY_ANCHORS = new HashSet<>();
+
     private boolean open = false;
     private boolean locked = true;
+    private boolean unpoweredJammed = false;
     @Nullable
     private BlockPos anchorPos = null;
+    @Nullable
+    private UUID pryPlayerUuid = null;
+    private int pryTicks = 0;
+    private int pryRequiredTicks = PRY_DURATION_BARE;
+    private long pryLastHeartbeatTick = 0L;
 
     public PrologueBulkheadDoorBlockEntity(BlockPos pos, BlockState state) {
         super(BaseNexusMod.PROLOGUE_BULKHEAD_DOOR_BE.get(), pos, state);
@@ -46,6 +66,133 @@ public class PrologueBulkheadDoorBlockEntity extends BlockEntity {
     public boolean isLocked() {
         PrologueBulkheadDoorBlockEntity anchor = resolveAnchorEntity();
         return anchor != null && anchor != this ? anchor.locked : locked;
+    }
+
+    public boolean isUnpoweredJammed() {
+        PrologueBulkheadDoorBlockEntity anchor = resolveAnchorEntity();
+        return anchor != null && anchor != this ? anchor.unpoweredJammed : unpoweredJammed;
+    }
+
+    public void setUnpoweredJammed(boolean jammed) {
+        PrologueBulkheadDoorBlockEntity anchor = resolveAnchorEntity();
+        if (anchor != null && anchor != this) {
+            anchor.setUnpoweredJammed(jammed);
+            return;
+        }
+        this.unpoweredJammed = jammed;
+        if (jammed) {
+            this.locked = true;
+            this.open = false;
+        }
+        syncStateAndLeaves(false);
+    }
+
+    /**
+     * Server-authoritative manual pry-open heartbeat for post-ESCAPED unpowered jammed bulkheads.
+     */
+    public void handlePryHeartbeat(ServerLevel sl, ServerPlayer sp) {
+        PrologueBulkheadDoorBlockEntity anchor = resolveAnchorEntity();
+        if (anchor != null && anchor != this) {
+            anchor.handlePryHeartbeat(sl, sp);
+            return;
+        }
+        if (!this.unpoweredJammed || this.open) return;
+        long now = sl.getGameTime();
+        if (this.pryPlayerUuid == null || !this.pryPlayerUuid.equals(sp.getUUID())
+                || (now - this.pryLastHeartbeatTick) > PRY_TIMEOUT_TICKS) {
+            this.pryPlayerUuid = sp.getUUID();
+            this.pryTicks = 0;
+            this.pryRequiredTicks = hasPryTool(sp) ? PRY_DURATION_TOOL : PRY_DURATION_BARE;
+            this.pryLastHeartbeatTick = now;
+            ACTIVE_PRY_ANCHORS.add(this.worldPosition.immutable());
+            sl.playSound(null, worldPosition, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 1.0F, 0.52F);
+            com.basenexus.prologue.PrologueMeltdownDirector.emitEffectPlayer(
+                    sl, sp, "bulkhead_pry_start", this.pryRequiredTicks, 1.0F);
+            sp.displayClientMessage(Component.translatable("message.basenexus.bulkhead.pry_start"), true);
+        } else {
+            this.pryLastHeartbeatTick = now;
+        }
+    }
+
+    public void finishPry(ServerLevel sl, @Nullable ServerPlayer sp) {
+        PrologueBulkheadDoorBlockEntity anchor = resolveAnchorEntity();
+        if (anchor != null && anchor != this) {
+            anchor.finishPry(sl, sp);
+            return;
+        }
+        this.pryPlayerUuid = null;
+        this.pryTicks = 0;
+        ACTIVE_PRY_ANCHORS.remove(this.worldPosition);
+        this.unpoweredJammed = false;
+        this.locked = false;
+        this.open = true;
+        syncStateAndLeaves(true);
+        sl.playSound(null, worldPosition, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.9F, 0.58F);
+        sl.sendParticles(ParticleTypes.CLOUD,
+                worldPosition.getX() + 0.5D, worldPosition.getY() + 1.4D, worldPosition.getZ() + 0.5D,
+                22, 0.8D, 0.9D, 0.8D, 0.05D);
+        sl.sendParticles(ParticleTypes.WHITE_ASH,
+                worldPosition.getX() + 0.5D, worldPosition.getY() + 2.2D, worldPosition.getZ() + 0.5D,
+                16, 0.9D, 0.5D, 0.9D, 0.03D);
+        if (sp != null) {
+            com.basenexus.prologue.PrologueMeltdownDirector.emitEffectPlayer(
+                    sl, sp, "bulkhead_pry_complete", 12, 1.0F);
+            sp.displayClientMessage(Component.translatable("message.basenexus.bulkhead.pry_done"), true);
+        }
+    }
+
+    private void cancelPry(ServerLevel sl, @Nullable ServerPlayer sp) {
+        this.pryPlayerUuid = null;
+        this.pryTicks = 0;
+        ACTIVE_PRY_ANCHORS.remove(this.worldPosition);
+        if (sp != null) {
+            com.basenexus.prologue.PrologueMeltdownDirector.emitEffectPlayer(
+                    sl, sp, "bulkhead_pry_cancel", 0, 0.0F);
+        }
+    }
+
+    public static void clearActivePries() {
+        ACTIVE_PRY_ANCHORS.clear();
+    }
+
+    public static void tickActivePries(ServerLevel sl) {
+        if (ACTIVE_PRY_ANCHORS.isEmpty()) return;
+        long now = sl.getGameTime();
+        for (BlockPos pos : new HashSet<>(ACTIVE_PRY_ANCHORS)) {
+            if (!sl.isLoaded(pos) || !(sl.getBlockEntity(pos) instanceof PrologueBulkheadDoorBlockEntity be)) {
+                ACTIVE_PRY_ANCHORS.remove(pos);
+                continue;
+            }
+            if (be.pryPlayerUuid == null || !be.unpoweredJammed || be.open) {
+                ACTIVE_PRY_ANCHORS.remove(pos);
+                continue;
+            }
+            ServerPlayer sp = sl.getServer().getPlayerList().getPlayer(be.pryPlayerUuid);
+            if (sp == null || !sp.isAlive() || sp.hurtTime > 0
+                    || sp.blockPosition().distSqr(pos) > 16.0D
+                    || (now - be.pryLastHeartbeatTick) > PRY_TIMEOUT_TICKS) {
+                be.cancelPry(sl, sp);
+                continue;
+            }
+            be.pryTicks++;
+            if (be.pryTicks % 10 == 0) {
+                sl.playSound(null, pos, SoundEvents.IRON_GOLEM_HURT, SoundSource.BLOCKS, 0.75F, 0.45F);
+                sl.sendParticles(ParticleTypes.WHITE_ASH,
+                        pos.getX() + 0.5D, pos.getY() + 1.5D, pos.getZ() + 0.5D,
+                        6, 0.6D, 0.7D, 0.6D, 0.02D);
+                int pct = Math.min(99, (be.pryTicks * 100) / Math.max(1, be.pryRequiredTicks));
+                sp.displayClientMessage(Component.translatable("message.basenexus.bulkhead.pry_progress", pct), true);
+            }
+            if (be.pryTicks >= be.pryRequiredTicks) {
+                be.finishPry(sl, sp);
+            }
+        }
+    }
+
+    private static boolean hasPryTool(ServerPlayer sp) {
+        ItemStack main = sp.getMainHandItem();
+        return main.getItem() instanceof com.basenexus.item.ThermalCutterItem
+                || main.getItem() instanceof PickaxeItem;
     }
 
     @Nullable
@@ -191,6 +338,7 @@ public class PrologueBulkheadDoorBlockEntity extends BlockEntity {
                     sibBe.anchorPos = center;
                     sibBe.open = open;
                     sibBe.locked = locked;
+                    sibBe.unpoweredJammed = unpoweredJammed;
                     sibBe.setChanged();
                 }
             }
@@ -207,6 +355,7 @@ public class PrologueBulkheadDoorBlockEntity extends BlockEntity {
         super.saveAdditional(tag, registries);
         tag.putBoolean("Open", open);
         tag.putBoolean("Locked", locked);
+        tag.putBoolean("UnpoweredJammed", unpoweredJammed);
         if (anchorPos != null) {
             tag.putLong("AnchorPos", anchorPos.asLong());
         }
@@ -217,6 +366,7 @@ public class PrologueBulkheadDoorBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         open = tag.getBoolean("Open");
         locked = !tag.contains("Locked") || tag.getBoolean("Locked");
+        unpoweredJammed = tag.getBoolean("UnpoweredJammed");
         anchorPos = tag.contains("AnchorPos") ? BlockPos.of(tag.getLong("AnchorPos")).immutable() : null;
     }
 

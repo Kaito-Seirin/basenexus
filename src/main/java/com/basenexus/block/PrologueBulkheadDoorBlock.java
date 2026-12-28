@@ -132,7 +132,17 @@ public class PrologueBulkheadDoorBlock extends HorizontalDirectionalBlock implem
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (level instanceof net.minecraft.server.level.ServerLevel sl
+                && player instanceof net.minecraft.server.level.ServerPlayer sp
                 && sl.getBlockEntity(pos) instanceof PrologueBulkheadDoorBlockEntity door) {
+            // V23: post-ESCAPED unpowered jammed bulkhead manual pry-open!
+            if (door.isUnpoweredJammed() && !door.isOpen()) {
+                if (sp.isCreative()) {
+                    door.finishPry(sl, sp);
+                } else {
+                    door.handlePryHeartbeat(sl, sp);
+                }
+                return InteractionResult.CONSUME;
+            }
             if (door.isLocked() && com.basenexus.prologue.PrologueSavedData.isInsideActiveSector01(sl, pos)
                     && com.basenexus.prologue.PrologueSavedData.get(sl).isCasePickedUp()) {
                 door.unlockWithFeedback();

@@ -195,6 +195,10 @@ public class PrologueSavedData extends SavedData {
     private boolean craterShellStarted = false;
     private boolean craterShellFinished = false;
     private boolean partnerDisconnected = false;
+    // V23 Tiered surface pacing (0=SILENT, 1=GALLERY_TEASE, 2=FULL_BATTLE)
+    private int surfaceStage = 0;
+    private boolean surfaceBattleSpawned = false;
+    private int surfaceGuardsSpawnedCount = 0;
 
     public static PrologueSavedData get(ServerLevel level) {
         ServerLevel storageLevel = level.getServer().overworld();
@@ -269,6 +273,11 @@ public class PrologueSavedData extends SavedData {
     public static int getSurfaceDefenseY(ServerLevel level) {
         if (level == null) return 64;
         return get(level).surfaceY;
+    }
+
+    public static int getSurfaceStage(ServerLevel level) {
+        if (level == null) return 0;
+        return get(level).surfaceStage;
     }
 
     public static boolean isWeldedBolt(ServerLevel level, BlockPos pos) {
@@ -606,6 +615,9 @@ public class PrologueSavedData extends SavedData {
         craterShellFinished = false;
         partnerDisconnected = false;
         casePickedUp = false;
+        surfaceStage = 0;
+        surfaceBattleSpawned = false;
+        surfaceGuardsSpawnedCount = 0;
         setDirty();
     }
 
@@ -856,6 +868,19 @@ public class PrologueSavedData extends SavedData {
     public boolean isPartnerDisconnected() { return partnerDisconnected; }
     public void setPartnerDisconnected(boolean v) { this.partnerDisconnected = v; setDirty(); }
 
+    public int getSurfaceStage() { return surfaceStage; }
+    public void advanceSurfaceStage(int nextStage) {
+        int clamped = Math.max(0, Math.min(2, nextStage));
+        if (clamped > this.surfaceStage) {
+            this.surfaceStage = clamped;
+            setDirty();
+        }
+    }
+    public boolean isSurfaceBattleSpawned() { return surfaceBattleSpawned; }
+    public void setSurfaceBattleSpawned(boolean v) { this.surfaceBattleSpawned = v; setDirty(); }
+    public int getSurfaceGuardsSpawnedCount() { return surfaceGuardsSpawnedCount; }
+    public void setSurfaceGuardsSpawnedCount(int v) { this.surfaceGuardsSpawnedCount = Math.max(0, v); setDirty(); }
+
     public void markBoltCut(BlockPos pos) {
         if (cutWeldBolts.add(pos.immutable())) setDirty();
     }
@@ -970,6 +995,9 @@ public class PrologueSavedData extends SavedData {
         tag.putBoolean("CraterStart", craterShellStarted);
         tag.putBoolean("CraterDone", craterShellFinished);
         tag.putBoolean("PartnerDC", partnerDisconnected);
+        tag.putInt("SurfaceStage", surfaceStage);
+        tag.putBoolean("SurfaceBattleSpawned", surfaceBattleSpawned);
+        tag.putInt("SurfaceGuardsCount", surfaceGuardsSpawnedCount);
         return tag;
     }
 
@@ -1084,6 +1112,9 @@ public class PrologueSavedData extends SavedData {
         d.craterShellStarted = tag.getBoolean("CraterStart");
         d.craterShellFinished = tag.getBoolean("CraterDone");
         d.partnerDisconnected = tag.getBoolean("PartnerDC");
+        d.surfaceStage = tag.getInt("SurfaceStage");
+        d.surfaceBattleSpawned = tag.getBoolean("SurfaceBattleSpawned");
+        d.surfaceGuardsSpawnedCount = tag.getInt("SurfaceGuardsCount");
         return d;
     }
 

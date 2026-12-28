@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "basenexus:block/ember_ash_layer"
+    }
+  }
+}

@@ -75,6 +75,22 @@ public final class EasyNpcCompat {
     public static final String GUARD_NPC_TAG = "basenexus_guard_npc";
     public static final String AEGIS_GUARD_TAG = "BaseNexusAegisGuard";
     public static final String OUTPOST_TRADER_TAG = "basenexus_outpost_trader";
+    public static final String GUARD_ROLE_TAG_PREFIX = "basenexus_guard_role_";
+
+    /** Offline-safe bundled 64x64 RGBA tactical skins (applied via EasyNPC SkinType.RESOURCE_LOCATION). */
+    public static final ResourceLocation SKIN_AEGIS_RIFLEMAN =
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/entity/aegis_rifleman.png");
+    public static final ResourceLocation SKIN_AEGIS_BREACHER =
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/entity/aegis_breacher.png");
+    public static final ResourceLocation SKIN_AEGIS_OFFICER_MEDIC =
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/entity/aegis_officer_medic.png");
+    public static final ResourceLocation SKIN_AEGIS_SCIENTIST =
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/entity/aegis_scientist.png");
+
+    /** Snapshot returned when converting live surface guards into static fallen_soldier_block corpses. */
+    public record FallenGuardSpot(BlockPos pos, String role) {}
+
+    private static final Set<String> LOGGED_REFLECTION_ERRORS = ConcurrentHashMap.newKeySet();
 
     private static final double GUARD_TARGET_SCAN_RADIUS = 44.0D;
     private static final double GUARD_MAX_VERT_DELTA = 3.0D;
@@ -204,7 +220,7 @@ public final class EasyNpcCompat {
             villager.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
             npc = villager;
         } else {
-            applyEasyNpcAppearance(npc, "PROFESSOR_01", "LOOK_AT");
+            applyEasyNpcAppearance(npc, SKIN_AEGIS_SCIENTIST, null, "LOOK_AT");
             npc.setItemSlot(EquipmentSlot.CHEST, dyedLeather(Items.LEATHER_CHESTPLATE, COLOR_SCIENTIST_SLATE));
             npc.setItemSlot(EquipmentSlot.LEGS, dyedLeather(Items.LEATHER_LEGGINGS, COLOR_SECURITY_BLACK));
             npc.setItemSlot(EquipmentSlot.FEET, dyedLeather(Items.LEATHER_BOOTS, COLOR_SECURITY_BLACK));
@@ -247,8 +263,9 @@ public final class EasyNpcCompat {
             fallback.moveTo(safePos.getX() + 0.5D, safePos.getY(), safePos.getZ() + 0.5D, 0.0F, 0.0F);
             npc = fallback;
         } else {
-            // Apply full-sleeve dark-blue security uniform under sleeveless ZeroContact vests + subtle LOOK_AT nametags.
-            applyEasyNpcAppearance(npc, "SECURITY_01", "LOOK_AT");
+            // Apply bundled offline-safe custom tactical skin BEFORE addFreshEntity (zero Steve flash!).
+            ResourceLocation skinTex = skinForLoadout(loadout);
+            applyEasyNpcAppearance(npc, skinTex, "SECURITY_01", "LOOK_AT");
         }
 
         // Equip real ZeroContact tactical helmet & standalone vest when installed (safe dyed-leather fallback).
@@ -270,6 +287,7 @@ public final class EasyNpcCompat {
         finalizeNpc(npc, safePos, name, GUARD_NPC_TAG, 16);
         npc.setCustomNameVisible(false); // Eliminates stacked floating nametag clutter across the courtyard.
         npc.addTag(AEGIS_GUARD_TAG);
+        npc.addTag(GUARD_ROLE_TAG_PREFIX + roleNameForLoadout(loadout));
         npc.setCanPickUpLoot(false);
         realignCombatGuardAi(npc);
 
@@ -315,6 +333,68 @@ public final class EasyNpcCompat {
             }
         }
         return spawned;
+    }
+
+    /**
+     * Removes up to {@code maxCorpses} live surface {@value #AEGIS_GUARD_TAG} defenders near
+     * {@code corePos} (no spam drops) and returns their snapped positions & role names
+     * ({@code "rifleman"}, {@code "breacher"}, {@code "officer"}) so detonation can place static
+     * {@code fallen_soldier_block} corpses.
+     */
+    public static List<FallenGuardSpot> convertSurfaceGuardsToFallen(ServerLevel level, BlockPos corePos, int maxCorpses) {
+        if (level == null || corePos == null || maxCorpses <= 0) return List.of();
+        PrologueSavedData data = getActivePrologueData(level);
+        double surfFloor = (data != null ? data.getSurfaceY() : corePos.getY()) - SURFACE_LAYER_TOLERANCE;
+
+        AABB box = new AABB(corePos).inflate(48.0D, 20.0D, 48.0D);
+        List<Mob> surfaceGuards = level.getEntitiesOfClass(Mob.class, box,
+                m -> m.isAlive() && !m.isRemoved() && m.getTags().contains(AEGIS_GUARD_TAG) && m.getY() >= surfFloor);
+        if (surfaceGuards.isEmpty()) return List.of();
+
+        Vec3 coreCenter = Vec3.atCenterOf(corePos);
+        surfaceGuards.sort(Comparator.comparingDouble(g -> g.position().distanceToSqr(coreCenter)));
+
+        Set<UUID> tracked = TRACKED_GUARDS.get(level);
+        Map<UUID, Long> missing = MISSING_GUARD_SINCE.get(level);
+        List<FallenGuardSpot> spots = new ArrayList<>();
+        int limit = Math.min(maxCorpses, surfaceGuards.size());
+        for (int i = 0; i < limit; i++) {
+            Mob guard = surfaceGuards.get(i);
+            BlockPos snap = snapToSurfaceStandable(level, guard.blockPosition());
+            BlockPos corpsePos = snap != null ? snap : guard.blockPosition();
+            String role = extractGuardRole(guard);
+            UUID id = guard.getUUID();
+            guard.discard();
+            if (tracked != null) tracked.remove(id);
+            if (missing != null) missing.remove(id);
+            spots.add(new FallenGuardSpot(corpsePos.immutable(), role));
+        }
+        return spots;
+    }
+
+    private static ResourceLocation skinForLoadout(TaczNpcShooterBridge.GuardLoadout loadout) {
+        return switch (loadout) {
+            case HEAVY_MG -> SKIN_AEGIS_BREACHER;
+            case SIDEARM -> SKIN_AEGIS_OFFICER_MEDIC;
+            case RIFLE -> SKIN_AEGIS_RIFLEMAN;
+        };
+    }
+
+    private static String roleNameForLoadout(TaczNpcShooterBridge.GuardLoadout loadout) {
+        return switch (loadout) {
+            case HEAVY_MG -> "breacher";
+            case SIDEARM -> "officer";
+            case RIFLE -> "rifleman";
+        };
+    }
+
+    private static String extractGuardRole(Mob guard) {
+        for (String tag : guard.getTags()) {
+            if (tag.startsWith(GUARD_ROLE_TAG_PREFIX)) {
+                return tag.substring(GUARD_ROLE_TAG_PREFIX.length());
+            }
+        }
+        return "rifleman";
     }
 
     /**
@@ -743,15 +823,41 @@ public final class EasyNpcCompat {
         return Component.translatable("entity.basenexus.npc.security_guard");
     }
 
-    /** Applies built-in EasyNPC humanoid skin variant & LOOK_AT nametag visibility via pure reflection. */
-    private static void applyEasyNpcAppearance(Mob npc, String variantName, String nameVisibilityName) {
+    /**
+     * Applies EasyNPC 7.25.0 offline-safe custom {@link ResourceLocation} skin (BEFORE addFreshEntity
+     * so there is zero 1-tick Steve flash!), optional fallback variant (never assumed on slim!),
+     * and {@code NAME_VISIBILITY} display attribute via pure reflection. Errors are logged once per key.
+     */
+    private static void applyEasyNpcAppearance(Mob npc, ResourceLocation customSkinTex,
+                                               @Nullable String fallbackVariant, String nameVisibilityName) {
+        boolean customSkinApplied = false;
         try {
-            Class<?> variantCap = Class.forName("de.markusbordihn.easynpc.entity.easynpc.data.VariantDataCapable");
-            if (variantCap.isInstance(npc)) {
-                variantCap.getMethod("setSkinVariantType", String.class).invoke(npc, variantName);
+            Class<?> skinCapCls = Class.forName("de.markusbordihn.easynpc.entity.easynpc.data.SkinDataCapable");
+            if (skinCapCls.isInstance(npc)) {
+                Class<?> skinEntryCls = Class.forName("de.markusbordihn.easynpc.data.skin.SkinDataEntry");
+                Object entry = skinEntryCls.getMethod("createResourceLocationSkin", ResourceLocation.class)
+                        .invoke(null, customSkinTex);
+                skinCapCls.getMethod("setSkinDataEntry", skinEntryCls).invoke(npc, entry);
+                customSkinApplied = true;
+            } else {
+                logReflectOnce("skin_not_capable:" + npc.getType(),
+                        new IllegalStateException("Entity does not implement SkinDataCapable"));
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            logReflectOnce("skin_resource_location:" + customSkinTex, t);
         }
+
+        if (!customSkinApplied && fallbackVariant != null && !fallbackVariant.isBlank()) {
+            try {
+                Class<?> variantCap = Class.forName("de.markusbordihn.easynpc.entity.easynpc.data.VariantDataCapable");
+                if (variantCap.isInstance(npc)) {
+                    variantCap.getMethod("setSkinVariantType", String.class).invoke(npc, fallbackVariant);
+                }
+            } catch (Throwable t) {
+                logReflectOnce("skin_variant_fallback:" + fallbackVariant, t);
+            }
+        }
+
         try {
             Class<?> displayCap = Class.forName("de.markusbordihn.easynpc.entity.easynpc.data.DisplayAttributeDataCapable");
             if (displayCap.isInstance(npc)) {
@@ -763,7 +869,14 @@ public final class EasyNpcCompat {
                 Object vis = Enum.valueOf(visTypeCls, nameVisibilityName);
                 displayCap.getMethod("setDisplayAttribute", attrTypeCls, Enum.class).invoke(npc, attr, vis);
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            logReflectOnce("display_name_vis:" + nameVisibilityName, t);
+        }
+    }
+
+    private static void logReflectOnce(String key, Throwable t) {
+        if (LOGGED_REFLECTION_ERRORS.add(key)) {
+            BaseNexusMod.LOGGER.warn("EasyNpcCompat reflection [{}]: {}", key, t.toString());
         }
     }
 
