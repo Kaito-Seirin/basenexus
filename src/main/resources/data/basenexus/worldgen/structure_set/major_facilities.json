@@ -1,0 +1,18 @@
+{
+  "structures": [
+    { "structure": "basenexus:abandoned_core_lab", "weight": 1 },
+    { "structure": "basenexus:breached_bio_bunker", "weight": 1 },
+    { "structure": "basenexus:abandoned_field_post", "weight": 1 },
+    { "structure": "basenexus:ruined_comms_bunker", "weight": 1 }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 140,
+    "separation": 64,
+    "salt": 24014064,
+    "exclusion_zone": {
+      "other_set": "basenexus:common_outposts",
+      "chunk_count": 10
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "structures": [
+    { "structure": "basenexus:subterranean_relic_stash", "weight": 1 },
+    { "structure": "basenexus:secret_cryo_complex", "weight": 1 }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 180,
+    "separation": 84,
+    "salt": 24018084,
+    "exclusion_zone": {
+      "other_set": "basenexus:major_facilities",
+      "chunk_count": 12
+    }
+  }
+}

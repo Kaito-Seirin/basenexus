@@ -3,7 +3,7 @@
   "category": "misc",
   "pattern": [
     "IGI",
-    "GBG",
+    "GEG",
     "ICI"
   ],
   "key": {
@@ -13,8 +13,8 @@
     "G": {
       "item": "minecraft:tinted_glass"
     },
-    "B": {
-      "item": "minecraft:beacon"
+    "E": {
+      "item": "minecraft:ender_eye"
     },
     "C": {
       "item": "minecraft:copper_block"

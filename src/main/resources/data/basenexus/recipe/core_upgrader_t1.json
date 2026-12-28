@@ -1,18 +1,19 @@
 {
   "type": "minecraft:crafting_shaped",
+  "category": "misc",
   "pattern": [
-    "IGI",
-    "GCG",
-    "IGI"
+    "I I",
+    "GRG",
+    "I I"
   ],
   "key": {
     "I": {
-      "item": "minecraft:iron_block"
+      "item": "minecraft:iron_ingot"
     },
     "G": {
       "item": "minecraft:gold_ingot"
     },
-    "C": {
+    "R": {
       "item": "minecraft:redstone_block"
     }
   },

@@ -6,11 +6,24 @@
     "ITI"
   ],
   "key": {
-    "I": { "item": "minecraft:iron_ingot" },
-    "P": { "item": "minecraft:phantom_membrane" },
-    "R": { "item": "minecraft:redstone" },
-    "G": { "item": "minecraft:gold_ingot" },
-    "T": { "item": "minecraft:hopper" }
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "P": {
+      "item": "minecraft:leather"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "T": {
+      "item": "minecraft:hopper"
+    }
   },
-  "result": { "id": "basenexus:drone_core_logistics", "count": 1 }
+  "result": {
+    "id": "basenexus:drone_core_logistics",
+    "count": 1
+  }
 }

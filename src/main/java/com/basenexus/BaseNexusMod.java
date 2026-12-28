@@ -729,6 +729,8 @@ public class BaseNexusMod {
         NeoForge.EVENT_BUS.register(com.basenexus.compat.HordesOfflineGuard.class);
         NeoForge.EVENT_BUS.register(com.basenexus.compat.EasyNpcCompat.class);
         NeoForge.EVENT_BUS.register(com.basenexus.event.OutpostRescueEvents.class);
+        NeoForge.EVENT_BUS.register(new com.basenexus.world.WorldPoiDirector());
+        com.basenexus.compat.LostCitiesSporeCompat.registerIfPresent();
         NeoForge.EVENT_BUS.addListener(com.basenexus.command.BaseNexusCommand::register);
         NeoForge.EVENT_BUS.addListener(com.basenexus.command.BaseNexusAdminCommand::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(com.basenexus.command.PrologueCommand::register);

@@ -1,0 +1,13 @@
+{
+  "structures": [
+    { "structure": "basenexus:field_research_tent", "weight": 1 },
+    { "structure": "basenexus:overgrown_kinetic_substation", "weight": 1 },
+    { "structure": "basenexus:crashed_drone_relay", "weight": 1 }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 96,
+    "separation": 44,
+    "salt": 24019644
+  }
+}

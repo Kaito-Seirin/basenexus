@@ -1014,5 +1014,21 @@
   "message.basenexus.fallen_soldier.empty": "§7[Site-01] Уже обыскано.",
   "message.basenexus.bulkhead.pry_start": "§e[Гермодверь] §fОбесточено — удерживайте ПКМ, чтобы отжать!",
   "message.basenexus.bulkhead.pry_progress": "§e[Гермодверь] §fОтжимаем створку... §f%s%%",
-  "message.basenexus.bulkhead.pry_done": "§a[Гермодверь] §fСтворка силой сорвана!"
+  "message.basenexus.bulkhead.pry_done": "§a[Гермодверь] §fСтворка силой сорвана!",
+  "message.basenexus.lore_npc.quartermaster.1": "§a[Интендант] §fПоловина периметра полегла, удерживая восточную стену Site-01. Несите жетоны, если нужен запас.",
+  "message.basenexus.lore_npc.quartermaster.2": "§a[Интендант] §fA.R.I.A. держала кольцо T5 закрытым до последнего — эти гермодвери спасли тех, кто успел уйти.",
+  "message.basenexus.lore_npc.quartermaster.3": "§a[Интендант] §fЕсли у вас целый блок Seed-Zero — берегите его. Второго шанса на Site-02 не будет.",
+  "message.basenexus.lore_npc.quartermaster.reward": "§e[Интендант] §fДержите ремкомплект и железо на пластины — не тратьте впустую.",
+  "message.basenexus.lore_npc.scientist.1": "§b[Д-р Лин] §fVirex Bio-Systems уверяли, что мицелий спит. Они солгали о тепловых триггерах.",
+  "message.basenexus.lore_npc.scientist.2": "§b[Д-р Лин] §fКогда кристалл T5 пульсировал, все споры в километре повернулись прямо к реактору.",
+  "message.basenexus.lore_npc.scientist.3": "§b[Д-р Лин] §fНе снимайте маску у обожжённой биомассы. Даже обугленные гифы реагируют на Seed-Zero.",
+  "message.basenexus.lore_npc.scientist.reward": "§e[Д-р Лин] §fВот — чистая биомаска и криозаряд для зон прорыва.",
+  "message.basenexus.lore_npc.radiotech.1": "§b[Техник К. Сато] §fРетранслятор снова в сети. Еле-еле. Половина пакетов — мёртвые маяки из Затерянных городов.",
+  "message.basenexus.lore_npc.radiotech.2": "§b[Техник К. Сато] §fЯ поймал шифрованный сигнал далеко за кратером — позывной Site-02, глубоко под камнем.",
+  "message.basenexus.lore_npc.radiotech.3": "§b[Техник К. Сато] §fРезервная память A.R.I.A. теперь в вашем КПК. Запитывайте кристаллы аванпостов, чтобы расширить связь.",
+  "message.basenexus.lore_npc.radiotech.reward": "§e[Техник К. Сато] §fВозьмите искровой конденсатор и моток кабеля — держите сеть под напряжением.",
+  "message.basenexus.lore_npc.scavenger.1": "§6[Брокер Векс] §fГородские блокпосты после заката превращаются в мясорубку. Virex сгущается у каждой руины.",
+  "message.basenexus.lore_npc.scavenger.2": "§6[Брокер Векс] §fУ павших бойцов Aegis ещё остались шифрованные планшеты и детали винтовок. Неплохая добыча, если переживёте жар.",
+  "message.basenexus.lore_npc.scavenger.3": "§6[Брокер Векс] §fТащите сломанные детали оружия — восточные гарнизоны платят хорошим металлом за целые затворы.",
+  "message.basenexus.lore_npc.scavenger.reward": "§e[Брокер Векс] §fПодарок с блокпоста: немного оружейного лома и редстоуна."
 }

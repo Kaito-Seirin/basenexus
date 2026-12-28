@@ -2,13 +2,13 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    " B ",
+    " E ",
     "IPI",
     "DND"
   ],
   "key": {
-    "B": {
-      "item": "minecraft:beacon"
+    "E": {
+      "item": "minecraft:echo_shard"
     },
     "I": {
       "item": "minecraft:iron_block"

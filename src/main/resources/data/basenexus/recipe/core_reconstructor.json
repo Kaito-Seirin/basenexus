@@ -2,25 +2,22 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "DGD",
-    "RKR",
-    "DND"
+    "D D",
+    "EKE",
+    " S "
   ],
   "key": {
     "D": {
       "item": "minecraft:diamond_block"
     },
-    "G": {
-      "item": "minecraft:golden_apple"
-    },
-    "R": {
-      "item": "minecraft:redstone_block"
+    "E": {
+      "item": "minecraft:emerald"
     },
     "K": {
       "item": "basenexus:core_repair_kit"
     },
-    "N": {
-      "item": "minecraft:netherite_ingot"
+    "S": {
+      "item": "minecraft:netherite_scrap"
     }
   },
   "result": {

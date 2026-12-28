@@ -1,22 +1,19 @@
 {
   "type": "minecraft:crafting_shaped",
+  "category": "misc",
   "pattern": [
-    "EOE",
-    "DCD",
-    "EOE"
+    "ECE",
+    " D "
   ],
   "key": {
     "E": {
       "item": "minecraft:emerald"
     },
-    "O": {
-      "item": "minecraft:obsidian"
+    "C": {
+      "item": "minecraft:ender_eye"
     },
     "D": {
       "item": "minecraft:diamond_block"
-    },
-    "C": {
-      "item": "minecraft:ender_eye"
     }
   },
   "result": {

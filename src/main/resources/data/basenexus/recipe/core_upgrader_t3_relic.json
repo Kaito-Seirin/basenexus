@@ -1,9 +1,9 @@
 {
   "type": "minecraft:crafting_shaped",
+  "category": "misc",
   "pattern": [
     "DKD",
-    "NUN",
-    "DDD"
+    "SUS"
   ],
   "key": {
     "D": {
@@ -12,8 +12,8 @@
     "K": {
       "item": "basenexus:nexus_relic_key"
     },
-    "N": {
-      "item": "minecraft:netherite_ingot"
+    "S": {
+      "item": "minecraft:netherite_scrap"
     },
     "U": {
       "item": "basenexus:core_upgrader_t2"

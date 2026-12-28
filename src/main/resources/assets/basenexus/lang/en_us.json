@@ -1014,5 +1014,21 @@
   "message.basenexus.fallen_soldier.empty": "§7[Site-01] Already searched.",
   "message.basenexus.bulkhead.pry_start": "§e[Bulkhead] §fUnpowered — hold Use to pry open!",
   "message.basenexus.bulkhead.pry_progress": "§e[Bulkhead] §fPrying open... §f%s%%",
-  "message.basenexus.bulkhead.pry_done": "§a[Bulkhead] §fSeam forced open!"
+  "message.basenexus.bulkhead.pry_done": "§a[Bulkhead] §fSeam forced open!",
+  "message.basenexus.lore_npc.quartermaster.1": "§a[Quartermaster] §fHalf our perimeter died holding Site-01's east wall. Bring dogtags if you want spare kit.",
+  "message.basenexus.lore_npc.quartermaster.2": "§a[Quartermaster] §fA.R.I.A. kept the T5 ring sealed until the very end — those bulkheads saved anyone who actually ran.",
+  "message.basenexus.lore_npc.quartermaster.3": "§a[Quartermaster] §fIf you find a Seed-Zero unit intact, guard it. We don't get a second shot at Site-02.",
+  "message.basenexus.lore_npc.quartermaster.reward": "§e[Quartermaster] §fTake this repair kit and plate iron — don't waste it.",
+  "message.basenexus.lore_npc.scientist.1": "§b[Dr. Lin] §fVirex Bio-Systems claimed the mycelium was dormant. They lied about the thermal triggers.",
+  "message.basenexus.lore_npc.scientist.2": "§b[Dr. Lin] §fWhen the T5 crystal pulsed, every dormant spore within a kilometer bent straight toward the reactor.",
+  "message.basenexus.lore_npc.scientist.3": "§b[Dr. Lin] §fKeep your mask sealed around scorched biomass. Even charred hyphae still react to Seed-Zero.",
+  "message.basenexus.lore_npc.scientist.reward": "§e[Dr. Lin] §fHere — a clean bio-filter mask and a cryo charge for the breach zones.",
+  "message.basenexus.lore_npc.radiotech.1": "§b[Tech K. Sato] §fRelay's back up. Barely. Half the packet stream is just dead beacons echoing from the Lost Cities.",
+  "message.basenexus.lore_npc.radiotech.2": "§b[Tech K. Sato] §fI caught an encrypted carrier ping far past the crater — callsign Site-02, buried deep under stone.",
+  "message.basenexus.lore_npc.radiotech.3": "§b[Tech K. Sato] §fA.R.I.A.'s backup memory lives inside your PDA now. Wire up Outpost Crystals if you want stronger range.",
+  "message.basenexus.lore_npc.radiotech.reward": "§e[Tech K. Sato] §fGrab this spark capacitor and cable bundle — keep your relay grid fed.",
+  "message.basenexus.lore_npc.scavenger.1": "§6[Broker Vex] §fCity checkpoints are meat grinders after dark. Virex grows thicker around every ruined tower.",
+  "message.basenexus.lore_npc.scavenger.2": "§6[Broker Vex] §fAegis corpses still hold encrypted datapads and rifle receivers. Good salvage if you survive the heat.",
+  "message.basenexus.lore_npc.scavenger.3": "§6[Broker Vex] §fBring broken rifle parts when you pass through — the eastern garrisons pay real metal for working bolts.",
+  "message.basenexus.lore_npc.scavenger.reward": "§e[Broker Vex] §fA little goodwill from the checkpoint: rifle salvage and redstone."
 }

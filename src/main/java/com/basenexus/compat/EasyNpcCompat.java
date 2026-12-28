@@ -9,7 +9,11 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.FastColor;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -40,6 +44,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -86,6 +91,41 @@ public final class EasyNpcCompat {
             ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/entity/aegis_officer_medic.png");
     public static final ResourceLocation SKIN_AEGIS_SCIENTIST =
             ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/entity/aegis_scientist.png");
+    public static final ResourceLocation SKIN_AEGIS_RADIOTECH =
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/entity/aegis_radiotech.png");
+    public static final ResourceLocation SKIN_AEGIS_SCAVENGER =
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "textures/entity/aegis_scavenger.png");
+
+    public static final String LORE_QUARTERMASTER_TAG = "basenexus_lore_quartermaster";
+    public static final String LORE_SCIENTIST_TAG = "basenexus_lore_scientist";
+    public static final String LORE_RADIO_TECH_TAG = "basenexus_lore_radiotech";
+    public static final String LORE_SCAVENGER_TAG = "basenexus_lore_scavenger";
+    private static final double LORE_NPC_DEDUPE_RADIUS = 24.0D;
+
+    /** V24 named Lore NPC archetypes placed lazily inside world POIs. */
+    public enum LoreNpcRole {
+        QUARTERMASTER(LORE_QUARTERMASTER_TAG, "quartermaster", "Quartermaster", "humanoid", SKIN_AEGIS_BREACHER, "SECURITY_01"),
+        SCIENTIST(LORE_SCIENTIST_TAG, "scientist", "Dr. Lin", "humanoid_slim", SKIN_AEGIS_SCIENTIST, null),
+        RADIO_TECH(LORE_RADIO_TECH_TAG, "radiotech", "Tech K. Sato", "humanoid", SKIN_AEGIS_RADIOTECH, "SECURITY_01"),
+        SCAVENGER(LORE_SCAVENGER_TAG, "scavenger", "Broker Vex", "humanoid", SKIN_AEGIS_SCAVENGER, "SECURITY_01");
+
+        public final String tag;
+        public final String keySegment;
+        public final String defaultName;
+        public final String easyNpcEntityPath;
+        public final ResourceLocation skinTexture;
+        @Nullable public final String fallbackVariant;
+
+        LoreNpcRole(String tag, String keySegment, String defaultName, String easyNpcEntityPath,
+                    ResourceLocation skinTexture, @Nullable String fallbackVariant) {
+            this.tag = tag;
+            this.keySegment = keySegment;
+            this.defaultName = defaultName;
+            this.easyNpcEntityPath = easyNpcEntityPath;
+            this.skinTexture = skinTexture;
+            this.fallbackVariant = fallbackVariant;
+        }
+    }
 
     /** Snapshot returned when converting live surface guards into static fallen_soldier_block corpses. */
     public record FallenGuardSpot(BlockPos pos, String role) {}
@@ -431,6 +471,147 @@ public final class EasyNpcCompat {
         }
         finalizeNpc(npc, pos, name, OUTPOST_TRADER_TAG, 8);
         return level.addFreshEntity(npc) ? npc : null;
+    }
+
+    /**
+     * Spawns a V24 named Lore NPC with bundled offline 64x64 skin (applied BEFORE
+     * {@code addFreshEntity} to prevent any 1-tick Steve flash). Skips silently if the same role
+     * already exists within {@value #LORE_NPC_DEDUPE_RADIUS}m so POIs never duplicate NPCs.
+     */
+    public static boolean spawnLoreNpc(ServerLevel level, BlockPos pos, LoreNpcRole role) {
+        if (level == null || pos == null || role == null || !level.isLoaded(pos)) return false;
+
+        // Dedupe check: skip if an alive NPC with this exact lore role is already within 24m.
+        AABB dedupe = new AABB(pos).inflate(LORE_NPC_DEDUPE_RADIUS, 12.0D, LORE_NPC_DEDUPE_RADIUS);
+        if (!level.getEntities(null, dedupe).stream()
+                .filter(e -> e.isAlive() && !e.isRemoved() && e.getTags().contains(role.tag))
+                .findFirst().isEmpty()) {
+            return false;
+        }
+
+        BlockPos safePos = snapToSurfaceStandable(level, pos);
+        if (safePos == null) safePos = pos.immutable();
+        Component name = Component.literal(role.defaultName);
+
+        Mob npc = hasEasyNpc() ? trySpawnEasyNpcEntity(level, safePos, role.easyNpcEntityPath, name) : null;
+        if (npc != null) {
+            applyEasyNpcAppearance(npc, role.skinTexture, role.fallbackVariant, "LOOK_AT");
+            if (role == LoreNpcRole.QUARTERMASTER) {
+                equipGuardArmor(npc, TaczNpcShooterBridge.GuardLoadout.HEAVY_MG, 0);
+            } else if (role == LoreNpcRole.SCIENTIST) {
+                npc.setItemSlot(EquipmentSlot.CHEST, dyedLeather(Items.LEATHER_CHESTPLATE, COLOR_SCIENTIST_SLATE));
+                npc.setItemSlot(EquipmentSlot.MAINHAND, resolveItemStack("nexus_pda", Items.BOOK));
+            } else if (role == LoreNpcRole.RADIO_TECH) {
+                npc.setItemSlot(EquipmentSlot.MAINHAND, resolveItemStack("mycelium_oscilloscope", Items.COMPASS));
+            } else if (role == LoreNpcRole.SCAVENGER) {
+                npc.setItemSlot(EquipmentSlot.MAINHAND, resolveItemStack("thermal_cutter", Items.LANTERN));
+            }
+            preventEquipmentDrops(npc);
+        } else {
+            Villager villager = EntityType.VILLAGER.create(level);
+            if (villager == null) return false;
+            VillagerProfession prof = switch (role) {
+                case QUARTERMASTER -> VillagerProfession.ARMORER;
+                case SCIENTIST -> VillagerProfession.LIBRARIAN;
+                case RADIO_TECH -> VillagerProfession.CARTOGRAPHER;
+                case SCAVENGER -> VillagerProfession.TOOLSMITH;
+            };
+            villager.setVillagerData(villager.getVillagerData().setProfession(prof).setLevel(2));
+            villager.moveTo(safePos.getX() + 0.5D, safePos.getY(), safePos.getZ() + 0.5D, 0.0F, 0.0F);
+            if (role == LoreNpcRole.QUARTERMASTER || role == LoreNpcRole.SCAVENGER) {
+                populateOutpostSalvageTrades(villager);
+            }
+            npc = villager;
+        }
+
+        finalizeNpc(npc, safePos, name, role.tag, 6);
+        return level.addFreshEntity(npc);
+    }
+
+    @Nullable
+    public static LoreNpcRole detectLoreNpcRole(@Nullable Entity entity) {
+        if (entity == null) return null;
+        Set<String> tags = entity.getTags();
+        for (LoreNpcRole role : LoreNpcRole.values()) {
+            if (tags.contains(role.tag)) return role;
+        }
+        return null;
+    }
+
+    /**
+     * Rotates 3 translatable EN/RU lore lines and grants a one-time starter supply bundle per player.
+     * Deliberately does NOT cancel the event so EasyNPC dialogs & {@code easynpc-x-ftb-quests-compat}
+     * native quest turn-ins remain 100% functional!
+     */
+    @SubscribeEvent(priority = EventPriority.NORMAL)
+    public static void onLoreNpcInteract(PlayerInteractEvent.EntityInteract event) {
+        if (event.getHand() != InteractionHand.MAIN_HAND) return;
+        if (!(event.getLevel() instanceof ServerLevel sl)) return;
+        if (!(event.getEntity() instanceof ServerPlayer sp)) return;
+
+        LoreNpcRole role = detectLoreNpcRole(event.getTarget());
+        if (role == null) return;
+
+        var pdata = sp.getPersistentData();
+        long now = sl.getGameTime();
+        String cdKey = "BaseNexusLoreTalkCd";
+        if (pdata.contains(cdKey) && (now - pdata.getLong(cdKey)) < 15L) {
+            return;
+        }
+        pdata.putLong(cdKey, now);
+
+        String idxKey = "BaseNexusLoreLine_" + role.keySegment;
+        int idx = pdata.getInt(idxKey);
+        int lineNum = (idx % 3) + 1;
+        pdata.putInt(idxKey, idx + 1);
+
+        sp.displayClientMessage(Component.translatable(
+                "message.basenexus.lore_npc." + role.keySegment + "." + lineNum), false);
+        sl.playSound(null, event.getTarget().blockPosition(),
+                SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.7F, 1.0F);
+
+        String rewardKey = "BaseNexusLoreReward_" + role.keySegment;
+        if (!pdata.getBoolean(rewardKey)) {
+            pdata.putBoolean(rewardKey, true);
+            grantLoreNpcOneTimeReward(sp, role);
+            sp.displayClientMessage(Component.translatable(
+                    "message.basenexus.lore_npc." + role.keySegment + ".reward"), false);
+            sl.playSound(null, sp.blockPosition(),
+                    SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.65F, 1.25F);
+        }
+    }
+
+    private static void grantLoreNpcOneTimeReward(ServerPlayer sp, LoreNpcRole role) {
+        switch (role) {
+            case QUARTERMASTER -> {
+                giveItemSafe(sp, resolveItemStackCount("core_repair_kit", Items.IRON_INGOT, 1));
+                giveItemSafe(sp, new ItemStack(Items.IRON_INGOT, 4));
+            }
+            case SCIENTIST -> {
+                giveItemSafe(sp, resolveItemStackCount("bio_filter_mask", Items.PAPER, 1));
+                giveItemSafe(sp, resolveItemStackCount("cryo_charge", Items.SNOWBALL, 1));
+            }
+            case RADIO_TECH -> {
+                giveItemSafe(sp, resolveItemStackCount("emergency_spark_capacitor", Items.REDSTONE, 1));
+                giveItemSafe(sp, resolveItemStackCount("energy_cable", Items.COPPER_INGOT, 4));
+            }
+            case SCAVENGER -> {
+                giveItemSafe(sp, resolveItemStackCount("broken_rifle_parts", Items.COPPER_INGOT, 2));
+                giveItemSafe(sp, new ItemStack(Items.REDSTONE, 6));
+            }
+        }
+    }
+
+    private static ItemStack resolveItemStackCount(String baseNexusPath, Item fallback, int count) {
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, baseNexusPath);
+        return new ItemStack(BuiltInRegistries.ITEM.getOptional(id).orElse(fallback), count);
+    }
+
+    private static void giveItemSafe(ServerPlayer sp, ItemStack stack) {
+        if (stack.isEmpty()) return;
+        if (!sp.getInventory().add(stack)) {
+            sp.drop(stack, false);
+        }
     }
 
     /**

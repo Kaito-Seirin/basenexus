@@ -8,16 +8,23 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "ESE",
-    "RNR",
-    "NBN"
+    " E ",
+    "NSN",
+    " R "
   ],
   "key": {
-    "E": { "item": "minecraft:echo_shard" },
-    "S": { "item": "minecraft:nether_star" },
-    "R": { "item": "basenexus:relic_rtg_core" },
-    "N": { "item": "minecraft:netherite_ingot" },
-    "B": { "item": "minecraft:beacon" }
+    "E": {
+      "item": "minecraft:echo_shard"
+    },
+    "S": {
+      "item": "minecraft:nether_star"
+    },
+    "R": {
+      "item": "basenexus:relic_rtg_core"
+    },
+    "N": {
+      "item": "minecraft:netherite_ingot"
+    }
   },
   "result": {
     "id": "basenexus:quantum_core_tap",
