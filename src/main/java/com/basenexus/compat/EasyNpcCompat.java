@@ -31,6 +31,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.item.trading.MerchantOffer;
@@ -127,8 +128,32 @@ public final class EasyNpcCompat {
         }
     }
 
+    public static final String SQUAD_TAG_PREFIX = "basenexus_squad_";
+    public static final String CALLSIGN_TAG_PREFIX = "basenexus_callsign_";
+    public static final String SQUAD_ECHO_7 = "ECHO-7";       // Site-01 surface perimeter
+    public static final String SQUAD_WARDEN_2 = "WARDEN-2";   // Site-01 core ring / interior
+    public static final String SQUAD_VALKYRIE_4 = "VALKYRIE-4"; // abandoned_field_post
+    public static final String SQUAD_SPEAR_9 = "SPEAR-9";     // lostcity_checkpoint
+
+    private static final String[] ROSTER_ECHO_7 = {
+            "K. Sato", "D. Mercer", "T. Novak", "H. Lin", "R. Torres", "J. Park", "A. Vance", "M. Orlov"
+    };
+    private static final String[] ROSTER_WARDEN_2 = {
+            "M. Volkov", "E. Brandt", "S. Kim", "C. Hayes", "G. Chen", "D. Brooks"
+    };
+    private static final String[] ROSTER_VALKYRIE_4 = {
+            "N. Reyes", "O. Kovac", "L. Cho", "P. Grant"
+    };
+    private static final String[] ROSTER_SPEAR_9 = {
+            "V. Sorokin", "I. Morales", "B. Kane", "F. Hale"
+    };
+
     /** Snapshot returned when converting live surface guards into static fallen_soldier_block corpses. */
-    public record FallenGuardSpot(BlockPos pos, String role) {}
+    public record FallenGuardSpot(BlockPos pos, String role, String squadId, String callsign) {
+        public FallenGuardSpot(BlockPos pos, String role) {
+            this(pos, role, SQUAD_ECHO_7, "Aegis-00");
+        }
+    }
 
     private static final Set<String> LOGGED_REFLECTION_ERRORS = ConcurrentHashMap.newKeySet();
 
@@ -141,7 +166,7 @@ public final class EasyNpcCompat {
     private static final double MIN_GUARD_SEPARATION_SQ = MIN_GUARD_SEPARATION * MIN_GUARD_SEPARATION;
     private static final double SURFACE_LAYER_TOLERANCE = 3.0D;
     private static final int SPORE_SURFACE_NUDGE_INTERVAL = 20;
-    private static final double SPORE_SURFACE_CORE_SCAN_RADIUS = 72.0D;
+    private static final double SPORE_SURFACE_CORE_SCAN_RADIUS = 88.0D;
     private static final double SPORE_SURFACE_GUARD_AGGRO_RADIUS = 22.0D;
     private static final long MISSING_GUARD_PRUNE_TICKS = 1200L; // 60s unloaded TTL
     private static final int GUARD_RETARGET_INTERVAL_TICKS = 20;
@@ -362,9 +387,12 @@ public final class EasyNpcCompat {
             BlockPos ground = snapToSurfaceStandable(level, new BlockPos(gx, coreT5Pos.getY(), gz));
             if (ground == null) continue;
 
-            String label = String.format("Aegis Sec-%02d", i + 1);
+            String squadId = (i % 2 == 0) ? SQUAD_ECHO_7 : SQUAD_WARDEN_2;
+            String callsign = resolveSquadCallsign(squadId, i / 2);
+            String label = squadId + " " + callsign;
             Mob guard = spawnSecurityGuard(level, ground, label, loadouts[i % loadouts.length]);
             if (guard != null) {
+                assignSquadIdentity(guard, squadId, callsign);
                 float outwardYaw = (float) (Math.atan2(Math.sin(angle), Math.cos(angle)) * (180.0D / Math.PI)) - 90.0F;
                 guard.setYRot(outwardYaw);
                 guard.setYHeadRot(outwardYaw);
@@ -403,13 +431,83 @@ public final class EasyNpcCompat {
             BlockPos snap = snapToSurfaceStandable(level, guard.blockPosition());
             BlockPos corpsePos = snap != null ? snap : guard.blockPosition();
             String role = extractGuardRole(guard);
+            String squadId = extractSquadId(guard, (i % 2 == 0) ? SQUAD_ECHO_7 : SQUAD_WARDEN_2);
+            String callsign = extractCallsign(guard, resolveSquadCallsign(squadId, i));
             UUID id = guard.getUUID();
             guard.discard();
             if (tracked != null) tracked.remove(id);
             if (missing != null) missing.remove(id);
-            spots.add(new FallenGuardSpot(corpsePos.immutable(), role));
+            spots.add(new FallenGuardSpot(corpsePos.immutable(), role, squadId, callsign));
         }
         return spots;
+    }
+
+    /** Maps a POI structure ID to its canonical Aegis-Nexus squad designation. */
+    public static String squadIdForPoi(@Nullable String structureId) {
+        if (structureId == null) return SQUAD_ECHO_7;
+        String lower = structureId.toLowerCase();
+        if (lower.contains("abandoned_field_post")) return SQUAD_VALKYRIE_4;
+        if (lower.contains("lostcity")) return SQUAD_SPEAR_9;
+        if (lower.contains("warden") || lower.contains("interior") || lower.contains("decon") || lower.contains("gallery")) {
+            return SQUAD_WARDEN_2;
+        }
+        return SQUAD_ECHO_7;
+    }
+
+    /** Returns a deterministic squad callsign/name from the canonical Aegis-Nexus roster. */
+    public static String resolveSquadCallsign(@Nullable String squadId, int index) {
+        String[] roster = switch (squadId == null ? SQUAD_ECHO_7 : squadId) {
+            case SQUAD_WARDEN_2 -> ROSTER_WARDEN_2;
+            case SQUAD_VALKYRIE_4 -> ROSTER_VALKYRIE_4;
+            case SQUAD_SPEAR_9 -> ROSTER_SPEAR_9;
+            default -> ROSTER_ECHO_7;
+        };
+        return roster[Math.floorMod(index, roster.length)];
+    }
+
+    /** Stamps consistent squad ID & callsign onto a live guard entity (tags + persistent NBT). */
+    public static void assignSquadIdentity(Entity entity, String squadId, String callsign) {
+        if (entity == null) return;
+        String cleanSquad = (squadId == null || squadId.isBlank()) ? SQUAD_ECHO_7 : squadId.trim();
+        String cleanCall = (callsign == null || callsign.isBlank()) ? resolveSquadCallsign(cleanSquad, 0) : callsign.trim();
+        entity.getTags().removeIf(t -> t.startsWith(SQUAD_TAG_PREFIX) || t.startsWith(CALLSIGN_TAG_PREFIX));
+        entity.addTag(SQUAD_TAG_PREFIX + cleanSquad);
+        entity.addTag(CALLSIGN_TAG_PREFIX + cleanCall);
+        entity.getPersistentData().putString("BaseNexusSquadId", cleanSquad);
+        entity.getPersistentData().putString("BaseNexusCallsign", cleanCall);
+    }
+
+    /** Builds a squad-linked {@code basenexus:aegis_dogtag} ItemStack matching the fallen roster. */
+    public static ItemStack createSquadDogtag(@Nullable String squadId, @Nullable String callsign) {
+        String sq = (squadId == null || squadId.isBlank()) ? SQUAD_ECHO_7 : squadId;
+        String cs = (callsign == null || callsign.isBlank()) ? resolveSquadCallsign(sq, 0) : callsign;
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "aegis_dogtag");
+        Item item = BuiltInRegistries.ITEM.getOptional(id).orElse(Items.NAME_TAG);
+        ItemStack stack = new ItemStack(item);
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal("§a[" + sq + "] §f" + cs));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("§7Aegis-Nexus Security Division"),
+                Component.literal("§8Unit: " + sq + " // Callsign: " + cs)
+        )));
+        return stack;
+    }
+
+    private static String extractSquadId(Mob guard, String fallback) {
+        String nbt = guard.getPersistentData().getString("BaseNexusSquadId");
+        if (nbt != null && !nbt.isBlank()) return nbt;
+        for (String tag : guard.getTags()) {
+            if (tag.startsWith(SQUAD_TAG_PREFIX)) return tag.substring(SQUAD_TAG_PREFIX.length());
+        }
+        return fallback;
+    }
+
+    private static String extractCallsign(Mob guard, String fallback) {
+        String nbt = guard.getPersistentData().getString("BaseNexusCallsign");
+        if (nbt != null && !nbt.isBlank()) return nbt;
+        for (String tag : guard.getTags()) {
+            if (tag.startsWith(CALLSIGN_TAG_PREFIX)) return tag.substring(CALLSIGN_TAG_PREFIX.length());
+        }
+        return fallback;
     }
 
     private static ResourceLocation skinForLoadout(TaczNpcShooterBridge.GuardLoadout loadout) {

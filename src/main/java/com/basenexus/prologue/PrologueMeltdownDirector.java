@@ -118,8 +118,13 @@ public final class PrologueMeltdownDirector {
     @Nullable private static PdaDormantSyncListener pdaDormantSyncListener;
     @Nullable private static NpcSpawnHook npcSpawnHook;
     @Nullable private static Consumer<ServerLevel> guardTickHook;
+    private static boolean galleryOverlookVisited = false;
 
     private PrologueMeltdownDirector() {}
+
+    public static void resetRuntimeState() {
+        galleryOverlookVisited = false;
+    }
 
     public static void setCueListener(@Nullable CueListener l) { cueListener = l; }
     public static void setCallsignCueListener(@Nullable CallsignCueListener l) { callsignCueListener = l; }
@@ -306,6 +311,7 @@ public final class PrologueMeltdownDirector {
     public static void startMeltdown(ServerLevel sl, PrologueSavedData data) {
         if (data.getState() == PrologueSavedData.State.MELTDOWN) return;
         PrologueStructurePlacer.finalizePlacedBlockEntities(sl, data);
+        galleryOverlookVisited = false;
         data.setState(PrologueSavedData.State.MELTDOWN);
         data.setMeltdownTicksRemaining(data.getMeltdownDurationTicks());
         data.setBreachAlertSent(true);
@@ -320,6 +326,9 @@ public final class PrologueMeltdownDirector {
         for (ServerPlayer sp : PrologueEvents.getOnlineParticipants(sl, data)) {
             if (!data.isCasePickedUp()) {
                 emitWaypoint(sl, sp, "waypoint.basenexus.seed_zero_case", data.getSeedZeroPedestalPos(), 0xFFB020);
+            } else if (!data.isGalleryTriggered()) {
+                emitWaypoint(sl, sp, "waypoint.basenexus.gallery",
+                        data.getCheckpointPos(PrologueSavedData.Checkpoint.GALLERY), 0xFFB020);
             } else {
                 emitWaypoint(sl, sp, "waypoint.basenexus.exit", data.getDeconControllerPos(), 0x28E08B);
             }
@@ -395,8 +404,11 @@ public final class PrologueMeltdownDirector {
         }
 
         // Beat 1 — Observation Gallery skylight crack + ShieldGate slam (advances surfaceStage -> 1!)
+        BlockPos galleryPos = data.getCheckpointPos(PrologueSavedData.Checkpoint.GALLERY);
         int galZ = data.getGalleryGatePos().getZ();
-        boolean playerInGallery = players.stream().anyMatch(p ->
+        boolean playerAtGallery = players.stream().anyMatch(p ->
+                p.blockPosition().distSqr(galleryPos) <= 100.0D);
+        boolean playerInGallery = playerAtGallery || players.stream().anyMatch(p ->
                 p.getY() < data.getSurfaceY() - 3 && p.getZ() <= galZ + 2);
         if (!data.isGalleryTriggered() && (rem <= tGallery || playerInGallery)) {
             triggerGalleryShow(sl, data);
@@ -409,6 +421,13 @@ public final class PrologueMeltdownDirector {
         int deconX = data.getDeconControllerPos().getX();
         boolean playerInDecon = players.stream().anyMatch(p ->
                 p.getY() < data.getSurfaceY() - 3 && p.getX() >= deconX - 4);
+        if (!galleryOverlookVisited && data.isCasePickedUp() && !data.isDeconTriggered()
+                && (playerAtGallery || playerInDecon)) {
+            galleryOverlookVisited = true;
+            for (ServerPlayer sp : players) {
+                emitWaypoint(sl, sp, "waypoint.basenexus.exit", data.getDeconControllerPos(), 0x28E08B);
+            }
+        }
         if (!data.isDeconTriggered() && (rem <= tDecon || playerInDecon)) {
             triggerDeconBeat(sl, data);
         }
@@ -508,8 +527,19 @@ public final class PrologueMeltdownDirector {
             sl.sendParticles(ParticleTypes.FLAME, core.getX() - 14.0D, core.getY() + 10.0D, core.getZ() + 4.0D, 18, 2.5D, 2.0D, 2.5D, 0.10D);
         }
         emitCueAll(sl, data, CUE_GLASS_BULKHEAD, "ALLIED_TO_PROTOMIND", 0xFF3B4E, 9800);
-        for (ServerPlayer sp : PrologueEvents.getOnlineParticipants(sl, data)) {
-            emitWaypoint(sl, sp, "waypoint.basenexus.exit", data.getDeconControllerPos(), 0x28E08B);
+        BlockPos galleryPos = data.getCheckpointPos(PrologueSavedData.Checkpoint.GALLERY);
+        List<ServerPlayer> participants = PrologueEvents.getOnlineParticipants(sl, data);
+        boolean anyAtGallery = participants.stream().anyMatch(p ->
+                p.blockPosition().distSqr(galleryPos) <= 100.0D);
+        if (anyAtGallery || data.isDeconTriggered()) {
+            galleryOverlookVisited = true;
+            for (ServerPlayer sp : participants) {
+                emitWaypoint(sl, sp, "waypoint.basenexus.exit", data.getDeconControllerPos(), 0x28E08B);
+            }
+        } else if (data.isCasePickedUp()) {
+            for (ServerPlayer sp : participants) {
+                emitWaypoint(sl, sp, "waypoint.basenexus.gallery", galleryPos, 0xFFB020);
+            }
         }
     }
 
@@ -754,8 +784,14 @@ public final class PrologueMeltdownDirector {
             sl.sendParticles(ParticleTypes.CLOUD, rx, cy - 0.5D, rz, 2, 0.8, 0.4, 0.8, 0.08);
         }
 
-        // Convert live surface defenders into static lootable fallen_soldier_block corpses!
+        // V25: IMMEDIATELY shut down T5 dome + FE + render breached ruin at T=00:00 (no lingering red dome!)
         BlockPos corePos = resolvePrologueT5Pos(data);
+        if (sl.isLoaded(corePos) && sl.getBlockEntity(corePos) instanceof BaseCoreBlockEntity t5) {
+            t5.setPrologueShieldState(false, 0.0F, 0xFF1E42);
+            t5.setBreachedRuin(true);
+            t5.markDirtyAndSync();
+        }
+        // Convert live surface defenders into static lootable fallen_soldier_block corpses!
         if (sl.isLoaded(corePos)) {
             List<com.basenexus.compat.EasyNpcCompat.FallenGuardSpot> fallenSpots =
                     com.basenexus.compat.EasyNpcCompat.convertSurfaceGuardsToFallen(sl, corePos, 10);

@@ -10,18 +10,22 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PickaxeItem;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 import javax.annotation.Nullable;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -35,7 +39,7 @@ public class PrologueBulkheadDoorBlockEntity extends BlockEntity {
     private static final int PRY_DURATION_BARE = 48; // 2.4s bare-handed
     private static final int PRY_DURATION_TOOL = 24; // 1.2s with thermal cutter / pickaxe
     private static final long PRY_TIMEOUT_TICKS = 12L;
-    private static final Set<BlockPos> ACTIVE_PRY_ANCHORS = new HashSet<>();
+    private static final Map<ResourceKey<Level>, Set<BlockPos>> ACTIVE_PRY_ANCHORS = new HashMap<>();
 
     private boolean open = false;
     private boolean locked = true;
@@ -104,7 +108,8 @@ public class PrologueBulkheadDoorBlockEntity extends BlockEntity {
             this.pryTicks = 0;
             this.pryRequiredTicks = hasPryTool(sp) ? PRY_DURATION_TOOL : PRY_DURATION_BARE;
             this.pryLastHeartbeatTick = now;
-            ACTIVE_PRY_ANCHORS.add(this.worldPosition.immutable());
+            ACTIVE_PRY_ANCHORS.computeIfAbsent(sl.dimension(), k -> new HashSet<>())
+                    .add(this.worldPosition.immutable());
             sl.playSound(null, worldPosition, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 1.0F, 0.52F);
             com.basenexus.prologue.PrologueMeltdownDirector.emitEffectPlayer(
                     sl, sp, "bulkhead_pry_start", this.pryRequiredTicks, 1.0F);
@@ -122,7 +127,7 @@ public class PrologueBulkheadDoorBlockEntity extends BlockEntity {
         }
         this.pryPlayerUuid = null;
         this.pryTicks = 0;
-        ACTIVE_PRY_ANCHORS.remove(this.worldPosition);
+        removeActivePry(sl.dimension(), this.worldPosition);
         this.unpoweredJammed = false;
         this.locked = false;
         this.open = true;
@@ -144,11 +149,18 @@ public class PrologueBulkheadDoorBlockEntity extends BlockEntity {
     private void cancelPry(ServerLevel sl, @Nullable ServerPlayer sp) {
         this.pryPlayerUuid = null;
         this.pryTicks = 0;
-        ACTIVE_PRY_ANCHORS.remove(this.worldPosition);
+        removeActivePry(sl.dimension(), this.worldPosition);
         if (sp != null) {
             com.basenexus.prologue.PrologueMeltdownDirector.emitEffectPlayer(
                     sl, sp, "bulkhead_pry_cancel", 0, 0.0F);
         }
+    }
+
+    private static void removeActivePry(ResourceKey<Level> dim, BlockPos pos) {
+        Set<BlockPos> set = ACTIVE_PRY_ANCHORS.get(dim);
+        if (set == null) return;
+        set.remove(pos);
+        if (set.isEmpty()) ACTIVE_PRY_ANCHORS.remove(dim);
     }
 
     public static void clearActivePries() {
@@ -156,15 +168,17 @@ public class PrologueBulkheadDoorBlockEntity extends BlockEntity {
     }
 
     public static void tickActivePries(ServerLevel sl) {
-        if (ACTIVE_PRY_ANCHORS.isEmpty()) return;
+        ResourceKey<Level> dim = sl.dimension();
+        Set<BlockPos> dimSet = ACTIVE_PRY_ANCHORS.get(dim);
+        if (dimSet == null || dimSet.isEmpty()) return;
         long now = sl.getGameTime();
-        for (BlockPos pos : new HashSet<>(ACTIVE_PRY_ANCHORS)) {
+        for (BlockPos pos : new HashSet<>(dimSet)) {
             if (!sl.isLoaded(pos) || !(sl.getBlockEntity(pos) instanceof PrologueBulkheadDoorBlockEntity be)) {
-                ACTIVE_PRY_ANCHORS.remove(pos);
+                removeActivePry(dim, pos);
                 continue;
             }
             if (be.pryPlayerUuid == null || !be.unpoweredJammed || be.open) {
-                ACTIVE_PRY_ANCHORS.remove(pos);
+                removeActivePry(dim, pos);
                 continue;
             }
             ServerPlayer sp = sl.getServer().getPlayerList().getPlayer(be.pryPlayerUuid);

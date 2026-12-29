@@ -62,8 +62,8 @@ public final class PrologueFacilityBlueprint {
         data.setSurfaceY(surfaceY);
         data.setUgOrigin(ug);
         data.setSectorBounds(new AABB(
-                bx - 4, ugY - 4, bz - 4,
-                bx + COMPLEX_SIZE + 4, surfaceY + 22, bz + COMPLEX_SIZE + 4));
+                bx - 12, ugY - 4, bz - 12,
+                bx + COMPLEX_SIZE + 12, surfaceY + 24, bz + COMPLEX_SIZE + 12));
 
         // Anchors across all 3 levels
         BlockPos corePos = o.offset(64, 1, 64);                 // Zone 11: Central Courtyard T5
@@ -104,9 +104,9 @@ public final class PrologueFacilityBlueprint {
         data.setCheckpointPos(PrologueSavedData.Checkpoint.LIFT, mid.offset(99, 1, 60));
         data.setCheckpointPos(PrologueSavedData.Checkpoint.SURFACE, o.offset(104, 1, 60));
 
-        // West Breach Spore spawns & 14 spread-out East/Perimeter Guard spawns + 2 Checkpoint Alpha guards
-        for (int z : new int[]{36, 48, 60, 72, 84, 96}) {
-            data.getWestSporeSpawnPoints().add(o.offset(12, 1, z));
+        // West Breach Spore spawns positioned OUTSIDE the R=68m dome so raiders march IN through the West Breach!
+        for (int z : new int[]{48, 56, 64, 72, 80}) {
+            data.getWestSporeSpawnPoints().add(o.offset(-8, 1, z));
         }
         int[][] surfGuards = new int[][]{
                 {112, 40}, {112, 52}, {112, 68}, {112, 80},
@@ -133,6 +133,9 @@ public final class PrologueFacilityBlueprint {
 
         // Zones 11-14 (Surface 128x128 Megacomplex)
         queueSurfaceMegacomplex(data, o);
+
+        // V25: Carve BOTH walkable 3x4 stairwells + floor guide chevrons LAST so NO carveRoom can overwrite ceilings!
+        carveWalkableStairwellsAndGuides(data, ug, mid, o);
     }
 
     // -------------------------------------------------------------------------
@@ -353,17 +356,7 @@ public final class PrologueFacilityBlueprint {
                 data.enqueueChunkBuild(ped.offset(dx, 1, dz), cyan);
             }
         }
-
-        // Walkable Staircase from Seed-Zero Vault (B2, lz=51..58) up to Checkpoint Alpha (B1, midY)!
-        for (int step = 0; step < 8; step++) {
-            BlockPos stair = ug.offset(64, 1 + step, 54 - step);
-            for (int dx = -1; dx <= 1; dx++) {
-                data.enqueueChunkBuild(stair.offset(dx, 0, 0), Blocks.POLISHED_DEEPSLATE.defaultBlockState());
-                for (int cy = 1; cy <= 4; cy++) {
-                    data.enqueueChunkBuild(stair.offset(dx, cy, 0), Blocks.AIR.defaultBlockState());
-                }
-            }
-        }
+        // (V25: B2->B1 & B1->Surface 3x4 stairwells are carved LAST in carveWalkableStairwellsAndGuides!)
     }
 
     // -------------------------------------------------------------------------
@@ -675,6 +668,34 @@ public final class PrologueFacilityBlueprint {
         for (int lz = 18; lz <= 63; lz++) {
             data.enqueueChunkBuild(o.offset(64, 1, lz), BaseNexusMod.ENERGY_CABLE_BLOCK.get().defaultBlockState());
         }
+        // V25: 10m outer terraced retaining apron clearing hillside spill-over onto concrete!
+        BlockState terraceStone = Blocks.STONE_BRICKS.defaultBlockState();
+        BlockState terraceDirt = Blocks.COARSE_DIRT.defaultBlockState();
+        for (int i = -2; i <= COMPLEX_SIZE + 1; i++) {
+            for (int d = 2; d <= 10; d++) {
+                boolean near = d <= 4;
+                boolean midD = d <= 7;
+                int floorY = near ? 0 : (midD ? -1 : -2);
+                BlockState cap = near ? terraceStone : terraceDirt;
+                // Clear overhanging hillside/trees up to dy=10 (sparse outside d=5 to stay queue-lean)
+                if (d <= 5 || (i & 1) == 0) {
+                    int[] xs = new int[]{i, i, -d, COMPLEX_SIZE - 1 + d};
+                    int[] zs = new int[]{-d, COMPLEX_SIZE - 1 + d, i, i};
+                    for (int side = 0; side < 4; side++) {
+                        int tx = xs[side];
+                        int tz = zs[side];
+                        if (near) {
+                            data.enqueueChunkBuild(o.offset(tx, floorY, tz), cap);
+                            data.enqueueChunkBuild(o.offset(tx, floorY - 1, tz), darkSlab);
+                        }
+                        for (int dy = floorY + 1; dy <= 10; dy++) {
+                            data.enqueueChunkBuild(o.offset(tx, dy, tz), air);
+                        }
+                    }
+                }
+            }
+        }
+
         // Courtyard perimeter defensive barricades & supply crates
         for (int cz : new int[]{46, 54, 74, 82}) {
             data.enqueueChunkBuild(o.offset(82, 1, cz), Blocks.ANDESITE_WALL.defaultBlockState());
@@ -682,6 +703,85 @@ public final class PrologueFacilityBlueprint {
         }
         data.enqueueChunkBuild(o.offset(84, 1, 56), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.WEST));
         data.enqueueChunkBuild(o.offset(84, 1, 72), Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.WEST));
+    }
+
+    private static void carveWalkableStairwellsAndGuides(PrologueSavedData data, BlockPos ug, BlockPos mid, BlockPos o) {
+        BlockState stepMat = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+        BlockState guideMat = Blocks.CYAN_CONCRETE.defaultBlockState();
+        BlockState light = Blocks.SEA_LANTERN.defaultBlockState();
+        BlockState wall = Blocks.DEEPSLATE_BRICKS.defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
+
+        // 1. Wide 3x4 B2 -> B1 stairwell (Seed-Zero Vault East lane lx=75..77, lz=68..61 -> Checkpoint Alpha facing Decon!)
+        // Clear of GalleryGatePos (64, mid+1, 51) and SeedZeroPedestal (64, ug+1, 58) with open ceiling hatch!
+        for (int step = 0; step < 8; step++) {
+            int lz = 68 - step;
+            int stepY = ug.getY() + 1 + step;
+            int topClearY = mid.getY() + 4;
+            for (int dx = -1; dx <= 1; dx++) {
+                int lx = 76 + dx;
+                BlockState sBlock = (dx == 0) ? (step % 2 == 0 ? light : guideMat) : stepMat;
+                data.enqueueChunkBuild(new BlockPos(ug.getX() + lx, stepY, ug.getZ() + lz), sBlock);
+                data.enqueueChunkBuild(new BlockPos(ug.getX() + lx, stepY - 1, ug.getZ() + lz), wall);
+                // Clear continuous >= 3-4 block headroom straight up through mid+4 (ZERO ceiling trap!)
+                for (int y = stepY + 1; y <= topClearY; y++) {
+                    data.enqueueChunkBuild(new BlockPos(ug.getX() + lx, y, ug.getZ() + lz), air);
+                }
+            }
+            // Enclosing stairwell side walls
+            for (int y = stepY; y <= Math.min(mid.getY() + 4, stepY + 4); y++) {
+                data.enqueueChunkBuild(new BlockPos(ug.getX() + 74, y, ug.getZ() + lz), wall);
+                data.enqueueChunkBuild(new BlockPos(ug.getX() + 78, y, ug.getZ() + lz), wall);
+            }
+        }
+        // Ensure top landing at Checkpoint Alpha (lz=60, lx=75..77 facing Decon Airlock!) & Seed-Zero entry (lz=69) are wide open
+        for (int lx = 75; lx <= 77; lx++) {
+            for (int dy = 1; dy <= 4; dy++) {
+                data.enqueueChunkBuild(mid.offset(lx, dy, 60), air);
+                data.enqueueChunkBuild(ug.offset(lx, dy, 69), air);
+            }
+        }
+        // Chevron link from Seed-Zero Pedestal (64,69) East to Stair 1 entry (76,69)
+        for (int lx = 64; lx <= 76; lx += 2) {
+            data.enqueueChunkBuild(ug.offset(lx, 0, 69), guideMat);
+        }
+
+        // 2. Wide 3x4 B1 -> Surface emergency ramp/stairwell (Cargo Lift x=98 -> Exit Bunker x=105!)
+        for (int step = 0; step < 8; step++) {
+            int lx = 98 + step;
+            int stepY = mid.getY() + 1 + step;
+            int topClearY = o.getY() + 4;
+            for (int dz = -1; dz <= 1; dz++) {
+                int lz = 56 + dz;
+                BlockState sBlock = (dz == 0) ? (step % 2 == 0 ? light : guideMat) : stepMat;
+                data.enqueueChunkBuild(new BlockPos(mid.getX() + lx, stepY, mid.getZ() + lz), sBlock);
+                data.enqueueChunkBuild(new BlockPos(mid.getX() + lx, stepY - 1, mid.getZ() + lz), wall);
+                for (int y = stepY + 1; y <= topClearY; y++) {
+                    data.enqueueChunkBuild(new BlockPos(mid.getX() + lx, y, mid.getZ() + lz), air);
+                }
+            }
+            for (int y = stepY; y <= Math.min(o.getY() + 4, stepY + 4); y++) {
+                data.enqueueChunkBuild(new BlockPos(mid.getX() + lx, y, mid.getZ() + 54), wall);
+                data.enqueueChunkBuild(new BlockPos(mid.getX() + lx, y, mid.getZ() + 58), wall);
+            }
+        }
+        for (int lz = 55; lz <= 57; lz++) {
+            for (int dy = 1; dy <= 4; dy++) {
+                data.enqueueChunkBuild(o.offset(106, dy, lz), air);
+                data.enqueueChunkBuild(mid.offset(97, dy, lz), air);
+            }
+        }
+
+        // 3. Flush glowing floor chevron guide strips (Escape Wayfinding!)
+        for (int lz = 96; lz >= 74; lz -= 2) {
+            data.enqueueChunkBuild(ug.offset(64, 0, lz), guideMat);
+        }
+        for (int lx = 66; lx <= 80; lx += 2) {
+            data.enqueueChunkBuild(mid.offset(lx, 0, 60), guideMat);
+        }
+        for (int lx = 109; lx <= 126; lx += 2) {
+            data.enqueueChunkBuild(o.offset(lx, 0, 60), guideMat);
+        }
     }
 
     private static void queueWatchtower(PrologueSavedData data, BlockPos base, boolean ruined, BlockState beacon) {

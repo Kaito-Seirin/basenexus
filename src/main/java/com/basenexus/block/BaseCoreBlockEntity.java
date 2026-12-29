@@ -606,16 +606,54 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             markDirtyAndSync();
         }
     }
+    public static final int PROLOGUE_DOME_RADIUS = 68;
+
     public boolean isBreachedRuin() { return breachedRuin; }
     public void setBreachedRuin(boolean breached) {
-        if (this.breachedRuin != breached) {
-            this.breachedRuin = breached;
+        boolean changed = (this.breachedRuin != breached);
+        this.breachedRuin = breached;
+        if (breached) {
+            // V25: Real post-detonation shutdown — zero dome, zero FE, zero regen, zero lingering ghost shield!
+            this.shieldActive = false;
+            this.shieldHp = 0.0F;
+            this.energyStored = 0;
+            this.manualDisabled = true;
+            this.miniDomeActive = false;
+            this.blackoutActive = true;
+            this.circuitEnabledMask = 0;
+            this.overheatCooldownTicks = 0;
+            this.emergencyRepairTicks = 0;
+            this.backupChargeTicks = 0;
+            changed = true;
+        }
+        if (changed) {
             markDirtyAndSync();
         }
     }
+
+    /** True inside the physical West Breach sector opening on Site-01's active R=68m dome (matches BaseCoreRenderer). */
+    public boolean isPrologueDomeBreachedAt(double x, double y, double z) {
+        if (!facilityLocked || breachedRuin) return false;
+        double dx = x - (worldPosition.getX() + 0.5D);
+        double dy = y - (worldPosition.getY() + 0.5D);
+        double dz = z - (worldPosition.getZ() + 0.5D);
+        if (dx >= 0.0D || dy < -6.0D || dy > 14.5D) return false;
+        double heightFrac = Math.max(0.0D, Math.min(1.0D, (dy + 4.0D) / 18.5D));
+        double halfW = 22.0D * (1.0D - 0.18D * heightFrac * heightFrac);
+        return Math.abs(dz) <= halfW;
+    }
+
+    /** True along the passable East Escape exit arc on Site-01's active R=68m dome. */
+    public boolean isPrologueEastExitAt(double x, double y, double z) {
+        if (!facilityLocked || breachedRuin) return false;
+        double dx = x - (worldPosition.getX() + 0.5D);
+        double dz = z - (worldPosition.getZ() + 0.5D);
+        return dx > 0.0D && Math.abs(dz) <= 20.0D;
+    }
+
     public boolean isEmergencyRepairActive() { return emergencyRepairTicks > 0 && !isDestroyed(); }
     public int getEmergencyRepairTicks() { return emergencyRepairTicks; }
-    public boolean isShieldActive() { return shieldActive && !blackoutActive && isCircuitEnabled(PowerCircuit.SHIELD) && !isInoperable() && overheatCooldownTicks <= 0 && postAbortCooldownTicks <= 0 && microBreachTicks <= 0 && shieldHp > 0.0F; }
+    public boolean isShieldActive() { return !breachedRuin && shieldActive && !blackoutActive && isCircuitEnabled(PowerCircuit.SHIELD) && !isInoperable() && overheatCooldownTicks <= 0 && postAbortCooldownTicks <= 0 && microBreachTicks <= 0 && shieldHp > 0.0F; }
     public UUID getCoreId() { return coreId; }
 
     public void triggerMicroBreach(int ticks) {
@@ -852,6 +890,9 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     }
 
     public int getShieldRadius() {
+        if (facilityLocked && !breachedRuin) {
+            return PROLOGUE_DOME_RADIUS;
+        }
         int base = TIER_RADII[Math.min(tier, MAX_TIER)];
         return base + countModule(ModuleType.RANGE) * 6;
     }
@@ -3114,6 +3155,16 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
      * (cyan shimmer -> warning violet) and cleanly shatters it to crimson at T-01:30.
      */
     public void setPrologueShieldState(boolean active, float shieldFraction, int colorRgb) {
+        if (this.breachedRuin) {
+            this.shieldActive = false;
+            this.shieldHp = 0.0F;
+            this.energyStored = 0;
+            this.blackoutActive = true;
+            this.manualDisabled = true;
+            this.circuitEnabledMask = 0;
+            markDirtyAndSync();
+            return;
+        }
         float clamped = Math.max(0.0F, Math.min(1.0F, shieldFraction));
         this.shieldActive = active;
         this.manualDisabled = !active;

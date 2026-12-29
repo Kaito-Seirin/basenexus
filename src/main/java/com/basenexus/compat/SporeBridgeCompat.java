@@ -71,12 +71,15 @@ public final class SporeBridgeCompat {
 
     public static final String PROLOGUE_WAVE_TAG = "basenexus_prologue_wave";
     private static final double SURFACE_LAYER_TOLERANCE = 3.0D;
-    private static final double WAVE_PLAYER_NEAR_RADIUS = 96.0D;
-    private static final int WEST_WING_WAVE_INTERVAL_TICKS = 160;
+    private static final double WAVE_PLAYER_NEAR_RADIUS = 112.0D;
+    private static final int WEST_WING_WAVE_INTERVAL_TICKS = 115; // 100-130t steady siege cadence
     private static final int WEST_WING_STAGE1_MAX_ALIVE = 6;
-    private static final int WEST_WING_MAX_ALIVE_SPORE = 28;
-    private static final int WEST_WING_MIN_SPAWN = 4;
-    private static final int WEST_WING_MAX_SPAWN = 6;
+    private static final int WEST_WING_MAX_ALIVE_SPORE = 44;
+    private static final int WEST_WING_MIN_SPAWN = 6;
+    private static final int WEST_WING_MAX_SPAWN = 9;
+    private static final int WEST_BREACH_OUTER_DIST_MIN = 70;
+    private static final int WEST_BREACH_OUTER_DIST_MAX = 76;
+    private static final double WEST_BREACH_Z_SPREAD = 18.0D;
 
     /** Safe West Wing Virex Spore breach wave pools (verified in spore_1.21.1_2.2.0j_neo.jar). */
     private static final String[] WEST_WAVE_COMMON = {
@@ -701,24 +704,32 @@ public final class SporeBridgeCompat {
 
         int maxAlive = (stage == 1) ? WEST_WING_STAGE1_MAX_ALIVE : WEST_WING_MAX_ALIVE_SPORE;
 
-        // Count live Spore entities inside the active Site-01 bounds (strict cap!).
-        AABB capBox = boundsProvider.getActiveSector01Bounds(level);
-        if (capBox == null) {
-            capBox = new AABB(spawnPoints.get(0)).inflate(48.0D);
-        } else {
-            capBox = capBox.inflate(8.0D);
+        // Expand count box to cover the outer West Breach staging lane (~68-74m west of corePos).
+        AABB bounds = boundsProvider.getActiveSector01Bounds(level);
+        AABB capBox = new AABB(coreAnchor).inflate(82.0D, 24.0D, 56.0D);
+        if (bounds != null) {
+            capBox = capBox.minmax(bounds.inflate(16.0D));
         }
         int aliveSpore = level.getEntitiesOfClass(Mob.class, capBox,
                 m -> m.isAlive() && !m.isRemoved() && ModIntegrations.isSporeEntity(m)).size();
         if (aliveSpore >= maxAlive) return 0;
 
-        List<BlockPos> loadedPoints = new ArrayList<>();
+        // Collect fallback western anchors ONLY (never spawn behind East Garrison guards!).
+        int surfY = data.getSurfaceY();
+        List<BlockPos> westernLoadedPoints = new ArrayList<>();
         for (BlockPos bp : spawnPoints) {
-            if (level.isLoaded(bp) && level.hasChunkAt(bp)) {
-                loadedPoints.add(bp);
+            if (bp.getX() < coreAnchor.getX() - 12 && level.isLoaded(bp) && level.hasChunkAt(bp)) {
+                westernLoadedPoints.add(bp);
             }
         }
-        if (loadedPoints.isEmpty()) return 0;
+
+        // For Stage 2 full siege, prioritize spawning OUTSIDE the West Shield Breach perimeter (68-74m west).
+        boolean hasOuterWestLoaded = false;
+        if (stage >= 2) {
+            BlockPos probeOuter = new BlockPos(coreAnchor.getX() - WEST_BREACH_OUTER_DIST_MIN, surfY, coreAnchor.getZ());
+            hasOuterWestLoaded = level.isLoaded(probeOuter) && level.hasChunkAt(probeOuter);
+        }
+        if (!hasOuterWestLoaded && westernLoadedPoints.isEmpty()) return 0;
 
         boolean escalated = stage >= 2 && data.getMeltdownTicksRemaining() < (data.getMeltdownDurationTicks() / 2);
         List<EntityType<?>> pool = resolveSporeWavePool(escalated);
@@ -732,7 +743,15 @@ public final class SporeBridgeCompat {
         int spawned = 0;
 
         for (int i = 0; i < want; i++) {
-            BlockPos anchor = loadedPoints.get(level.random.nextInt(loadedPoints.size()));
+            BlockPos anchor = null;
+            if (stage >= 2) {
+                anchor = pickOuterWestBreachSpawn(level, coreAnchor, surfY);
+            }
+            if (anchor == null && !westernLoadedPoints.isEmpty()) {
+                anchor = westernLoadedPoints.get(level.random.nextInt(westernLoadedPoints.size()));
+            }
+            if (anchor == null) continue;
+
             EntityType<?> chosenType = pool.get(level.random.nextInt(pool.size()));
             Entity created = chosenType.create(level);
             if (!(created instanceof Mob mob)) {
@@ -746,17 +765,14 @@ public final class SporeBridgeCompat {
             double sx = anchor.getX() + 0.5D + (level.random.nextDouble() - 0.5D) * 2.0D;
             double sy = anchor.getY();
             double sz = anchor.getZ() + 0.5D + (level.random.nextDouble() - 0.5D) * 2.0D;
-            mob.moveTo(sx, sy, sz, level.random.nextFloat() * 360.0F, 0.0F);
+            mob.moveTo(sx, sy, sz, -90.0F, 0.0F); // Facing east straight into the West Breach!
             mob.addTag(PROLOGUE_WAVE_TAG);
 
-            LivingEntity guard = findNearestGuard(level, anchor, PROLOGUE_GUARD_BIAS_RADIUS, capBox);
+            // Always bias forward march straight into the T5 courtyard; engage guards if within reach.
+            mob.getNavigation().moveTo(coreAnchor.getX() + 0.5D, coreAnchor.getY(), coreAnchor.getZ() + 0.5D, 1.28D);
+            LivingEntity guard = findNearestGuard(level, anchor, 52.0D, capBox);
             if (guard != null) {
                 mob.setTarget(guard);
-            } else {
-                BlockPos surfCore = PrologueSavedData.getSurfaceCorePos(level);
-                if (surfCore != null && !surfCore.equals(BlockPos.ZERO)) {
-                    mob.getNavigation().moveTo(surfCore.getX() + 0.5D, surfCore.getY(), surfCore.getZ() + 0.5D, 1.15D);
-                }
             }
 
             if (level.addFreshEntity(mob)) {
@@ -765,6 +781,30 @@ public final class SporeBridgeCompat {
             }
         }
         return spawned;
+    }
+
+    /** Picks a loaded ground-snapped spawn spot 68-74m west of coreAnchor (outside the West Shield Breach). */
+    @Nullable
+    public static BlockPos pickOuterWestBreachSpawn(ServerLevel level, BlockPos coreAnchor, int surfY) {
+        int dist = WEST_BREACH_OUTER_DIST_MIN
+                + level.random.nextInt(WEST_BREACH_OUTER_DIST_MAX - WEST_BREACH_OUTER_DIST_MIN + 1);
+        int dz = (int) Math.round((level.random.nextDouble() - 0.5D) * (WEST_BREACH_Z_SPREAD * 2.0D));
+        int bx = coreAnchor.getX() - dist;
+        int bz = coreAnchor.getZ() + dz;
+        BlockPos probe = new BlockPos(bx, surfY, bz);
+        if (!level.isLoaded(probe) || !level.hasChunkAt(probe)) return null;
+        for (int dy = 6; dy >= -6; dy--) {
+            BlockPos feet = new BlockPos(bx, surfY + dy, bz);
+            BlockPos below = feet.below();
+            BlockPos head = feet.above();
+            if (level.getBlockState(below).isSolidRender(level, below)
+                    && level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
+                    && level.getBlockState(head).getCollisionShape(level, head).isEmpty()
+                    && level.getFluidState(feet).isEmpty()) {
+                return feet;
+            }
+        }
+        return probe;
     }
 
     private static int getPrologueSurfaceStage(ServerLevel level, PrologueSavedData data) {

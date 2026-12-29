@@ -12,8 +12,8 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public class FallenSoldierBlockEntity extends BlockEntity {
     private static final String[] DEFAULT_ROSTER = {
-            "K. Sato", "M. Volkov", "R. Hale", "D. Chen", "E. Novak",
-            "T. Mercer", "A. Morozov", "J. Park", "L. Reyes", "S. Weber"
+            "D. Mercer", "T. Novak", "R. Torres", "J. Park", "A. Vance", "M. Orlov",
+            "M. Volkov", "E. Brandt", "S. Kim", "C. Hayes", "G. Chen", "D. Brooks"
     };
 
     private String soldierName = "";

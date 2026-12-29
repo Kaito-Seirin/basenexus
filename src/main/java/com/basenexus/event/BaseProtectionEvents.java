@@ -225,6 +225,9 @@ public class BaseProtectionEvents {
             if (!core.isShieldActive()) continue;
 
             if (!ShieldShapeHelper.isInside(core, mobPos, -0.5D) && ShieldShapeHelper.isInside(core, targetPos)) {
+                if (core.isPrologueDomeBreachedAt(mobPos.x, mobPos.y, mobPos.z)) {
+                    continue;
+                }
                 if (com.basenexus.config.BaseNexusConfig.ENABLE_STEALTH_SIGNATURE.get() && core.isStealthActive()) {
                     double maxDetect = core.getShieldRadius() + 8.0D;
                     if (mobPos.distanceToSqr(Vec3.atCenterOf(core.getBlockPos())) > maxDetect * maxDetect) {
@@ -245,6 +248,7 @@ public class BaseProtectionEvents {
         for (BaseCoreBlockEntity core : cores) {
             if (!core.isShieldActive()) continue;
             if (ShieldShapeHelper.isInside(core, mobPos, -0.5D)) continue;
+            if (core.isPrologueDomeBreachedAt(mobPos.x, mobPos.y, mobPos.z)) continue;
             if (BaseCoreRegistry.findOpenGateAt(mob.level(), mobPos, core) != null) continue;
 
             LivingEntity target = mob.getTarget();
@@ -293,7 +297,11 @@ public class BaseProtectionEvents {
             if (!bioInfected && (BaseCoreRegistry.findOpenGateAt(entity.level(), curr, core) != null
                     || BaseCoreRegistry.findOpenGateAt(entity.level(), prev, core) != null
                     || core.isPointInSkyGateOpening(curr.x, curr.y, curr.z)
-                    || core.isPointInSkyGateOpening(prev.x, prev.y, prev.z))) {
+                    || core.isPointInSkyGateOpening(prev.x, prev.y, prev.z)
+                    || core.isPrologueDomeBreachedAt(curr.x, curr.y, curr.z)
+                    || core.isPrologueDomeBreachedAt(prev.x, prev.y, prev.z)
+                    || (entity instanceof Player && (core.isPrologueEastExitAt(curr.x, curr.y, curr.z)
+                        || core.isPrologueEastExitAt(prev.x, prev.y, prev.z))))) {
                 continue;
             }
 

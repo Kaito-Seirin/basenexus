@@ -148,7 +148,7 @@ public class FallenSoldierBlock extends HorizontalDirectionalBlock implements En
         List<ItemStack> drops = table.getRandomItems(params);
 
         for (ItemStack st : drops) {
-            if (st.is(BaseNexusMod.AEGIS_DOGTAG.get())) {
+            if (st.is(BaseNexusMod.AEGIS_DOGTAG.get()) && !st.has(DataComponents.CUSTOM_NAME)) {
                 st.set(DataComponents.CUSTOM_NAME,
                         Component.translatable("item.basenexus.aegis_dogtag.named", dogtagOwner));
             }

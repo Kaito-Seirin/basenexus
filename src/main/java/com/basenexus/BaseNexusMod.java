@@ -326,8 +326,8 @@ public class BaseNexusMod {
             () -> new Item(new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
     public static final DeferredItem<Item> BROKEN_RIFLE_PARTS = ITEMS.register("broken_rifle_parts",
             () -> new Item(new Item.Properties().stacksTo(16)));
-    public static final DeferredItem<Item> ENCRYPTED_LOG_DATAPAD = ITEMS.register("encrypted_log_datapad",
-            () -> new Item(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.RARE)));
+    public static final DeferredItem<EncryptedLogDatapadItem> ENCRYPTED_LOG_DATAPAD = ITEMS.register("encrypted_log_datapad",
+            () -> new EncryptedLogDatapadItem(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.RARE)));
     public static final DeferredItem<SeedZeroCaseItem> SEED_ZERO_CASE = ITEMS.register("seed_zero_case", SeedZeroCaseItem::new);
 
     // Tactical Artifacts & Protocol Phoenix

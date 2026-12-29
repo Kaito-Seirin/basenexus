@@ -199,6 +199,11 @@ public class PrologueSavedData extends SavedData {
     private int surfaceStage = 0;
     private boolean surfaceBattleSpawned = false;
     private int surfaceGuardsSpawnedCount = 0;
+    // V25 One-time milestone radio reaction flags
+    private boolean milestoneFirstT3 = false;
+    private boolean milestoneReturnCrater = false;
+    private boolean milestoneLostCities = false;
+    private boolean milestoneSite02 = false;
 
     public static PrologueSavedData get(ServerLevel level) {
         ServerLevel storageLevel = level.getServer().overworld();
@@ -881,6 +886,11 @@ public class PrologueSavedData extends SavedData {
     public int getSurfaceGuardsSpawnedCount() { return surfaceGuardsSpawnedCount; }
     public void setSurfaceGuardsSpawnedCount(int v) { this.surfaceGuardsSpawnedCount = Math.max(0, v); setDirty(); }
 
+    public boolean markMilestoneFirstT3() { if (milestoneFirstT3) return false; milestoneFirstT3 = true; setDirty(); return true; }
+    public boolean markMilestoneReturnCrater() { if (milestoneReturnCrater) return false; milestoneReturnCrater = true; setDirty(); return true; }
+    public boolean markMilestoneLostCities() { if (milestoneLostCities) return false; milestoneLostCities = true; setDirty(); return true; }
+    public boolean markMilestoneSite02() { if (milestoneSite02) return false; milestoneSite02 = true; setDirty(); return true; }
+
     public void markBoltCut(BlockPos pos) {
         if (cutWeldBolts.add(pos.immutable())) setDirty();
     }
@@ -998,6 +1008,10 @@ public class PrologueSavedData extends SavedData {
         tag.putInt("SurfaceStage", surfaceStage);
         tag.putBoolean("SurfaceBattleSpawned", surfaceBattleSpawned);
         tag.putInt("SurfaceGuardsCount", surfaceGuardsSpawnedCount);
+        tag.putBoolean("MsT3", milestoneFirstT3);
+        tag.putBoolean("MsCrater", milestoneReturnCrater);
+        tag.putBoolean("MsLostCities", milestoneLostCities);
+        tag.putBoolean("MsSite02", milestoneSite02);
         return tag;
     }
 
@@ -1115,6 +1129,10 @@ public class PrologueSavedData extends SavedData {
         d.surfaceStage = tag.getInt("SurfaceStage");
         d.surfaceBattleSpawned = tag.getBoolean("SurfaceBattleSpawned");
         d.surfaceGuardsSpawnedCount = tag.getInt("SurfaceGuardsCount");
+        d.milestoneFirstT3 = tag.getBoolean("MsT3");
+        d.milestoneReturnCrater = tag.getBoolean("MsCrater");
+        d.milestoneLostCities = tag.getBoolean("MsLostCities");
+        d.milestoneSite02 = tag.getBoolean("MsSite02");
         return d;
     }
 

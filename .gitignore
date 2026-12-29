@@ -2,7 +2,7 @@
 .toolchain/
 build/
 *.jar
-!basenexus-1.0.0-alpha.1.jar
+!basenexus-*.jar
 *.blend1
 __pycache__/
 *.pyc

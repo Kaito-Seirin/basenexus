@@ -797,8 +797,9 @@ public final class PrologueStructurePlacer {
     public static void startCraterShell(ServerLevel sl, PrologueSavedData data) {
         BlockPos corePos = data.getCoreT5Pos();
 
-        // Flip courtyard T5 into breachedRuin = true (renders base_core_t5_breached.geo.json!)
+        // Flip courtyard T5 into breachedRuin = true (renders base_core_t5_breached + KILLS shield/FE immediately!)
         if (sl.isLoaded(corePos) && sl.getBlockEntity(corePos) instanceof BaseCoreBlockEntity core) {
+            core.setPrologueShieldState(false, 0.0F, 0xFF1E42);
             core.setBreachedRuin(true);
             core.setFacilityLocked(true);
             core.markDirtyAndSync();

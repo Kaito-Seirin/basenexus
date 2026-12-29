@@ -158,7 +158,7 @@ public class BaseCoreRenderer extends GeoBlockRenderer<BaseCoreBlockEntity> {
                     partialTick, scaffoldScale, scaffoldScale, progress01);
         }
 
-        if (animatable.isInoperable() || RenderLodHelper.getLodTier(animatable.getBlockPos()) >= 1) {
+        if (animatable.isInoperable() || animatable.isBreachedRuin() || RenderLodHelper.getLodTier(animatable.getBlockPos()) >= 1) {
             poseStack.popPose();
             return;
         }
@@ -440,12 +440,14 @@ public class BaseCoreRenderer extends GeoBlockRenderer<BaseCoreBlockEntity> {
         boolean drewNormal = false;
         boolean drewStealth = false;
         for (BaseCoreBlockEntity core : cores) {
-            if (core.isInoperable()) continue;
+            if (core.isInoperable() || core.isBreachedRuin()) continue;
             BlockPos bp = core.getBlockPos();
 
-            if (core.isShieldActive()) {
+            if (core.isShieldActive() && core.getShieldHp() > 0.0F) {
                 boolean stealth = core.isStealthActive();
                 boolean isAlly = local != null && core.isOwnerOrAlly(local.getUUID());
+                boolean prologueBreach = core.isFacilityLocked();
+                boolean skyGateOpen = core.isSkyGateOpen();
                 float radius = core.getShieldRadius();
                 double camDist = Math.sqrt(bp.distToCenterSqr(cam.x, cam.y, cam.z));
                 boolean enemyNearWall = stealth && !isAlly && Math.abs(camDist - radius) <= 8.0D;
@@ -529,15 +531,20 @@ public class BaseCoreRenderer extends GeoBlockRenderer<BaseCoreBlockEntity> {
                         int slices = camDist > 48.0D ? 16 : 24;
                         int stacks = camDist > 48.0D ? 10 : 14;
                         renderSeamlessSphere(poseStack, bufferSource, domeType, bp, cam, renderRadius,
-                                r, g, b, alpha, slices, stacks, uvScrollU, uvScrollV, gates, integrity, beatPulse);
+                                r, g, b, alpha, slices, stacks, uvScrollU, uvScrollV, gates,
+                                integrity, beatPulse, time, skyGateOpen, prologueBreach);
+                    }
+                    if (prologueBreach && !mc.isPaused() && camDist <= 145.0D) {
+                        spawnPrologueBreachAndExitParticles(mc, bp, renderRadius, time);
                     }
                     if (domeType == SHIELD_STEALTH_TYPE) drewStealth = true;
                     else drewNormal = true;
                 }
-            } else if (core.isMiniDomeActive()) {
+            } else if (core.isMiniDomeActive() && !core.isBreachedRuin()) {
                 float miniR = Math.min(6.0F, core.getShieldRadius() * 0.35F);
                 renderSeamlessSphere(poseStack, bufferSource, SHIELD_DOME_TYPE, bp, cam, miniR,
-                        1.0F, 0.62F, 0.12F, pulse * 0.85F, 16, 10, uvScrollU, uvScrollV, gates, 1.0F, 0.0F);
+                        1.0F, 0.62F, 0.12F, pulse * 0.85F, 16, 10, uvScrollU, uvScrollV, gates,
+                        1.0F, 0.0F, time, core.isSkyGateOpen(), false);
                 drewNormal = true;
             }
 
@@ -555,7 +562,8 @@ public class BaseCoreRenderer extends GeoBlockRenderer<BaseCoreBlockEntity> {
             float nb = blackout ? 0.12F : 1.0F;
             float na = blackout ? 0.28F : (0.42F + 0.06F * (float) Math.sin(time * 2.2F));
             renderSeamlessSphere(poseStack, bufferSource, SHIELD_DOME_TYPE, np, cam, miniR,
-                    nr, ng, nb, na, 16, 10, uvScrollU, uvScrollV, List.of(), 1.0F, 0.0F);
+                    nr, ng, nb, na, 16, 10, uvScrollU, uvScrollV, List.of(),
+                    1.0F, 0.0F, time, false, false);
             drewNormal = true;
         }
 
@@ -657,13 +665,136 @@ public class BaseCoreRenderer extends GeoBlockRenderer<BaseCoreBlockEntity> {
         return ((h >>> 8) & 0xFFFF) / 65535.0F;
     }
 
+    // -------------------------------------------------------------------------
+    // V25 Site-01 Prologue Dome: West Breach Opening & East Exit Visual Cue
+    // -------------------------------------------------------------------------
+
+    private static float getWestBreachHalfWidth(float radius) {
+        // Matches BaseCoreBlockEntity.isPrologueDomeBreachedAt (|dz| <= 22m on R=68m Site-01 dome)
+        return Math.max(10.0F, Math.min(22.0F, radius * 0.324F));
+    }
+
+    private static float getWestBreachTopBase(float radius) {
+        // Matches dy <= 16m ceiling (jagged teeth ~12.3..16.7m on R=68m)
+        return Math.max(12.5F, Math.min(15.5F, 14.5F + (radius - 68.0F) * 0.05F));
+    }
+
+    private static float getWestBreachToothZ(float lz, float time) {
+        return (float) Math.sin(lz * 0.55F + 1.3F) * 0.55F
+                + (float) Math.sin(lz * 1.15F - time * 2.2F) * 0.30F
+                + (float) Math.sin(lz * 2.05F + time * 4.3F) * 0.15F;
+    }
+
+    private static float getWestBreachToothY(float ly, float time) {
+        return (float) Math.sin(ly * 0.62F + 0.7F) * 0.55F
+                + (float) Math.sin(ly * 1.35F + time * 2.6F) * 0.30F
+                + (float) Math.sin(ly * 2.40F - time * 3.9F) * 0.15F;
+    }
+
+    /**
+     * Signed distance to the jagged flickering West (-X) breach aperture in local core meters.
+     * Negative = strictly inside hole (skip hex face); 0..4.5 = molten amber/crimson rim.
+     */
+    private static float westBreachSignedDist(float lx, float ly, float lz, float radius, float time) {
+        if (lx >= -0.15F * radius) return 999.0F;
+        float topY = getWestBreachTopBase(radius) + getWestBreachToothZ(lz, time) * 2.2F;
+        float heightFrac = Math.max(0.0F, Math.min(1.0F, (ly + 4.0F) / Math.max(1.0F, topY + 4.0F)));
+        float edgeHalfW = getWestBreachHalfWidth(radius) * (1.0F - 0.18F * heightFrac * heightFrac)
+                + getWestBreachToothY(ly, time) * 2.1F;
+        float dZ = Math.abs(lz) - edgeHalfW;
+        float dTop = ly - topY;
+        float dBot = -10.0F - ly;
+        return Math.max(Math.max(dZ, dTop), dBot);
+    }
+
+    private static float getEastExitHalfWidth(float radius) {
+        // Matches BaseCoreBlockEntity.isPrologueEastExitAt (|dz| <= 20m on R=68m Site-01 dome)
+        return Math.max(8.0F, Math.min(20.0F, radius * 0.295F));
+    }
+
+    /**
+     * Signed distance to the calm cyan East (+X) passable exit shimmer arc in local core meters.
+     * Negative = inside passable exit doorway; 0..2.4 = bright cyan guide arch border.
+     */
+    private static float eastExitSignedDist(float lx, float ly, float lz, float radius) {
+        if (lx <= 0.15F * radius) return 999.0F;
+        float halfW = getEastExitHalfWidth(radius);
+        float normZ = Math.min(1.0F, Math.abs(lz) / Math.max(1.0F, halfW));
+        float archTop = 10.5F * (float) Math.sqrt(Math.max(0.0F, 1.0F - normZ * normZ * 0.45F));
+        float dZ = Math.abs(lz) - halfW;
+        float dTop = ly - archTop;
+        float dBot = -6.0F - ly;
+        return Math.max(Math.max(dZ, dTop), dBot);
+    }
+
+    private static void spawnPrologueBreachAndExitParticles(Minecraft mc, BlockPos bp, float radius, float time) {
+        if (mc.level == null) return;
+        double cx = bp.getX() + 0.5D;
+        double cy = bp.getY() + 0.5D;
+        double cz = bp.getZ() + 0.5D;
+        var rand = mc.level.random;
+
+        // Glowing amber/crimson sparks along jagged West Breach rim
+        if (rand.nextFloat() < 0.48F) {
+            float halfW = getWestBreachHalfWidth(radius);
+            float topBase = getWestBreachTopBase(radius);
+            float lz;
+            float ly;
+            if (rand.nextBoolean()) {
+                // Upper ragged arch
+                lz = (rand.nextFloat() * 2.0F - 1.0F) * (halfW * 0.90F);
+                ly = topBase + getWestBreachToothZ(lz, time) * 2.2F;
+            } else {
+                // Side torn pillar edge
+                boolean northSide = rand.nextBoolean();
+                ly = -1.0F + rand.nextFloat() * (topBase + 1.0F);
+                float heightFrac = Math.max(0.0F, Math.min(1.0F, (ly + 4.0F) / Math.max(1.0F, topBase + 4.0F)));
+                float edgeHalfW = halfW * (1.0F - 0.18F * heightFrac * heightFrac) + getWestBreachToothY(ly, time) * 2.1F;
+                lz = (northSide ? -1.0F : 1.0F) * edgeHalfW;
+            }
+            double remSq = radius * radius - ly * ly - lz * lz;
+            if (remSq > 4.0D) {
+                double sx = cx - Math.sqrt(remSq);
+                double sy = cy + ly;
+                double sz = cz + lz;
+                mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                        sx, sy, sz, (rand.nextDouble() - 0.5D) * 0.14D, -0.04D + rand.nextDouble() * 0.12D, (rand.nextDouble() - 0.5D) * 0.14D);
+                if (rand.nextFloat() < 0.45F) {
+                    mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.FLAME,
+                            sx, sy, sz, (rand.nextDouble() - 0.5D) * 0.05D, 0.04D, (rand.nextDouble() - 0.5D) * 0.05D);
+                }
+                if (rand.nextFloat() < 0.10F) {
+                    ClientShieldShards.spawnShard(sx, sy, sz,
+                            0.08D + rand.nextDouble() * 0.10D, 0.04D, (rand.nextDouble() - 0.5D) * 0.08D,
+                            1.0F, 0.36F, 0.10F, 0.38F, 48);
+                }
+            }
+        }
+
+        // Subtle calm cyan shimmer motes framing East passable exit arc
+        if (rand.nextFloat() < 0.22F) {
+            float exitW = getEastExitHalfWidth(radius);
+            float lz = (rand.nextFloat() * 2.0F - 1.0F) * exitW;
+            float normZ = Math.min(1.0F, Math.abs(lz) / Math.max(1.0F, exitW));
+            float archTop = 10.5F * (float) Math.sqrt(Math.max(0.0F, 1.0F - normZ * normZ * 0.45F));
+            float ly = -1.0F + rand.nextFloat() * (archTop + 1.0F);
+            double remSq = radius * radius - ly * ly - lz * lz;
+            if (remSq > 4.0D) {
+                double sx = cx + Math.sqrt(remSq);
+                mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.END_ROD,
+                        sx, cy + ly, cz + lz, -0.01D, 0.03D, 0.0D);
+            }
+        }
+    }
+
     private static void renderSeamlessSphere(PoseStack poseStack, MultiBufferSource bufferSource, RenderType domeType,
                                              BlockPos pos, Vec3 cam, float radius,
                                              float r, float g, float b, float a,
                                              int slices, int stacks,
                                              float uvOffU, float uvOffV,
                                              List<ShieldGateBlockEntity> gates,
-                                             float integrity, float beatPulse) {
+                                             float integrity, float beatPulse,
+                                             float time, boolean skyGateOpen, boolean prologueBreach) {
         SphereMesh m = slices <= 16 ? MESH_FAR : MESH_NEAR;
         poseStack.pushPose();
         double cx = pos.getX() + 0.5D;
@@ -677,14 +808,31 @@ public class BaseCoreRenderer extends GeoBlockRenderer<BaseCoreBlockEntity> {
         int tileU = Math.max(8, Math.round(radius * 0.72F));
         int tileV = Math.max(4, Math.round(radius * 0.36F));
         boolean hasGates = !gates.isEmpty();
-        boolean skyGateOpen = Minecraft.getInstance().level != null
-                && Minecraft.getInstance().level.getBlockEntity(pos) instanceof BaseCoreBlockEntity coreBe
-                && coreBe.isSkyGateOpen();
+        float westHalfW = prologueBreach ? getWestBreachHalfWidth(radius) : 0.0F;
+        float westTopBase = prologueBreach ? getWestBreachTopBase(radius) : 0.0F;
+        float eastHalfW = prologueBreach ? getEastExitHalfWidth(radius) : 0.0F;
 
         for (int i = 0; i < m.quadCount; i++) {
             float qr = r, qg = g, qb = b, qa = a;
             float shardBreakT = 0.0F;
-            if (integrity < 0.999F) {
+            boolean nearPrologueFeature = false;
+            if (prologueBreach) {
+                float minLx = Math.min(Math.min(m.nx00[i], m.nx01[i]), Math.min(m.nx10[i], m.nx11[i])) * radius;
+                float maxLx = Math.max(Math.max(m.nx00[i], m.nx01[i]), Math.max(m.nx10[i], m.nx11[i])) * radius;
+                float minLy = Math.min(Math.min(m.ny00[i], m.ny01[i]), Math.min(m.ny10[i], m.ny11[i])) * radius;
+                float maxLy = Math.max(Math.max(m.ny00[i], m.ny01[i]), Math.max(m.ny10[i], m.ny11[i])) * radius;
+                float minLz = Math.min(Math.min(m.nz00[i], m.nz01[i]), Math.min(m.nz10[i], m.nz11[i])) * radius;
+                float maxLz = Math.max(Math.max(m.nz00[i], m.nz01[i]), Math.max(m.nz10[i], m.nz11[i])) * radius;
+                boolean nearWest = minLx < -0.15F * radius
+                        && maxLz >= -(westHalfW + 8.5F) && minLz <= (westHalfW + 8.5F)
+                        && minLy <= (westTopBase + 8.5F) && maxLy >= -14.0F;
+                boolean nearEast = maxLx > 0.15F * radius
+                        && maxLz >= -(eastHalfW + 4.5F) && minLz <= (eastHalfW + 4.5F)
+                        && minLy <= 14.5F && maxLy >= -10.0F;
+                nearPrologueFeature = nearWest || nearEast;
+            }
+
+            if (integrity < 0.999F && !nearPrologueFeature) {
                 float fh = quadFractureHash(i);
                 float shatterWindow = 0.18F;
                 if (integrity < fh - shatterWindow) continue; // Fully shattered & gone!
@@ -750,43 +898,84 @@ public class BaseCoreRenderer extends GeoBlockRenderer<BaseCoreBlockEntity> {
                 }
             }
 
-            if (!nearOpenGate) {
+            if (!nearOpenGate && !nearPrologueFeature) {
                 emitSphereVertexFast(vc, pose, m.nx00[i], m.ny00[i], m.nz00[i], radius, qu0, qv0, qr, qg, qb, qa * m.f00[i]);
                 emitSphereVertexFast(vc, pose, m.nx01[i], m.ny01[i], m.nz01[i], radius, qu0, qv1, qr, qg, qb, qa * m.f01[i]);
                 emitSphereVertexFast(vc, pose, m.nx11[i], m.ny11[i], m.nz11[i], radius, qu1, qv1, qr, qg, qb, qa * m.f11[i]);
                 emitSphereVertexFast(vc, pose, m.nx10[i], m.ny10[i], m.nz10[i], radius, qu1, qv0, qr, qg, qb, qa * m.f10[i]);
             } else {
-                // Clean 4x4 subdivision near gates with zero heap allocations so apertures match gate frames without gaps
-                for (int sy = 0; sy < 4; sy++) {
-                    float fy0 = sy * 0.25F, fy1 = (sy + 1) * 0.25F;
-                    for (int sx = 0; sx < 4; sx++) {
-                        float fx0 = sx * 0.25F, fx1 = (sx + 1) * 0.25F;
+                // Clean zero-allocation subdivision: 6x6 for jagged Site-01 West Breach / East Exit arcs, 4x4 for ShieldGates
+                int subDiv = nearPrologueFeature ? 6 : 4;
+                float invSub = 1.0F / subDiv;
+                for (int sy = 0; sy < subDiv; sy++) {
+                    float fy0 = sy * invSub, fy1 = (sy + 1) * invSub;
+                    for (int sx = 0; sx < subDiv; sx++) {
+                        float fx0 = sx * invSub, fx1 = (sx + 1) * invSub;
                         float fxm = (fx0 + fx1) * 0.5F, fym = (fy0 + fy1) * 0.5F;
 
                         float mx = bilerpCoord(m.nx00[i], m.nx10[i], m.nx01[i], m.nx11[i], fxm, fym);
                         float my = bilerpCoord(m.ny00[i], m.ny10[i], m.ny01[i], m.ny11[i], fxm, fym);
                         float mz = bilerpCoord(m.nz00[i], m.nz10[i], m.nz01[i], m.nz11[i], fxm, fym);
                         float minv = 1.0F / (float) Math.sqrt(mx * mx + my * my + mz * mz);
-                        double mwx = cx + mx * minv * radius;
-                        double mwy = cy + my * minv * radius;
-                        double mwz = cz + mz * minv * radius;
+                        float mlx = mx * minv * radius;
+                        float mly = my * minv * radius;
+                        float mlz = mz * minv * radius;
 
-                        boolean cut = false;
-                        for (int gi = 0, gn = gates.size(); gi < gn; gi++) {
-                            ShieldGateBlockEntity gate = gates.get(gi);
-                            if (pos.equals(gate.getCorePos()) && gate.isPointInOpening(mwx, mwy, mwz)) {
-                                cut = true;
-                                break;
+                        float sr = qr, sg = qg, sb = qb, sa = qa;
+                        if (nearPrologueFeature) {
+                            float wsd = westBreachSignedDist(mlx, mly, mlz, radius, time);
+                            if (wsd < 0.0F) {
+                                continue; // Physically torn-open West Breach gap!
+                            }
+                            if (wsd <= 4.6F) {
+                                float rimT = 1.0F - (wsd / 4.6F);
+                                float flicker = 0.68F + 0.32F * (float) Math.sin(time * 16.0F + mlz * 1.4F + mly * 0.9F);
+                                sr = 1.0F;
+                                sg = 0.16F + 0.48F * (1.0F - rimT * 0.65F) * flicker;
+                                sb = 0.05F + 0.10F * flicker;
+                                sa = Math.min(0.96F, Math.max(qa, 0.45F) + rimT * 0.36F * flicker);
+                            } else {
+                                float esd = eastExitSignedDist(mlx, mly, mlz, radius);
+                                if (esd < 0.0F) {
+                                    // Calm cool cyan passable East exit shimmer curtain
+                                    float wave = 0.5F + 0.5F * (float) Math.sin(time * 2.4F - mly * 0.55F);
+                                    sr = 0.14F;
+                                    sg = 0.88F;
+                                    sb = 1.0F;
+                                    sa = 0.24F + 0.14F * wave;
+                                } else if (esd <= 2.4F) {
+                                    // Bright cyan beacon arch framing the passable East exit
+                                    float rimT = 1.0F - (esd / 2.4F);
+                                    float pulseE = 0.78F + 0.22F * (float) Math.sin(time * 2.0F);
+                                    sr = 0.22F;
+                                    sg = 0.96F;
+                                    sb = 1.0F;
+                                    sa = Math.min(0.92F, 0.50F + 0.38F * rimT * pulseE);
+                                }
                             }
                         }
-                        if (cut) continue;
+
+                        if (nearOpenGate) {
+                            double mwx = cx + mlx;
+                            double mwy = cy + mly;
+                            double mwz = cz + mlz;
+                            boolean cut = false;
+                            for (int gi = 0, gn = gates.size(); gi < gn; gi++) {
+                                ShieldGateBlockEntity gate = gates.get(gi);
+                                if (pos.equals(gate.getCorePos()) && gate.isPointInOpening(mwx, mwy, mwz)) {
+                                    cut = true;
+                                    break;
+                                }
+                            }
+                            if (cut) continue;
+                        }
 
                         float su0 = qu0 + (qu1 - qu0) * fx0, su1 = qu0 + (qu1 - qu0) * fx1;
                         float sv0 = qv0 + (qv1 - qv0) * fy0, sv1 = qv0 + (qv1 - qv0) * fy1;
-                        emitBilerpVertex(vc, pose, m, i, fx0, fy0, radius, su0, sv0, qr, qg, qb, qa);
-                        emitBilerpVertex(vc, pose, m, i, fx0, fy1, radius, su0, sv1, qr, qg, qb, qa);
-                        emitBilerpVertex(vc, pose, m, i, fx1, fy1, radius, su1, sv1, qr, qg, qb, qa);
-                        emitBilerpVertex(vc, pose, m, i, fx1, fy0, radius, su1, sv0, qr, qg, qb, qa);
+                        emitBilerpVertex(vc, pose, m, i, fx0, fy0, radius, su0, sv0, sr, sg, sb, sa);
+                        emitBilerpVertex(vc, pose, m, i, fx0, fy1, radius, su0, sv1, sr, sg, sb, sa);
+                        emitBilerpVertex(vc, pose, m, i, fx1, fy1, radius, su1, sv1, sr, sg, sb, sa);
+                        emitBilerpVertex(vc, pose, m, i, fx1, fy0, radius, su1, sv0, sr, sg, sb, sa);
                     }
                 }
             }

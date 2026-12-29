@@ -73,10 +73,16 @@ public class PrologueEvents {
 
     private static final Map<UUID, List<ItemStack>> DEATH_INV_SNAPSHOT = new HashMap<>();
     private static final Map<UUID, List<ItemStack>> STASHED_INVENTORY = new HashMap<>();
+    // V25/V25.1: Dimension-keyed sets — ChunkEvent.Load ONLY enqueues chunk keys; ServerTickEvent drains safely!
+    private static final Map<ResourceKey<net.minecraft.world.level.Level>, java.util.Set<Long>> DEFERRED_LOADED_BUILD_CHUNKS = new HashMap<>();
+    private static final Map<ResourceKey<net.minecraft.world.level.Level>, java.util.Set<Long>> DEFERRED_LOADED_RUIN_CHUNKS = new HashMap<>();
 
     public static void clearTransientState() {
         DEATH_INV_SNAPSHOT.clear();
         STASHED_INVENTORY.clear();
+        DEFERRED_LOADED_BUILD_CHUNKS.clear();
+        DEFERRED_LOADED_RUIN_CHUNKS.clear();
+        PrologueMeltdownDirector.resetRuntimeState();
         com.basenexus.block.PrologueBulkheadDoorBlockEntity.clearActivePries();
         generatingTicks = 0;
     }
@@ -331,8 +337,14 @@ public class PrologueEvents {
         PrologueMeltdownDirector.emitCueAll(sl, data,
                 PrologueMeltdownDirector.CUE_SEED_ZERO_PICKUP, "ALLIED", 0xFFB020, 7500);
         PrologueMeltdownDirector.emitEffectPlayer(sl, sp, "case_pickup", 70, 1.0F);
-        PrologueMeltdownDirector.emitWaypoint(sl, sp, "waypoint.basenexus.exit",
-                data.getDeconControllerPos(), 0x28E08B);
+        // V25.1: Route escape briefly through Reactor Gallery Overlook before switching to Decon Airlock
+        if (!data.isGalleryTriggered()) {
+            PrologueMeltdownDirector.emitWaypoint(sl, sp, "waypoint.basenexus.gallery",
+                    data.getCheckpointPos(PrologueSavedData.Checkpoint.GALLERY), 0xFFB020);
+        } else {
+            PrologueMeltdownDirector.emitWaypoint(sl, sp, "waypoint.basenexus.exit",
+                    data.getDeconControllerPos(), 0x28E08B);
+        }
         sp.displayClientMessage(Component.translatable("message.basenexus.seed_zero.picked_up"), false);
         if (data.getState() == PrologueSavedData.State.BRIEFING) {
             PrologueMeltdownDirector.startMeltdown(sl, data);
@@ -381,7 +393,8 @@ public class PrologueEvents {
         ServerLevel dimLevel = server.getLevel(ResourceKey.create(Registries.DIMENSION, data.getDimensionId()));
         ServerLevel sl = dimLevel != null ? dimLevel : overworld;
 
-        // 1. Chunk-keyed build & ruin draining (loaded chunks ONLY, <= 280 build / <= 128 ruin per tick!)
+        // 1. Drain deferred ChunkEvent.Load chunks + chunk-keyed build/ruin queues strictly in ServerTick!
+        drainDeferredChunks(sl, data);
         if (data.hasPendingBuild()) {
             PrologueStructurePlacer.drainLoadedBuilds(sl, data);
         }
@@ -395,9 +408,18 @@ public class PrologueEvents {
         // V23: post-detonation extreme crater heat (3 concentric rings, throttled 1x/sec = 20t!)
         if (data.getState() == PrologueSavedData.State.ESCAPED
                 && data.isStructurePlaced()
-                && !data.getCraterCenter().equals(BlockPos.ZERO)
-                && overworld.getGameTime() % 20L == 0L) {
-            tickCraterHeat(sl, data, overworld.getGameTime());
+                && !data.getCraterCenter().equals(BlockPos.ZERO)) {
+            if (overworld.getGameTime() % 20L == 0L) {
+                tickCraterHeat(sl, data, overworld.getGameTime());
+            }
+            if (overworld.getGameTime() % 40L == 0L) {
+                tickCraterSmokePlume(sl, data);
+            }
+        }
+
+        // V25: One-time A.R.I.A. milestone radio reactions (checked every 40t)
+        if (overworld.getGameTime() % 40L == 0L) {
+            tickMilestones(server, data);
         }
 
         if (!data.isActiveRun()) return;
@@ -467,14 +489,97 @@ public class PrologueEvents {
         PrologueSavedData data = PrologueSavedData.get(sl);
         if (!sl.dimension().location().equals(data.getDimensionId())) return;
         long ck = ChunkPos.asLong(event.getChunk().getPos().x, event.getChunk().getPos().z);
+        ResourceKey<net.minecraft.world.level.Level> dim = sl.dimension();
+        // V25/V25.1: NEVER call Level.setBlock synchronously inside ChunkEvent.Load; keyed by dimension!
         if (data.hasPendingBuildInChunk(ck)) {
-            data.drainBuildChunk(sl, ck, PrologueStructurePlacer.BUILD_BLOCKS_PER_TICK, PrologueStructurePlacer.BUILD_FLAGS);
+            DEFERRED_LOADED_BUILD_CHUNKS.computeIfAbsent(dim, k -> new java.util.HashSet<>()).add(ck);
+        }
+        if (data.hasPendingRuinInChunk(ck)) {
+            DEFERRED_LOADED_RUIN_CHUNKS.computeIfAbsent(dim, k -> new java.util.HashSet<>()).add(ck);
+        }
+    }
+
+    private static void drainDeferredChunks(ServerLevel sl, PrologueSavedData data) {
+        ResourceKey<net.minecraft.world.level.Level> dim = sl.dimension();
+        java.util.Set<Long> buildSet = DEFERRED_LOADED_BUILD_CHUNKS.get(dim);
+        if (buildSet != null && !buildSet.isEmpty()) {
+            int budget = PrologueStructurePlacer.BUILD_BLOCKS_PER_TICK;
+            java.util.Iterator<Long> it = buildSet.iterator();
+            while (it.hasNext() && budget > 0) {
+                long ck = it.next();
+                if (!data.hasPendingBuildInChunk(ck)) {
+                    it.remove();
+                    continue;
+                }
+                if (!sl.hasChunk(ChunkPos.getX(ck), ChunkPos.getZ(ck))) continue;
+                int placed = data.drainBuildChunk(sl, ck, budget, PrologueStructurePlacer.BUILD_FLAGS);
+                budget -= placed;
+                if (!data.hasPendingBuildInChunk(ck)) {
+                    it.remove();
+                }
+            }
+            if (buildSet.isEmpty()) DEFERRED_LOADED_BUILD_CHUNKS.remove(dim);
             if (!data.hasPendingBuild()) {
                 PrologueStructurePlacer.finalizePlacedBlockEntities(sl, data);
             }
         }
-        if (data.hasPendingRuinInChunk(ck)) {
-            data.drainRuinChunk(sl, ck, PrologueStructurePlacer.RUIN_BLOCKS_PER_TICK, PrologueStructurePlacer.RUIN_FLAGS);
+        java.util.Set<Long> ruinSet = DEFERRED_LOADED_RUIN_CHUNKS.get(dim);
+        if (ruinSet != null && !ruinSet.isEmpty()) {
+            int budget = PrologueStructurePlacer.RUIN_BLOCKS_PER_TICK;
+            java.util.Iterator<Long> it = ruinSet.iterator();
+            while (it.hasNext() && budget > 0) {
+                long ck = it.next();
+                if (!data.hasPendingRuinInChunk(ck)) {
+                    it.remove();
+                    continue;
+                }
+                if (!sl.hasChunk(ChunkPos.getX(ck), ChunkPos.getZ(ck))) continue;
+                int placed = data.drainRuinChunk(sl, ck, budget, PrologueStructurePlacer.RUIN_FLAGS);
+                budget -= placed;
+                if (!data.hasPendingRuinInChunk(ck)) {
+                    it.remove();
+                }
+            }
+            if (ruinSet.isEmpty()) DEFERRED_LOADED_RUIN_CHUNKS.remove(dim);
+        }
+    }
+
+    public static void triggerMilestoneRadio(ServerLevel sl, PrologueSavedData data, String key) {
+        Component msg = Component.translatable("message.basenexus.aria.milestone." + key);
+        for (ServerPlayer sp : sl.getServer().getPlayerList().getPlayers()) {
+            sp.displayClientMessage(msg, false);
+            sp.level().playSound(null, sp.blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.VOICE, 0.5F, 1.35F);
+        }
+    }
+
+    private static void tickMilestones(MinecraftServer server, PrologueSavedData data) {
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            if (!(sp.level() instanceof ServerLevel sl)) continue;
+            // 1. Return to Site-01 Crater
+            if (data.getState() == PrologueSavedData.State.ESCAPED
+                    && !data.getCraterCenter().equals(BlockPos.ZERO)
+                    && sl.dimension().location().equals(data.getDimensionId())
+                    && sp.blockPosition().distSqr(data.getCraterCenter()) <= 36.0D * 36.0D) {
+                if (data.markMilestoneReturnCrater()) {
+                    triggerMilestoneRadio(sl, data, "crater_return");
+                }
+            }
+            // 2. Enter Lost Cities dimension
+            if ("lostcities:lostcity".equals(sl.dimension().location().toString())) {
+                if (data.markMilestoneLostCities()) {
+                    triggerMilestoneRadio(sl, data, "lost_cities");
+                }
+            }
+            // 3. First player-owned T3+ Base Core online
+            for (com.basenexus.block.BaseCoreBlockEntity core : com.basenexus.block.BaseCoreRegistry.getCores(sl)) {
+                if (!core.isFacilityLocked() && !core.isBreachedRuin() && core.getTier() >= 3
+                        && core.getBlockPos().distSqr(sp.blockPosition()) <= 48.0D * 48.0D) {
+                    if (data.markMilestoneFirstT3()) {
+                        triggerMilestoneRadio(sl, data, "first_t3");
+                    }
+                    break;
+                }
+            }
         }
     }
 
@@ -517,6 +622,27 @@ public class PrologueEvents {
         if (anyoneClose && sl.isLoaded(crater)) {
             sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, cx, cy + 1.0D, cz, 4, 5.0D, 1.2D, 5.0D, 0.03D);
             sl.sendParticles(ParticleTypes.WHITE_ASH, cx, cy + 2.0D, cz, 8, 8.0D, 2.0D, 8.0D, 0.01D);
+        }
+    }
+
+    /**
+     * V25.1: Subtle long-distance smoldering crater plume beckoning escaped players back to Site-01.
+     */
+    private static void tickCraterSmokePlume(ServerLevel sl, PrologueSavedData data) {
+        BlockPos crater = data.getCraterCenter();
+        if (!sl.isLoaded(crater)) return;
+        double cx = crater.getX() + 0.5D;
+        double cy = Math.max(crater.getY(), data.getSurfaceY()) + 2.0D;
+        double cz = crater.getZ() + 0.5D;
+        for (ServerPlayer sp : sl.players()) {
+            double dist = Math.hypot(sp.getX() - cx, sp.getZ() - cz);
+            if (dist > 144.0D) continue;
+            sl.sendParticles(sp, ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, true,
+                    cx, cy + 2.0D, cz, 3, 2.4D, 1.8D, 2.4D, 0.045D);
+            sl.sendParticles(sp, ParticleTypes.LARGE_SMOKE, true,
+                    cx, cy + 0.5D, cz, 3, 3.0D, 1.0D, 3.0D, 0.025D);
+            sl.sendParticles(sp, ParticleTypes.FLAME, true,
+                    cx, cy, cz, 2, 2.2D, 0.5D, 2.2D, 0.01D);
         }
     }
 

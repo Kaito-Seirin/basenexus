@@ -6,12 +6,227 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "basenexus:aegis_dogtag"
+          "name": "basenexus:aegis_dogtag",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.dogtag.callsign\",\"with\":[\"ECHO-7\",\"D. Mercer\"],\"color\":\"green\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.dogtag.echo7.header\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.unit\",\"with\":[\"ECHO-7\",\"D. Mercer\"],\"color\":\"dark_gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.echo7.mercer.status\",\"color\":\"red\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "basenexus:aegis_dogtag",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.dogtag.callsign\",\"with\":[\"ECHO-7\",\"T. Novak\"],\"color\":\"green\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.dogtag.echo7.header\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.unit\",\"with\":[\"ECHO-7\",\"T. Novak\"],\"color\":\"dark_gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.echo7.novak.status\",\"color\":\"red\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "basenexus:aegis_dogtag",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.dogtag.callsign\",\"with\":[\"ECHO-7\",\"R. Torres\"],\"color\":\"green\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.dogtag.echo7.header\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.unit\",\"with\":[\"ECHO-7\",\"R. Torres\"],\"color\":\"dark_gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.echo7.torres.status\",\"color\":\"red\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "basenexus:aegis_dogtag",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.dogtag.callsign\",\"with\":[\"ECHO-7\",\"J. Park\"],\"color\":\"green\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.dogtag.echo7.header\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.unit\",\"with\":[\"ECHO-7\",\"J. Park\"],\"color\":\"dark_gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.echo7.park.status\",\"color\":\"red\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "basenexus:aegis_dogtag",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.dogtag.callsign\",\"with\":[\"ECHO-7\",\"A. Vance\"],\"color\":\"green\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.dogtag.echo7.header\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.unit\",\"with\":[\"ECHO-7\",\"A. Vance\"],\"color\":\"dark_gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.echo7.vance.status\",\"color\":\"red\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "basenexus:aegis_dogtag",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.dogtag.callsign\",\"with\":[\"ECHO-7\",\"M. Orlov\"],\"color\":\"green\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.dogtag.echo7.header\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.unit\",\"with\":[\"ECHO-7\",\"M. Orlov\"],\"color\":\"dark_gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.echo7.orlov.status\",\"color\":\"red\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "basenexus:aegis_dogtag",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.dogtag.callsign\",\"with\":[\"WARDEN-2\",\"M. Volkov\"],\"color\":\"aqua\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.dogtag.warden2.header\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.unit\",\"with\":[\"WARDEN-2\",\"M. Volkov\"],\"color\":\"dark_gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.warden2.volkov.status\",\"color\":\"red\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "basenexus:aegis_dogtag",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.dogtag.callsign\",\"with\":[\"WARDEN-2\",\"E. Brandt\"],\"color\":\"aqua\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.dogtag.warden2.header\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.unit\",\"with\":[\"WARDEN-2\",\"E. Brandt\"],\"color\":\"dark_gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.warden2.brandt.status\",\"color\":\"red\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "basenexus:aegis_dogtag",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.dogtag.callsign\",\"with\":[\"WARDEN-2\",\"S. Kim\"],\"color\":\"aqua\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.dogtag.warden2.header\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.unit\",\"with\":[\"WARDEN-2\",\"S. Kim\"],\"color\":\"dark_gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.warden2.kim.status\",\"color\":\"red\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "basenexus:aegis_dogtag",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.dogtag.callsign\",\"with\":[\"WARDEN-2\",\"C. Hayes\"],\"color\":\"aqua\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.dogtag.warden2.header\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.unit\",\"with\":[\"WARDEN-2\",\"C. Hayes\"],\"color\":\"dark_gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.warden2.hayes.status\",\"color\":\"red\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "basenexus:aegis_dogtag",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.dogtag.callsign\",\"with\":[\"WARDEN-2\",\"G. Chen\"],\"color\":\"aqua\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.dogtag.warden2.header\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.unit\",\"with\":[\"WARDEN-2\",\"G. Chen\"],\"color\":\"dark_gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.warden2.chen.status\",\"color\":\"red\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "basenexus:aegis_dogtag",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.dogtag.callsign\",\"with\":[\"WARDEN-2\",\"D. Brooks\"],\"color\":\"aqua\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.dogtag.warden2.header\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.unit\",\"with\":[\"WARDEN-2\",\"D. Brooks\"],\"color\":\"dark_gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.dogtag.warden2.brooks.status\",\"color\":\"red\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "rolls": { "min": 1, "max": 2 },
+      "rolls": {
+        "min": 1,
+        "max": 2
+      },
       "entries": [
         {
           "type": "minecraft:item",
@@ -28,7 +243,13 @@
           "name": "minecraft:iron_ingot",
           "weight": 25,
           "functions": [
-            { "function": "minecraft:set_count", "count": { "min": 2, "max": 4 } }
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 2,
+                "max": 4
+              }
+            }
           ]
         },
         {
@@ -41,12 +262,125 @@
     {
       "rolls": 1,
       "conditions": [
-        { "condition": "minecraft:random_chance", "chance": 0.25 }
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.4
+        }
       ],
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "basenexus:encrypted_log_datapad"
+          "name": "basenexus:encrypted_log_datapad",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.encrypted_log.01.name\",\"color\":\"gold\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.encrypted_log.01.header\",\"color\":\"dark_aqua\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.01.l1\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.01.l2\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.01.l3\",\"color\":\"dark_gray\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "basenexus:encrypted_log_datapad",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.encrypted_log.02.name\",\"color\":\"gold\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.encrypted_log.02.header\",\"color\":\"dark_aqua\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.02.l1\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.02.l2\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.02.l3\",\"color\":\"dark_gray\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "basenexus:encrypted_log_datapad",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.encrypted_log.03.name\",\"color\":\"gold\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.encrypted_log.03.header\",\"color\":\"dark_aqua\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.03.l1\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.03.l2\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.03.l3\",\"color\":\"dark_gray\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "basenexus:encrypted_log_datapad",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.encrypted_log.04.name\",\"color\":\"gold\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.encrypted_log.04.header\",\"color\":\"dark_aqua\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.04.l1\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.04.l2\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.04.l3\",\"color\":\"dark_gray\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "basenexus:encrypted_log_datapad",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.encrypted_log.05.name\",\"color\":\"gold\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.encrypted_log.05.header\",\"color\":\"dark_aqua\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.05.l1\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.05.l2\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.05.l3\",\"color\":\"dark_gray\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "basenexus:encrypted_log_datapad",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:custom_name": "{\"translate\":\"item.basenexus.encrypted_log.06.name\",\"color\":\"gold\",\"italic\":false}",
+                "minecraft:lore": [
+                  "{\"translate\":\"item.basenexus.encrypted_log.06.header\",\"color\":\"dark_aqua\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.06.l1\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.06.l2\",\"color\":\"gray\",\"italic\":false}",
+                  "{\"translate\":\"item.basenexus.encrypted_log.06.l3\",\"color\":\"dark_gray\",\"italic\":false}"
+                ]
+              }
+            }
+          ]
         }
       ]
     }
