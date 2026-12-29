@@ -911,4 +911,9 @@ public class PrologueEvents {
             event.setCanceled(true);
         }
     }
+
+    @SubscribeEvent
+    public void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+        com.basenexus.world.DropPodDirector.clearCooldowns();
+    }
 }

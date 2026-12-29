@@ -100,6 +100,9 @@ public class JtacDesignatorItem extends Item {
 
         if (player.isShiftKeyDown()) {
             deployAcousticFlare(sl, targetVec, cluster);
+            if (!com.basenexus.prologue.PrologueSavedData.isInsideActiveSector01(sl, targetPos)) {
+                com.basenexus.world.DropPodDirector.triggerSupportSquadDrop(sl, targetPos, player.getUUID());
+            }
         } else {
             drawLaserTracer(sl, player, targetVec);
         }

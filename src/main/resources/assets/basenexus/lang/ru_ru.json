@@ -1093,5 +1093,7 @@
   "message.basenexus.drop_pod.loot_incoming": "Обнаружено снижение неизвестной орбитальной капсулы с грузом.",
   "message.basenexus.drop_pod.test_site02": "Запущен спуск Объекта-02 (%s капсул).",
   "message.basenexus.drop_pod.test_support": "Запущена высадка отряда поддержки (%s капсул).",
-  "message.basenexus.drop_pod.test_loot": "Запущена орбитальная капсула с грузом (%s)."
+  "message.basenexus.drop_pod.test_loot": "Запущена орбитальная капсула с грузом (%s).",
+  "message.basenexus.drop_pod.unloaded": "Чанки шахты сброса не загружены — подойдите ближе и повторите.",
+  "message.basenexus.drop_pod.site02_hint": "Обнаружена вертикальная шахта Объекта-02. Зачистите периметр или начните спуск."
 }

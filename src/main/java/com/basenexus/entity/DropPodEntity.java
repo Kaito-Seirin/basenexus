@@ -101,9 +101,9 @@ public class DropPodEntity extends Entity implements GeoEntity {
     private static final RawAnimation IMPACT_ANIM = RawAnimation.begin().thenPlay("impact");
     private static final RawAnimation OPEN_HOLD_ANIM = RawAnimation.begin().thenPlayAndHold("open_hold");
 
-    private static final ResourceKey<LootTable> FALLEN_SOLDIER_LOOT = ResourceKey.create(
+    private static final ResourceKey<LootTable> ORBITAL_SALVAGE_LOOT = ResourceKey.create(
             Registries.LOOT_TABLE,
-            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "chests/site01_fallen_soldier"));
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "chests/orbital_salvage_pod"));
 
     private static final int IMPACT_DURATION_TICKS = 12;        // 0.6s shock compression
     private static final int POST_LOOT_DESPAWN_TICKS = 1200;    // 60s opened husk after looting
@@ -247,6 +247,7 @@ public class DropPodEntity extends Entity implements GeoEntity {
         // ZERO level.explode()! Pure VFX + sound + rock debris burst.
         sl.playSound(null, landPos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 2.4F, 0.48F);
         sl.playSound(null, landPos, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 2.0F, 0.65F);
+        sl.playSound(null, landPos, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.BLOCKS, 0.65F, 0.55F);
 
         sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground),
                 getX(), getY() + 0.3D, getZ(), 42, 1.2D, 0.4D, 1.2D, 0.22D);
@@ -257,20 +258,18 @@ public class DropPodEntity extends Entity implements GeoEntity {
         sl.sendParticles(ParticleTypes.FLAME,
                 getX(), getY() + 0.3D, getZ(), 12, 0.9D, 0.3D, 0.9D, 0.08D);
 
-        // Eject rider safely with brief damage/fall immunity
+        // Eject rider safely to a verified collision-free spot with brief damage/fall immunity
         List<Entity> riders = new ArrayList<>(getPassengers());
         ejectPassengers();
         for (Entity rider : riders) {
             rider.fallDistance = 0.0F;
-            float yawRad = getYRot() * Mth.DEG_TO_RAD;
-            double ex = getX() - Math.sin(yawRad) * 1.55D;
-            double ez = getZ() + Math.cos(yawRad) * 1.55D;
+            Vec3 safe = findSafeEjectionPos(sl, targetY);
             if (rider instanceof ServerPlayer sp) {
-                sp.teleportTo(sl, ex, targetY + 0.05D, ez, sp.getYRot(), sp.getXRot());
+                sp.teleportTo(sl, safe.x, safe.y, safe.z, sp.getYRot(), sp.getXRot());
                 sp.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 60, 4, false, false));
                 sp.displayClientMessage(Component.translatable("message.basenexus.drop_pod.landed"), true);
             } else {
-                rider.setPos(ex, targetY + 0.05D, ez);
+                rider.setPos(safe.x, safe.y, safe.z);
             }
         }
 
@@ -292,6 +291,7 @@ public class DropPodEntity extends Entity implements GeoEntity {
             openedTimer = 0;
             sl.playSound(null, blockPosition(), SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1.2F, 0.9F);
             sl.playSound(null, blockPosition(), SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 1.0F, 0.78F);
+            sl.playSound(null, blockPosition(), SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.0F, 0.85F);
         }
     }
 
@@ -327,6 +327,7 @@ public class DropPodEntity extends Entity implements GeoEntity {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         if (level().isClientSide) return InteractionResult.SUCCESS;
         if (!(level() instanceof ServerLevel sl) || !(player instanceof ServerPlayer sp)) {
             return InteractionResult.CONSUME;
@@ -362,7 +363,7 @@ public class DropPodEntity extends Entity implements GeoEntity {
         if (getPodMode() == PodMode.SUPPORT_SQUAD) {
             if (supplyRole == 0) {
                 out.add(new ItemStack(BaseNexusMod.CORE_REPAIR_KIT.get()));
-                out.add(new ItemStack(Items.COOKED_BEEF, 8));
+                out.add(new ItemStack(Items.GOLDEN_CARROT, 4));
                 out.add(new ItemStack(Items.GOLDEN_APPLE, 2));
                 addOptionalItem(out, "tacz:ammo_box", 2);
             } else {
@@ -374,16 +375,13 @@ public class DropPodEntity extends Entity implements GeoEntity {
             return out;
         }
 
-        // LOOT_POD salvage cargo (reuses Site-01 dogtags/datapads + repair kit + optional TaCZ ammo)
-        LootTable table = sl.getServer().reloadableRegistries().getLootTable(FALLEN_SOLDIER_LOOT);
+        // LOOT_POD dedicated orbital salvage table (ZERO Site-01 dogtag leakage!)
+        LootTable table = sl.getServer().reloadableRegistries().getLootTable(ORBITAL_SALVAGE_LOOT);
         LootParams params = new LootParams.Builder(sl)
                 .withParameter(LootContextParams.ORIGIN, position())
                 .withParameter(LootContextParams.THIS_ENTITY, sp)
                 .create(LootContextParamSets.CHEST);
         out.addAll(table.getRandomItems(params));
-        out.add(new ItemStack(BaseNexusMod.CORE_REPAIR_KIT.get()));
-        out.add(new ItemStack(Items.IRON_INGOT, 6 + sl.random.nextInt(6)));
-        out.add(new ItemStack(Items.COPPER_INGOT, 6 + sl.random.nextInt(6)));
         addOptionalItem(out, "tacz:ammo_box", 1);
         return out;
     }
@@ -392,6 +390,44 @@ public class DropPodEntity extends Entity implements GeoEntity {
         Item item = BuiltInRegistries.ITEM.getOptional(ResourceLocation.tryParse(id)).orElse(Items.AIR);
         if (item != Items.AIR) {
             out.add(new ItemStack(item, count));
+        }
+    }
+
+    private Vec3 findSafeEjectionPos(ServerLevel sl, float targetY) {
+        double[] radii = {1.65D, 2.45D};
+        float baseYaw = getYRot() * Mth.DEG_TO_RAD;
+        for (double r : radii) {
+            for (int step = 0; step < 8; step++) {
+                double angle = baseYaw + step * (Math.PI * 0.25D);
+                double ex = getX() - Math.sin(angle) * r;
+                double ez = getZ() + Math.cos(angle) * r;
+                BlockPos bp = BlockPos.containing(ex, targetY + 0.1D, ez);
+                if (!sl.isLoaded(bp)) continue;
+                boolean headClear = sl.getBlockState(bp).getCollisionShape(sl, bp).isEmpty()
+                        && sl.getBlockState(bp.above()).getCollisionShape(sl, bp.above()).isEmpty();
+                boolean floorSolid = !sl.getBlockState(bp.below()).getCollisionShape(sl, bp.below()).isEmpty();
+                if (!headClear || !floorSolid) continue;
+                net.minecraft.world.phys.AABB probe = new net.minecraft.world.phys.AABB(
+                        ex - 0.35D, targetY + 0.1D, ez - 0.35D, ex + 0.35D, targetY + 1.8D, ez + 0.35D);
+                boolean hitsPod = !sl.getEntitiesOfClass(DropPodEntity.class, probe, p -> p != this).isEmpty();
+                if (!hitsPod) {
+                    return new Vec3(ex, targetY + 0.05D, ez);
+                }
+            }
+        }
+        // Safe vertical fallback above pod roof
+        return new Vec3(getX(), targetY + 2.95D, getZ());
+    }
+
+    @Override
+    protected void removePassenger(Entity passenger) {
+        super.removePassenger(passenger);
+        if (!level().isClientSide && getPodState() == PodState.FALLING) {
+            passenger.fallDistance = 0.0F;
+            if (passenger instanceof net.minecraft.world.entity.LivingEntity le) {
+                le.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 160, 0, false, true));
+                le.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 120, 4, false, false));
+            }
         }
     }
 

@@ -155,6 +155,9 @@ public class WorldPoiDirector {
                             if (pdata.markMilestoneSite02()) {
                                 com.basenexus.prologue.PrologueEvents.triggerMilestoneRadio(sl, pdata, "site02");
                             }
+                            sp.displayClientMessage(
+                                    net.minecraft.network.chat.Component.translatable("message.basenexus.drop_pod.site02_hint"),
+                                    false);
                         }
                     }
                 }

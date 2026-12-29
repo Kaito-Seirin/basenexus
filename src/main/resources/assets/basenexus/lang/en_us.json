@@ -1093,5 +1093,7 @@
   "message.basenexus.drop_pod.loot_incoming": "Unidentified orbital salvage pod detected descending nearby.",
   "message.basenexus.drop_pod.test_site02": "Triggered Site-02 shaft drop (%s pods).",
   "message.basenexus.drop_pod.test_support": "Triggered support squad drop (%s pods).",
-  "message.basenexus.drop_pod.test_loot": "Triggered salvage loot pod drop (%s)."
+  "message.basenexus.drop_pod.test_loot": "Triggered salvage loot pod drop (%s).",
+  "message.basenexus.drop_pod.unloaded": "Drop shaft chunks are not loaded — move closer and retry.",
+  "message.basenexus.drop_pod.site02_hint": "Site-02 vertical drop shaft located. Secure the perimeter or deploy via command."
 }

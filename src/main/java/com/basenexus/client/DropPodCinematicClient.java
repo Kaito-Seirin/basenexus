@@ -6,13 +6,18 @@ import com.basenexus.client.ui.NexusUiKit;
 import com.basenexus.entity.DropPodEntity;
 import com.basenexus.network.NexusPackets;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.logging.LogUtils;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -24,26 +29,34 @@ import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
 
 import javax.annotation.Nullable;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Locale;
 
 /**
- * V26 Drop-Pod Descent Cinema (client-only, zero hard server imports):
+ * V26.1 Drop-Pod Descent Cinema (client-only, zero hard server imports):
  * <ul>
  *   <li><b>Full mode (~14–15s, Site-02 shaft drop):</b>
- *       {@code 0.0–1.0s} dark riveted 5-bar viewport interior ->
- *       {@code 1.0–11.5s} dynamic 3rd-person orbit pullback tracking falling pods + FOV rush & wind streaks ->
+ *       {@code 0.0–0.85s} dark riveted 5-bar viewport interior ->
+ *       {@code 0.85–1.60s} smooth visor-fade pullback (no hard cut!) ->
+ *       {@code 1.60–11.5s} raycast wall-clamped 3rd-person orbit/chase (capped {@code <=3.1m} inside {@code 7×7} shafts,
+ *       full {@code 12.8m} in open sky!) + FOV rush & wind streaks ->
  *       {@code 11.5–13.5s} teal subterranean mist fog transition ->
- *       {@code 13.5–15.0s} violent slam impact shake, debris burst, settle behind player & {@code drop_pod_land}!</li>
+ *       {@code 13.5–15.0s} violent slam impact shake, debris burst, smooth settle behind player & {@code drop_pod_land}!</li>
  *   <li><b>Fast mode (~4–5s, repeat/support/supply drops):</b> brief glance/shake without hijacking controls long.</li>
  * </ul>
- * Aborts cleanly on ESC, screen open, disconnect, death, or null player.
+ * Draws mist/flash in {@link RenderGuiEvent.Pre} beneath subtitles, adds diegetic {@code ALT} telemetry,
+ * and aborts cleanly on ESC, screen open, disconnect, death, or null player.
  */
 @EventBusSubscriber(modid = BaseNexusMod.MOD_ID, value = Dist.CLIENT)
 public final class DropPodCinematicClient {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final float FULL_TIMELINE_SEC = 15.0F;
+    private static final double WALL_MARGIN = 0.35D;
+    private static final double SHAFT_CHASE_MAX_DIST = 3.1D;
 
     private static boolean active = false;
     private static boolean fullMode = false;
@@ -58,11 +71,14 @@ public final class DropPodCinematicClient {
 
     private static double startX = 0.0D, startY = 0.0D, startZ = 0.0D;
     private static double lastPodX = 0.0D, lastPodY = 0.0D, lastPodZ = 0.0D;
+    private static double lastCamX = 0.0D, lastCamY = 0.0D, lastCamZ = 0.0D;
+    private static boolean hasLastCamPos = false;
     private static boolean hasPodAnchor = false;
     private static float savedBaseYaw = 0.0F;
 
     // Guarded Camera reflection (Mojang names at runtime in NeoForge 1.21.1)
     private static boolean camReflectInit = false;
+    private static boolean camReflectErrorLogged = false;
     @Nullable
     private static Method camSetPosMethod = null;
     @Nullable
@@ -112,6 +128,7 @@ public final class DropPodCinematicClient {
                 ? Math.max(180, durationTicks > 0 ? durationTicks : 280)
                 : Math.max(60, Math.min(120, durationTicks > 0 ? durationTicks : 90));
         impactFired = false;
+        hasLastCamPos = false;
         savedBaseYaw = mc.player.getYRot();
 
         Entity pod = mc.level.getEntity(entityId);
@@ -136,6 +153,7 @@ public final class DropPodCinematicClient {
         elapsedTicks = 0;
         prevElapsedTicks = 0;
         impactFired = false;
+        hasLastCamPos = false;
         hasPodAnchor = false;
     }
 
@@ -299,64 +317,86 @@ public final class DropPodCinematicClient {
         double py = pod != null ? Mth.lerp(pt, pod.yo, pod.getY()) : lastPodY;
         double pz = pod != null ? Mth.lerp(pt, pod.zo, pod.getZ()) : lastPodZ;
 
-        if (tSec < 1.0F) {
-            // 0.0-1.0s: Inside dark riveted pod viewport looking straight out through 5-bar slit
+        if (tSec < 0.85F) {
+            // 0.0-0.85s: Inside dark riveted pod viewport looking straight out through 5-bar slit
             float rumble = 0.85F + 0.45F * tSec;
             double ex = px;
             double ey = py + 1.45D;
             double ez = pz;
+            lastCamX = ex;
+            lastCamY = ey;
+            lastCamZ = ez;
+            hasLastCamPos = true;
             setCameraPositionSafe(event.getCamera(), ex, ey, ez, false);
             event.setYaw(savedBaseYaw + (float) Math.sin(time * 42.0F) * rumble);
             event.setPitch(Mth.clamp(12.0F + (float) Math.cos(time * 51.0F) * rumble * 0.9F, -85.0F, 85.0F));
             event.setRoll((float) Math.sin(time * 35.0F) * rumble * 1.1F);
         } else if (tSec < 13.5F) {
-            // 1.0-11.5s: 3rd-person orbit pullback; 11.5-13.5s: dive into teal subterranean mist
+            // 0.85-1.60s smooth exit ramp (no hard cut!), 1.60-11.5s orbit/chase, 11.5-13.5s teal mist dive
+            float exitU = Mth.clamp((tSec - 0.85F) / 0.75F, 0.0F, 1.0F);
+            float exitSmooth = exitU * exitU * (3.0F - 2.0F * exitU);
             float orbitT = Mth.clamp((tSec - 1.0F) / 10.5F, 0.0F, 1.0F);
             float mistT = Mth.clamp((tSec - 11.5F) / 2.0F, 0.0F, 1.0F);
             float smoothPull = 1.0F - (float) Math.pow(1.0F - orbitT, 2.2D);
 
-            double dist = Mth.lerp(smoothPull, 2.4D, 12.8D) - mistT * 3.8D;
-            double orbitAngleDeg = savedBaseYaw + orbitT * 205.0F + mistT * 32.0F;
+            boolean enclosedShaft = isEnclosedDropShaft(mc, px, py + 1.8D, pz);
+            double maxOrbitDist = enclosedShaft ? SHAFT_CHASE_MAX_DIST : 12.8D;
+            double baseDist = Mth.lerp(smoothPull, enclosedShaft ? 1.9D : 2.4D, maxOrbitDist)
+                    - mistT * (enclosedShaft ? 0.55D : 3.8D);
+            double dist = Mth.lerp(exitSmooth, 0.0D, Math.max(0.0D, baseDist));
+
+            double orbitAngleDeg = savedBaseYaw + orbitT * (enclosedShaft ? 165.0F : 205.0F) + mistT * 28.0F;
             double rad = Math.toRadians(orbitAngleDeg);
-            double elevY = Mth.lerp(smoothPull, 1.8D, 5.2D) - mistT * 2.2D;
+            double elevTarget = enclosedShaft
+                    ? Mth.lerp(smoothPull, 2.2D, 3.6D) - mistT * 0.8D
+                    : Mth.lerp(smoothPull, 1.8D, 5.2D) - mistT * 2.2D;
+            double elevY = Mth.lerp(exitSmooth, 1.45D, elevTarget);
 
-            double cx = px + Math.sin(rad) * dist;
-            double cy = py + elevY;
-            double cz = pz - Math.cos(rad) * dist;
-            setCameraPositionSafe(event.getCamera(), cx, cy, cz, true);
+            Vec3 pivot = new Vec3(px, py + 1.45D, pz);
+            Vec3 desired = new Vec3(px + Math.sin(rad) * dist, py + elevY, pz - Math.cos(rad) * dist);
+            Vec3 clamped = clampCameraToWalls(mc, pivot, desired);
+            lastCamX = clamped.x;
+            lastCamY = clamped.y;
+            lastCamZ = clamped.z;
+            hasLastCamPos = true;
+            setCameraPositionSafe(event.getCamera(), clamped.x, clamped.y, clamped.z, dist > 0.65D);
 
-            double dx = px - cx;
-            double dy = (py + 1.25D) - cy;
-            double dz = pz - cz;
+            double dx = px - clamped.x;
+            double dy = (py + 1.25D) - clamped.y;
+            double dz = pz - clamped.z;
             double horiz = Math.sqrt(dx * dx + dz * dz);
-            float lookYaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90.0F;
-            float lookPitch = (float) -Math.toDegrees(Math.atan2(dy, Math.max(0.25D, horiz)));
+            float orbitYaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90.0F;
+            float orbitPitch = (float) -Math.toDegrees(Math.atan2(dy, Math.max(0.25D, horiz)));
 
+            float lookYaw = Mth.rotLerp(exitSmooth, savedBaseYaw, orbitYaw);
+            float lookPitch = Mth.lerp(exitSmooth, 12.0F, orbitPitch);
             float windJitter = (0.35F + 0.55F * smoothPull) * (1.0F + mistT * 0.5F);
             event.setYaw(lookYaw + (float) Math.sin(time * 27.0F) * windJitter * 0.7F);
             event.setPitch(Mth.clamp(lookPitch + (float) Math.cos(time * 31.0F) * windJitter * 0.55F, -85.0F, 85.0F));
             event.setRoll((float) Math.sin(time * 18.0F) * 1.4F * (0.4F + 0.6F * mistT));
         } else {
-            // 13.5-15.0s: Violent slam impact -> smooth settle behind player
+            // 13.5-15.0s: Violent slam impact -> smooth settle from clamped camera position behind player
             float u = Mth.clamp((tSec - 13.5F) / 1.5F, 0.0F, 1.0F);
             float settle = u * u * (3.0F - 2.0F * u);
             float shakeDecay = (1.0F - u);
             float amp = shakeDecay * shakeDecay * 5.2F;
 
             Vec3 playerEye = mc.player.getEyePosition(pt);
-            double radEnd = Math.toRadians(savedBaseYaw + 237.0F);
-            double startCamX = px + Math.sin(radEnd) * 9.0D;
-            double startCamY = py + 3.0D;
-            double startCamZ = pz - Math.cos(radEnd) * 9.0D;
+            double startCamX = hasLastCamPos ? lastCamX : (px + Math.sin(Math.toRadians(savedBaseYaw + 205.0F)) * 3.0D);
+            double startCamY = hasLastCamPos ? lastCamY : (py + 2.8D);
+            double startCamZ = hasLastCamPos ? lastCamZ : (pz - Math.cos(Math.toRadians(savedBaseYaw + 205.0F)) * 3.0D);
 
-            double cx = Mth.lerp(settle, startCamX, playerEye.x);
-            double cy = Mth.lerp(settle, startCamY, playerEye.y);
-            double cz = Mth.lerp(settle, startCamZ, playerEye.z);
-            setCameraPositionSafe(event.getCamera(), cx, cy, cz, settle < 0.78F);
+            Vec3 desired = new Vec3(
+                    Mth.lerp(settle, startCamX, playerEye.x),
+                    Mth.lerp(settle, startCamY, playerEye.y),
+                    Mth.lerp(settle, startCamZ, playerEye.z)
+            );
+            Vec3 clamped = clampCameraToWalls(mc, playerEye, desired);
+            setCameraPositionSafe(event.getCamera(), clamped.x, clamped.y, clamped.z, settle < 0.78F);
 
-            double dx = px - cx;
-            double dy = (py + 1.2D) - cy;
-            double dz = pz - cz;
+            double dx = px - clamped.x;
+            double dy = (py + 1.2D) - clamped.y;
+            double dz = pz - clamped.z;
             double horiz = Math.sqrt(dx * dx + dz * dz);
             float impactYaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90.0F;
             float impactPitch = (float) -Math.toDegrees(Math.atan2(dy, Math.max(0.25D, horiz)));
@@ -365,6 +405,38 @@ public final class DropPodCinematicClient {
             event.setPitch(Mth.clamp(Mth.lerp(settle, impactPitch, event.getPitch()) + (float) Math.cos(time * 68.0F) * amp * 0.85F, -89.0F, 89.0F));
             event.setRoll(event.getRoll() + (float) Math.sin(time * 47.0F) * amp * 1.15F);
         }
+    }
+
+    private static boolean isEnclosedDropShaft(Minecraft mc, double px, double py, double pz) {
+        if (mc.level == null || mc.player == null) return false;
+        Vec3 origin = new Vec3(px, py, pz);
+        int solidWalls = 0;
+        double probe = 5.5D;
+        double[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (double[] d : dirs) {
+            Vec3 end = new Vec3(px + d[0] * probe, py, pz + d[1] * probe);
+            BlockHitResult hit = mc.level.clip(new ClipContext(
+                    origin, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
+            if (hit.getType() == HitResult.Type.BLOCK) {
+                solidWalls++;
+            }
+        }
+        return solidWalls >= 2;
+    }
+
+    private static Vec3 clampCameraToWalls(Minecraft mc, Vec3 pivot, Vec3 desired) {
+        if (mc.level == null || mc.player == null) return desired;
+        Vec3 delta = desired.subtract(pivot);
+        double len = delta.length();
+        if (len < 0.05D) return desired;
+        BlockHitResult hit = mc.level.clip(new ClipContext(
+                pivot, desired, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
+        if (hit.getType() == HitResult.Type.BLOCK) {
+            double hitDist = hit.getLocation().distanceTo(pivot);
+            double safeDist = Math.max(0.25D, hitDist - WALL_MARGIN);
+            return pivot.add(delta.scale(safeDist / len));
+        }
+        return desired;
     }
 
     @SubscribeEvent
@@ -409,8 +481,12 @@ public final class DropPodCinematicClient {
         event.setCanceled(true);
     }
 
+    /**
+     * Renders mist wash and slam impact flash BEFORE vanilla/mod HUD layers so SubtitleHudOverlay
+     * stays razor-readable during subterranean descent and impact.
+     */
     @SubscribeEvent
-    public static void onRenderGui(RenderGuiEvent.Post event) {
+    public static void onRenderGuiPre(RenderGuiEvent.Pre event) {
         if (!active) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.player == null || mc.screen != null || mc.options.hideGui) return;
@@ -433,19 +509,7 @@ public final class DropPodCinematicClient {
             return;
         }
 
-        // 1. Dark riveted 5-bar pod viewport overlay (0.0-1.35s fade out)
-        if (tSec < 1.35F) {
-            float alpha01 = tSec < 1.0F ? 1.0F : (1.0F - (tSec - 1.0F) / 0.35F);
-            renderBarredViewportHud(g, w, h, Mth.clamp(alpha01, 0.0F, 1.0F));
-        }
-
-        // 2. Wind / dust streaks during pullback descent (1.0-13.5s)
-        if (tSec >= 1.0F && tSec < 13.5F) {
-            float wind01 = Mth.clamp(Math.min((tSec - 1.0F) / 0.8F, (13.5F - tSec) / 0.6F), 0.0F, 1.0F);
-            renderWindStreaks(g, w, h, tSec, wind01);
-        }
-
-        // 3. Subterranean teal mist wash (11.5-15.0s)
+        // Subterranean teal mist wash (11.5-15.0s) drawn beneath subtitles
         float mist = getTealMistStrength(pt);
         if (mist > 0.02F) {
             int topA = Math.round(mist * 46.0F);
@@ -453,13 +517,74 @@ public final class DropPodCinematicClient {
             g.fillGradient(0, 0, w, h, (topA << 24) | 0x0A333B, (botA << 24) | 0x0E4E58);
         }
 
-        // 4. Slam impact dust flash (13.5-14.2s)
+        // Slam impact dust flash (13.5-14.35s) drawn beneath subtitles
         if (tSec >= 13.5F && tSec < 14.35F) {
             float f = 1.0F - (tSec - 13.5F) / 0.85F;
-            int a = Math.round(f * f * 165.0F);
+            int a = Math.round(f * f * 155.0F);
             if (a > 2) g.fill(0, 0, w, h, (a << 24) | 0xBFD7DC);
         }
         RenderSystem.disableBlend();
+    }
+
+    @SubscribeEvent
+    public static void onRenderGui(RenderGuiEvent.Post event) {
+        if (!active || !fullMode) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.player == null || mc.screen != null || mc.options.hideGui) return;
+
+        GuiGraphics g = event.getGuiGraphics();
+        int w = g.guiWidth();
+        int h = g.guiHeight();
+        float pt = event.getPartialTick().getGameTimeDeltaPartialTick(true);
+        float tSec = normalizedSec(pt);
+
+        RenderSystem.enableBlend();
+        // 1. Dark riveted 5-bar pod viewport overlay (0.0-1.45s smooth fade out)
+        if (tSec < 1.45F) {
+            float alpha01 = tSec < 0.85F ? 1.0F : (1.0F - (tSec - 0.85F) / 0.60F);
+            renderBarredViewportHud(g, w, h, Mth.clamp(alpha01, 0.0F, 1.0F));
+        }
+
+        // 2. Wind / dust streaks during pullback descent (0.9-13.5s)
+        if (tSec >= 0.9F && tSec < 13.5F) {
+            float wind01 = Mth.clamp(Math.min((tSec - 0.9F) / 0.7F, (13.5F - tSec) / 0.6F), 0.0F, 1.0F);
+            renderWindStreaks(g, w, h, tSec, wind01);
+        }
+
+        // 3. Diegetic corner altitude telemetry (never collides w/ SubtitleHudOverlay or ClientSelfDestructHud)
+        renderAltitudeTelemetry(g, mc.font, w, h, tSec);
+        RenderSystem.disableBlend();
+    }
+
+    private static void renderAltitudeTelemetry(GuiGraphics g, Font font, int w, int h, float tSec) {
+        int altMeters;
+        if (impactFired || tSec >= 13.5F) {
+            altMeters = 0;
+        } else if (hasPodAnchor) {
+            altMeters = Math.max(0, (int) Math.round(lastPodY - targetPos.getY()));
+        } else {
+            altMeters = Math.max(0, Math.round((1.0F - Mth.clamp(tSec / 13.5F, 0.0F, 1.0F)) * 52.0F));
+        }
+        String label = (impactFired || tSec >= 13.5F)
+                ? "ALT 0m // IMPACT"
+                : String.format(Locale.ROOT, "ALT %dm // %s", altMeters, variant.toUpperCase(Locale.ROOT));
+        int accentRgb = (impactFired || tSec >= 13.5F) ? 0xFF3B4E
+                : (altMeters <= 16 ? 0xFFB020 : ("supply".equals(variant) ? 0xA6FF4D : 0x2EE6FF));
+
+        int tw = font.width(label);
+        int pw = tw + 14;
+        int ph = 14;
+        // Tuck neatly inside top-right corner clear of center countdown/heat badges & bottom subtitles
+        int px = w - pw - 14;
+        int py = 14;
+        if (tSec < 0.85F) {
+            px = Math.round(w * 0.86F) - pw - 10;
+            py = Math.round(h * 0.71F) - ph - 8;
+        }
+        g.fill(px, py, px + pw, py + ph, 0xB80B1118);
+        g.renderOutline(px, py, pw, ph, NexusUiKit.withAlpha(accentRgb, 195));
+        g.fill(px, py, px + 2, py + ph, (0xFF << 24) | accentRgb);
+        g.drawString(font, label, px + 8, py + 3, (0xFF << 24) | accentRgb, true);
     }
 
     private static void renderBarredViewportHud(GuiGraphics g, int w, int h, float alpha01) {
@@ -527,14 +652,16 @@ public final class DropPodCinematicClient {
             try {
                 camSetPosMethod = Camera.class.getDeclaredMethod("setPosition", double.class, double.class, double.class);
                 camSetPosMethod.setAccessible(true);
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
                 camSetPosMethod = null;
+                logCameraReflectFailureOnce("lookup Camera.setPosition(double,double,double)", t);
             }
             try {
                 camDetachedField = Camera.class.getDeclaredField("detached");
                 camDetachedField.setAccessible(true);
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
                 camDetachedField = null;
+                logCameraReflectFailureOnce("lookup Camera.detached", t);
             }
         }
         try {
@@ -544,8 +671,16 @@ public final class DropPodCinematicClient {
             if (camSetPosMethod != null) {
                 camSetPosMethod.invoke(cam, x, y, z);
             }
-        } catch (Throwable ignored) {
-            // Degrades gracefully to yaw/pitch/roll + FOV sweep if another mod alters Camera internals
+        } catch (Throwable t) {
+            logCameraReflectFailureOnce("invoke Camera reflection override", t);
+        }
+    }
+
+    private static void logCameraReflectFailureOnce(String step, Throwable t) {
+        if (!camReflectErrorLogged) {
+            camReflectErrorLogged = true;
+            LOGGER.warn("[BaseNexus] DropPodCinematicClient failed to {} ({}): falling back to angle/FOV camera only.",
+                    step, t.toString());
         }
     }
 }

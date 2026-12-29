@@ -1,9 +1,12 @@
 package com.basenexus.world;
 
 import com.basenexus.BaseNexusMod;
+import com.basenexus.block.BaseCoreBlockEntity;
+import com.basenexus.block.BaseCoreRegistry;
 import com.basenexus.entity.DropPodEntity;
 import com.basenexus.entity.DropPodEntity.PodMode;
 import com.basenexus.network.NexusPackets;
+import com.basenexus.prologue.PrologueSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -59,7 +62,15 @@ public final class DropPodDirector {
         int startY = Math.min(sl.getMaxBuildHeight() - 6, baseY + SITE02_SHAFT_HEIGHT);
         BlockPos hallCenter = new BlockPos(landingHall.getX(), baseY, landingHall.getZ());
 
-        // Clear vertical drop shaft + build rugged wood/iron/lantern shaft rings
+        // P0: Abort cleanly if shaft chunks are unloaded so landing zone is never left inside solid stone!
+        if (!areShaftChunksLoaded(sl, hallCenter)) {
+            for (ServerPlayer sp : players) {
+                sp.displayClientMessage(Component.translatable("message.basenexus.drop_pod.unloaded"), true);
+            }
+            return pods;
+        }
+
+        // Clear vertical drop shaft + build rugged wood/iron/lantern shaft rings (protects bedrock, BEs, BaseCores!)
         carveAndDressDropShaft(sl, hallCenter, startY - baseY);
 
         int[][] offsets = new int[][]{
@@ -219,9 +230,37 @@ public final class DropPodDirector {
         return y;
     }
 
+    private static boolean areShaftChunksLoaded(ServerLevel sl, BlockPos center) {
+        int minCx = (center.getX() - 4) >> 4;
+        int maxCx = (center.getX() + 4) >> 4;
+        int minCz = (center.getZ() - 4) >> 4;
+        int maxCz = (center.getZ() + 4) >> 4;
+        for (int cx = minCx; cx <= maxCx; cx++) {
+            for (int cz = minCz; cz <= maxCz; cz++) {
+                if (!sl.hasChunk(cx, cz)) return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isProtectedShaftBlock(ServerLevel sl, BlockPos pos) {
+        if (!sl.isLoaded(pos)) return true;
+        if (PrologueSavedData.isInsideActiveSector01(sl, pos)) return true;
+        for (BaseCoreBlockEntity core : BaseCoreRegistry.getCores(sl)) {
+            if (core.isRemoved()) continue;
+            double protectR = Math.max(12.0D, core.getShieldRadius() + 4.0D);
+            if (core.getBlockPos().distSqr(pos) <= protectR * protectR) {
+                return true;
+            }
+        }
+        if (sl.getBlockEntity(pos) != null) return true;
+        return sl.getBlockState(pos).getDestroySpeed(sl, pos) < 0.0F;
+    }
+
     /**
      * Clears a clean 7x7 vertical shaft with solid deepslate landing pad and rugged
      * wood/iron/lantern shaft rings every 6m (zero collapsing scaffolding!).
+     * Protects bedrock/unbreakable blocks, BlockEntities, and active BaseCore/Site-01 zones.
      */
     private static void carveAndDressDropShaft(ServerLevel sl, BlockPos center, int height) {
         int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
@@ -237,7 +276,7 @@ public final class DropPodDirector {
         for (int dx = -4; dx <= 4; dx++) {
             for (int dz = -4; dz <= 4; dz++) {
                 mp.set(center.getX() + dx, center.getY() - 1, center.getZ() + dz);
-                if (sl.isLoaded(mp)) sl.setBlock(mp, pad, flags);
+                if (!isProtectedShaftBlock(sl, mp)) sl.setBlock(mp, pad, flags);
             }
         }
         // Clear interior shaft (7x7) & seal perimeter ring every layer where fluids exist
@@ -247,7 +286,7 @@ public final class DropPodDirector {
             for (int dx = -4; dx <= 4; dx++) {
                 for (int dz = -4; dz <= 4; dz++) {
                     mp.set(center.getX() + dx, y, center.getZ() + dz);
-                    if (!sl.isLoaded(mp)) continue;
+                    if (isProtectedShaftBlock(sl, mp)) continue;
                     boolean edge = Math.abs(dx) == 4 || Math.abs(dz) == 4;
                     if (edge) {
                         boolean corner = Math.abs(dx) == 4 && Math.abs(dz) == 4;
@@ -264,7 +303,7 @@ public final class DropPodDirector {
                             sl.setBlock(mp, corner ? rim : bars, flags);
                             if (corner) {
                                 BlockPos lp = mp.above();
-                                if (sl.isLoaded(lp)) sl.setBlock(lp, lantern, flags);
+                                if (!isProtectedShaftBlock(sl, lp)) sl.setBlock(lp, lantern, flags);
                             }
                         } else {
                             sl.setBlock(mp, air, flags);
