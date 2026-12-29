@@ -57,6 +57,7 @@ public final class NexusPackets {
     private static Consumer<PrologueWaypointPayload> prologueWaypointHandler = payload -> {};
     private static Consumer<PrologueAvatarSyncPayload> prologueAvatarSyncHandler = payload -> {};
     private static Consumer<PdaDormantSyncPayload> pdaDormantSyncHandler = payload -> {};
+    private static Consumer<DropPodCinematicPayload> dropPodCinematicHandler = payload -> {};
 
     private NexusPackets() {}
 
@@ -138,6 +139,10 @@ public final class NexusPackets {
 
     public static void setPdaDormantSyncHandler(Consumer<PdaDormantSyncPayload> handler) {
         pdaDormantSyncHandler = handler != null ? handler : payload -> {};
+    }
+
+    public static void setDropPodCinematicHandler(Consumer<DropPodCinematicPayload> handler) {
+        dropPodCinematicHandler = handler != null ? handler : payload -> {};
     }
 
     public record AllyEntry(UUID uuid, String name) {
@@ -270,6 +275,7 @@ public final class NexusPackets {
         registrar.playToClient(PrologueWaypointPayload.TYPE, PrologueWaypointPayload.STREAM_CODEC, NexusPackets::handlePrologueWaypoint);
         registrar.playToClient(PrologueAvatarSyncPayload.TYPE, PrologueAvatarSyncPayload.STREAM_CODEC, NexusPackets::handlePrologueAvatarSync);
         registrar.playToClient(PdaDormantSyncPayload.TYPE, PdaDormantSyncPayload.STREAM_CODEC, NexusPackets::handlePdaDormantSync);
+        registrar.playToClient(DropPodCinematicPayload.TYPE, DropPodCinematicPayload.STREAM_CODEC, NexusPackets::handleDropPodCinematic);
         registrar.playToServer(WorldStartChoiceActionPayload.TYPE, WorldStartChoiceActionPayload.STREAM_CODEC, NexusPackets::handleWorldStartChoiceAction);
     }
 
@@ -1559,6 +1565,35 @@ public final class NexusPackets {
 
     private static void handlePdaDormantSync(PdaDormantSyncPayload payload, IPayloadContext ctx) {
         ctx.enqueueWork(() -> pdaDormantSyncHandler.accept(payload));
+    }
+
+    public record DropPodCinematicPayload(
+            int podEntityId,
+            String variant,
+            boolean full,
+            boolean tealFog,
+            int durationTicks,
+            BlockPos targetPos
+    ) implements CustomPacketPayload {
+        public static final Type<DropPodCinematicPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "drop_pod_cinematic"));
+
+        public static final StreamCodec<FriendlyByteBuf, DropPodCinematicPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, DropPodCinematicPayload::podEntityId,
+                ByteBufCodecs.STRING_UTF8, DropPodCinematicPayload::variant,
+                ByteBufCodecs.BOOL, DropPodCinematicPayload::full,
+                ByteBufCodecs.BOOL, DropPodCinematicPayload::tealFog,
+                ByteBufCodecs.VAR_INT, DropPodCinematicPayload::durationTicks,
+                BlockPos.STREAM_CODEC, DropPodCinematicPayload::targetPos,
+                DropPodCinematicPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    private static void handleDropPodCinematic(DropPodCinematicPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> dropPodCinematicHandler.accept(payload));
     }
 
     private static void handleWorldStartChoiceAction(WorldStartChoiceActionPayload payload, IPayloadContext ctx) {

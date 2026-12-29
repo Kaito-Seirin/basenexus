@@ -64,11 +64,14 @@ import java.util.UUID;
 public final class BaseNexusAdminCommand {
     private static final List<String> PING_TYPES = List.of("danger", "resources", "defense", "rally");
     private static final List<String> PORT_TARGETS = List.of("0", "1", "2", "3", "4", "5", "outpost");
+    private static final List<String> DROP_POD_VARIANTS = List.of("aegis", "rust", "supply");
 
     private static final SuggestionProvider<CommandSourceStack> PING_SUGGESTIONS =
             (ctx, builder) -> SharedSuggestionProvider.suggest(PING_TYPES, builder);
     private static final SuggestionProvider<CommandSourceStack> PORT_SUGGESTIONS =
             (ctx, builder) -> SharedSuggestionProvider.suggest(PORT_TARGETS, builder);
+    private static final SuggestionProvider<CommandSourceStack> DROP_POD_VARIANT_SUGGESTIONS =
+            (ctx, builder) -> SharedSuggestionProvider.suggest(DROP_POD_VARIANTS, builder);
 
     private BaseNexusAdminCommand() {}
 
@@ -146,7 +149,54 @@ public final class BaseNexusAdminCommand {
                                                                 StringArgumentType.getString(ctx, "type"),
                                                                 BlockPosArgument.getLoadedBlockPos(ctx, "pos"))))))
                         )
+                        .then(Commands.literal("test")
+                                .then(Commands.literal("droppod")
+                                        .then(Commands.literal("site02")
+                                                .executes(ctx -> testDropPod(ctx, "site02", null))
+                                                .then(Commands.argument("variant", StringArgumentType.word())
+                                                        .suggests(DROP_POD_VARIANT_SUGGESTIONS)
+                                                        .executes(ctx -> testDropPod(ctx, "site02",
+                                                                StringArgumentType.getString(ctx, "variant")))))
+                                        .then(Commands.literal("support")
+                                                .executes(ctx -> testDropPod(ctx, "support", null))
+                                                .then(Commands.argument("variant", StringArgumentType.word())
+                                                        .suggests(DROP_POD_VARIANT_SUGGESTIONS)
+                                                        .executes(ctx -> testDropPod(ctx, "support",
+                                                                StringArgumentType.getString(ctx, "variant")))))
+                                        .then(Commands.literal("loot")
+                                                .executes(ctx -> testDropPod(ctx, "loot", null))
+                                                .then(Commands.argument("variant", StringArgumentType.word())
+                                                        .suggests(DROP_POD_VARIANT_SUGGESTIONS)
+                                                        .executes(ctx -> testDropPod(ctx, "loot",
+                                                                StringArgumentType.getString(ctx, "variant")))))))
         );
+    }
+
+    private static int testDropPod(CommandContext<CommandSourceStack> ctx, String mode, @Nullable String variant) {
+        CommandSourceStack src = ctx.getSource();
+        ServerLevel sl = src.getLevel();
+        ServerPlayer sp = src.getPlayer();
+        BlockPos target = BlockPos.containing(src.getPosition());
+        switch (mode) {
+            case "site02" -> {
+                BlockPos hall = new BlockPos(target.getX(), Math.max(sl.getMinBuildHeight() + 12, target.getY() - 28), target.getZ());
+                List<ServerPlayer> riders = sp != null ? List.of(sp) : List.of();
+                int count = com.basenexus.world.DropPodDirector.triggerSite02Drop(sl, riders, hall, variant).size();
+                src.sendSuccess(() -> Component.translatable("message.basenexus.drop_pod.test_site02", count), true);
+                return count > 0 ? 1 : 0;
+            }
+            case "support" -> {
+                int count = com.basenexus.world.DropPodDirector.triggerSupportSquadDrop(sl, target, null, variant);
+                src.sendSuccess(() -> Component.translatable("message.basenexus.drop_pod.test_support", count), true);
+                return count > 0 ? 1 : 0;
+            }
+            default -> {
+                var pod = com.basenexus.world.DropPodDirector.triggerLootPodDrop(sl, target.offset(3, 0, 0), variant);
+                if (pod == null) return 0;
+                src.sendSuccess(() -> Component.translatable("message.basenexus.drop_pod.test_loot", pod.getVariant()), true);
+                return 1;
+            }
+        }
     }
 
     private static int spawnCore(CommandContext<CommandSourceStack> ctx, int targetTier, BlockPos pos) {

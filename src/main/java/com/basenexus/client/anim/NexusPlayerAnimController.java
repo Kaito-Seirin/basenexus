@@ -46,6 +46,7 @@ public final class NexusPlayerAnimController {
     public static final String ANIM_TACTICAL_TABLE_OPERATE = "tactical_table_operate";
     public static final String ANIM_HELMET_EQUIP = "helmet_equip";
     public static final String ANIM_BULKHEAD_PRY = "bulkhead_pry";
+    public static final String ANIM_DROP_POD_LAND = "drop_pod_land";
 
     public static final List<String> ALL_ANIMS = List.of(
             ANIM_CRYO_WAKEUP,
@@ -60,7 +61,8 @@ public final class NexusPlayerAnimController {
             ANIM_SEED_ZERO_DEPLOY,
             ANIM_TACTICAL_TABLE_OPERATE,
             ANIM_HELMET_EQUIP,
-            ANIM_BULKHEAD_PRY
+            ANIM_BULKHEAD_PRY,
+            ANIM_DROP_POD_LAND
     );
 
     /** Minimum protected cutscene playback durations (ms) so idle/loop/tool ticks never cut them short. */
@@ -69,7 +71,8 @@ public final class NexusPlayerAnimController {
             ANIM_SEED_ZERO_PICKUP, 3500L,
             ANIM_SEED_ZERO_DEPLOY, 4000L,
             ANIM_HELMET_EQUIP, 2400L,
-            ANIM_BULKHEAD_PRY, 2400L
+            ANIM_BULKHEAD_PRY, 2400L,
+            ANIM_DROP_POD_LAND, 1800L
     );
 
     private static final int LAYER_PRIORITY = 1000;

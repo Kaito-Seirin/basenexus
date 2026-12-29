@@ -1082,5 +1082,16 @@
   "item.basenexus.encrypted_log.06.l2": "новое Ядро T0, выйти на Site-02 и выбрать исход —",
   "item.basenexus.encrypted_log.06.l3": "Маяк «Ковчег» либо Код ликвидации Прото-Роя.",
   "message.basenexus.datapad.empty": "Этот датапад повреждён или пуст.",
-  "waypoint.basenexus.gallery": "ОБЗОРНАЯ ГАЛЕРЕЯ"
+  "waypoint.basenexus.gallery": "ОБЗОРНАЯ ГАЛЕРЕЯ",
+  "entity.basenexus.drop_pod": "Десантная капсула",
+  "message.basenexus.drop_pod.landed": "Посадка капсулы завершена. Приготовиться к контакту.",
+  "message.basenexus.drop_pod.empty": "Эта капсула уже разгружена.",
+  "message.basenexus.drop_pod.looted": "Груз капсулы получен.",
+  "message.basenexus.drop_pod.site02_launch": "Спуск в шахту Объекта-02 начат — держитесь дальше от люков.",
+  "message.basenexus.drop_pod.cooldown": "Подкрепление на перезарядке: осталось %s с.",
+  "message.basenexus.drop_pod.support_incoming": "Тактическое подкрепление Aegis на подходе (4 капсулы).",
+  "message.basenexus.drop_pod.loot_incoming": "Обнаружено снижение неизвестной орбитальной капсулы с грузом.",
+  "message.basenexus.drop_pod.test_site02": "Запущен спуск Объекта-02 (%s капсул).",
+  "message.basenexus.drop_pod.test_support": "Запущена высадка отряда поддержки (%s капсул).",
+  "message.basenexus.drop_pod.test_loot": "Запущена орбитальная капсула с грузом (%s)."
 }

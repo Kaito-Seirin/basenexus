@@ -1082,5 +1082,16 @@
   "item.basenexus.encrypted_log.06.l2": "T0 Core, reach Site-02 and choose the outcome —",
   "item.basenexus.encrypted_log.06.l3": "Ark Beacon or Proto-Hivemind Liquidation Code.",
   "message.basenexus.datapad.empty": "This datapad appears corrupted or empty.",
-  "waypoint.basenexus.gallery": "GALLERY OVERLOOK"
+  "waypoint.basenexus.gallery": "GALLERY OVERLOOK",
+  "entity.basenexus.drop_pod": "Drop-Pod",
+  "message.basenexus.drop_pod.landed": "Drop-pod impact complete. Brace for contact.",
+  "message.basenexus.drop_pod.empty": "This drop-pod has already been emptied.",
+  "message.basenexus.drop_pod.looted": "Drop-pod cargo secured.",
+  "message.basenexus.drop_pod.site02_launch": "Site-02 shaft drop initiated — stand clear of blast doors.",
+  "message.basenexus.drop_pod.cooldown": "Support drop on cooldown: %ss remaining.",
+  "message.basenexus.drop_pod.support_incoming": "Aegis tactical support drop inbound (4 pods).",
+  "message.basenexus.drop_pod.loot_incoming": "Unidentified orbital salvage pod detected descending nearby.",
+  "message.basenexus.drop_pod.test_site02": "Triggered Site-02 shaft drop (%s pods).",
+  "message.basenexus.drop_pod.test_support": "Triggered support squad drop (%s pods).",
+  "message.basenexus.drop_pod.test_loot": "Triggered salvage loot pod drop (%s)."
 }

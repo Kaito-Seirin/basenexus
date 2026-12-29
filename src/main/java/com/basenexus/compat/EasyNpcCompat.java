@@ -404,6 +404,53 @@ public final class EasyNpcCompat {
     }
 
     /**
+     * Spawns {@code 1..4} tactical Aegis-Nexus guards around a landed drop pod (Mode #3 support squad).
+     * Tight collision-safe ring ({@code R=2.3..3.1m}, non-stacking {@code >=2.6m} spacing),
+     * offline {@code 64x64} skins ({@code aegis_rifleman}, {@code aegis_breacher}, {@code aegis_officer_medic})
+     * applied BEFORE {@code addFreshEntity}, full ZeroContact armor + TaCZ weapons, {@code AEGIS_GUARD_TAG}
+     * + {@code BASENEXUS_NPC_TAG}, and {@code LOOK_AT} short callsigns.
+     *
+     * @return exact number of guards spawned
+     */
+    public static int spawnDropPodSquad(ServerLevel level, BlockPos landingPos, int count) {
+        if (level == null || landingPos == null || !level.isLoaded(landingPos)) return 0;
+        int clamped = Math.max(1, Math.min(4, count));
+        TaczNpcShooterBridge.GuardLoadout[] loadouts = {
+                TaczNpcShooterBridge.GuardLoadout.RIFLE,
+                TaczNpcShooterBridge.GuardLoadout.HEAVY_MG,
+                TaczNpcShooterBridge.GuardLoadout.SIDEARM,
+                TaczNpcShooterBridge.GuardLoadout.RIFLE
+        };
+        String squadId = "lostcities".equals(level.dimension().location().getNamespace())
+                ? SQUAD_SPEAR_9 : SQUAD_VALKYRIE_4;
+
+        int spawned = 0;
+        for (int i = 0; i < clamped; i++) {
+            double angle = (Math.PI * 2.0D * i) / clamped + (Math.PI / 4.0D);
+            double radius = (i % 2 == 0) ? 2.4D : 3.1D;
+            int gx = landingPos.getX() + (int) Math.round(Math.cos(angle) * radius);
+            int gz = landingPos.getZ() + (int) Math.round(Math.sin(angle) * radius);
+            BlockPos ground = snapToSurfaceStandable(level, new BlockPos(gx, landingPos.getY(), gz));
+            if (ground == null) ground = new BlockPos(gx, landingPos.getY(), gz);
+            if (!level.isLoaded(ground)) continue;
+
+            String callsign = resolveSquadCallsign(squadId, i);
+            String shortLabel = squadId + " " + callsign;
+            Mob guard = spawnSecurityGuard(level, ground, shortLabel, loadouts[i % loadouts.length]);
+            if (guard != null) {
+                assignSquadIdentity(guard, squadId, callsign);
+                guard.addTag("basenexus_drop_pod_squad");
+                float outwardYaw = (float) (Math.atan2(Math.sin(angle), Math.cos(angle)) * (180.0D / Math.PI)) - 90.0F;
+                guard.setYRot(outwardYaw);
+                guard.setYHeadRot(outwardYaw);
+                guard.yBodyRot = outwardYaw;
+                spawned++;
+            }
+        }
+        return spawned;
+    }
+
+    /**
      * Removes up to {@code maxCorpses} live surface {@value #AEGIS_GUARD_TAG} defenders near
      * {@code corePos} (no spam drops) and returns their snapped positions & role names
      * ({@code "rifleman"}, {@code "breacher"}, {@code "officer"}) so detonation can place static
@@ -1227,6 +1274,11 @@ public final class EasyNpcCompat {
     private static boolean samePrologueVerticalLayer(ServerLevel level, Entity a, Entity b) {
         PrologueSavedData data = getActivePrologueData(level);
         if (data == null) return true;
+        // Normal Overworld drop-pod squads outside Site-01 must NOT be restricted by Site-01's surfaceY.
+        if (!PrologueSavedData.isInsideActiveSector01(level, a.blockPosition())
+                && !PrologueSavedData.isInsideActiveSector01(level, b.blockPosition())) {
+            return true;
+        }
         return isOnSurfaceSide(data, a) == isOnSurfaceSide(data, b);
     }
 

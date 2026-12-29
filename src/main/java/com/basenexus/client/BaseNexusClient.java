@@ -204,6 +204,7 @@ public final class BaseNexusClient {
         e.registerBlockEntityRenderer(BaseNexusMod.ARIA_SERVER_RACK_BE.get(), com.basenexus.client.render.AriaServerRackRenderer::new);
         e.registerBlockEntityRenderer(BaseNexusMod.CRYO_MANIFOLD_CONSOLE_BE.get(), com.basenexus.client.render.CryoManifoldConsoleRenderer::new);
         e.registerEntityRenderer(BaseNexusMod.ARK_TURRET_ENTITY.get(), ArkTurretRenderer::new);
+        e.registerEntityRenderer(BaseNexusMod.DROP_POD_ENTITY.get(), com.basenexus.client.render.DropPodEntityRenderer::new);
 
         if (ModIntegrations.hasCreate()) {
             CreateCompatClient.onRegisterRenderers(e);

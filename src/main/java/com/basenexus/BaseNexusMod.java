@@ -66,6 +66,9 @@ public class BaseNexusMod {
     public static final DeferredHolder<EntityType<?>, EntityType<ArkTurretEntity>> ARK_TURRET_ENTITY = ENTITIES.register("ark_turret",
             () -> EntityType.Builder.of(ArkTurretEntity::new, MobCategory.MISC)
                     .sized(0.7F, 1.0F).clientTrackingRange(8).build("ark_turret"));
+    public static final DeferredHolder<EntityType<?>, EntityType<com.basenexus.entity.DropPodEntity>> DROP_POD_ENTITY = ENTITIES.register("drop_pod",
+            () -> EntityType.Builder.of(com.basenexus.entity.DropPodEntity::new, MobCategory.MISC)
+                    .sized(1.4F, 2.8F).clientTrackingRange(10).updateInterval(1).build("drop_pod"));
     public static final DeferredRegister<CreativeModeTab> CREATIVE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MOD_ID);
     public static final DeferredRegister<MobEffect> MOB_EFFECTS = DeferredRegister.create(Registries.MOB_EFFECT, MOD_ID);
     public static final DeferredRegister<com.mojang.serialization.MapCodec<? extends net.neoforged.neoforge.common.conditions.ICondition>> CONDITION_CODECS =
