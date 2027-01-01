@@ -16,6 +16,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -104,6 +105,8 @@ public class DropPodEntity extends Entity implements GeoEntity {
     private static final ResourceKey<LootTable> ORBITAL_SALVAGE_LOOT = ResourceKey.create(
             Registries.LOOT_TABLE,
             ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "chests/orbital_salvage_pod"));
+    private static final SoundEvent DROP_POD_SLAM_SFX = SoundEvent.createVariableRangeEvent(
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "drop_pod_slam"));
 
     private static final int IMPACT_DURATION_TICKS = 12;        // 0.6s shock compression
     private static final int POST_LOOT_DESPAWN_TICKS = 1200;    // 60s opened husk after looting
@@ -245,9 +248,8 @@ public class DropPodEntity extends Entity implements GeoEntity {
         if (ground.isAir()) ground = Blocks.DEEPSLATE.defaultBlockState();
 
         // ZERO level.explode()! Pure VFX + sound + rock debris burst.
-        sl.playSound(null, landPos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 2.4F, 0.48F);
-        sl.playSound(null, landPos, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 2.0F, 0.65F);
-        sl.playSound(null, landPos, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.BLOCKS, 0.65F, 0.55F);
+        sl.playSound(null, landPos, DROP_POD_SLAM_SFX, SoundSource.BLOCKS, 2.6F, 1.0F);
+        sl.playSound(null, landPos, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.BLOCKS, 0.45F, 0.55F);
 
         sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground),
                 getX(), getY() + 0.3D, getZ(), 42, 1.2D, 0.4D, 1.2D, 0.22D);

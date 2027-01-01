@@ -7,6 +7,7 @@ import com.basenexus.block.SelfDestructSequence;
 import com.basenexus.config.BaseNexusConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -80,18 +81,23 @@ public final class ClientSelfDestructHud {
             g.fill(x + 4, y + 25, x + 4 + fillW, y + 30, borderCol);
             g.fill(x + 4 + fillW, y + 25, x + barW - 4, y + 30, 0x44331111);
 
-            String label = String.format("⚠ САМОЛИКВИДАЦИЯ [%s] T-%02d:%02d", sd.getPhase().name(), min, sec);
+            String minStr = String.format("%02d", min);
+            String secStr = String.format("%02d", sec);
+            Component label = Component.translatable("hud.basenexus.self_destruct.title",
+                    sd.getPhase().name(), minStr, secStr);
             g.drawCenteredString(mc.font, label, sw / 2, y + 4, 0xFF5533);
 
-            String shieldStr = overcharge > 1.01F
-                    ? "§6Щит: " + shieldPct + "% (ПЕРЕГРУЗ x2)"
-                    : "§cЩит: " + shieldPct + "% (РАСПАД)";
-            String sub = ticksLeft <= SelfDestructSequence.ABORT_LOCK_TICKS
-                    ? "§4ОТМЕНА ЗАБЛОКИРОВАНА §7| " + shieldStr
-                    : shieldStr + " §7| §aОтмена до T-15с";
+            Component shieldComp = overcharge > 1.01F
+                    ? Component.translatable("hud.basenexus.self_destruct.shield_overcharge", shieldPct)
+                    : Component.translatable("hud.basenexus.self_destruct.shield_decay", shieldPct);
+            Component sub = ticksLeft <= SelfDestructSequence.ABORT_LOCK_TICKS
+                    ? Component.translatable("hud.basenexus.self_destruct.abort_locked", shieldComp)
+                    : Component.translatable("hud.basenexus.self_destruct.abort_hint", shieldComp);
             g.drawCenteredString(mc.font, sub, sw / 2, y + 14, 0xFFDDBB);
         } else {
-            g.drawCenteredString(mc.font, "⚠ ЯДРО ВЗВЕДЕНО: ПОДТВЕРДИТЕ ЛИКВИДАЦИЮ", sw / 2, y + 12, 0xFFCC22);
+            g.drawCenteredString(mc.font,
+                    Component.translatable("hud.basenexus.self_destruct.armed"),
+                    sw / 2, y + 12, 0xFFCC22);
         }
     }
 }

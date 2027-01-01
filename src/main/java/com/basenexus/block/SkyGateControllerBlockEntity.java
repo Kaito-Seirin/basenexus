@@ -67,13 +67,13 @@ public class SkyGateControllerBlockEntity extends BlockEntity implements GeoBloc
             autoLinkNearestCore(player);
         }
         if (linkedCorePos == null) {
-            player.displayClientMessage(Component.literal("§c[Небесный шлюз]: Ядро Базы не найдено в радиусе 64 блоков!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.skygate.no_core"), true);
             return;
         }
         if (level instanceof ServerLevel sl && sl.isLoaded(linkedCorePos)
                 && sl.getBlockEntity(linkedCorePos) instanceof BaseCoreBlockEntity core) {
             if (!core.isOwnerOrAlly(player.getUUID())) {
-                player.displayClientMessage(Component.literal("§c[Небесный шлюз]: Доступ запрещён!"), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.skygate.no_access"), true);
                 return;
             }
         }
@@ -82,9 +82,7 @@ public class SkyGateControllerBlockEntity extends BlockEntity implements GeoBloc
             setGateOpenState(false);
         }
         String modeStr = SableCompat.hasSable() ? "Sable SubLevel + Elytra/Drone IFF" : "Elytra/Drone IFF";
-        player.displayClientMessage(Component.literal(enabled
-                ? "§b[Небесный шлюз]: §aАВТО-СКАН IFF ВКЛЮЧЁН §7(" + modeStr + ")"
-                : "§b[Небесный шлюз]: §7ОТКЛЮЧЁН §7(" + modeStr + ")"), true);
+        player.displayClientMessage(Component.translatable(enabled ? "message.basenexus.skygate.on" : "message.basenexus.skygate.off", modeStr), true);
         markDirtyAndSync();
     }
 
@@ -106,8 +104,7 @@ public class SkyGateControllerBlockEntity extends BlockEntity implements GeoBloc
                     spawnCorridorRingParticles(sl);
                     for (Player p : sl.players()) {
                         if (p.blockPosition().distSqr(worldPosition) <= 4096.0D) {
-                            p.displayClientMessage(Component.literal(
-                                    "§b[Небесный шлюз]: §aОТКРЫТ §7(Режим: " + lastDetectionMode + ")"), true);
+                            p.displayClientMessage(Component.translatable("message.basenexus.skygate.opened", lastDetectionMode), true);
                         }
                     }
                 }

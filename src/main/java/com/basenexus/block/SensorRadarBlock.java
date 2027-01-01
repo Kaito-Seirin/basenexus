@@ -77,7 +77,7 @@ public class SensorRadarBlock extends BaseEntityBlock {
         if (!level.isClientSide && player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof SensorRadarBlockEntity be) {
             BaseCoreBlockEntity core = be.findLinkedCore();
             if (core != null && !core.isOwnerOrAlly(sp.getUUID()) && !sp.isCreative()) {
-                sp.displayClientMessage(Component.literal("§cДоступ запрещён: вы не союзник этого Ядра!"), true);
+                sp.displayClientMessage(Component.translatable("message.basenexus.terminal.not_ally"), true);
                 return InteractionResult.FAIL;
             }
             sp.openMenu(be, pos);

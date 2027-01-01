@@ -156,24 +156,24 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
         if (!(level instanceof ServerLevel sl)) return false;
         BaseCoreBlockEntity core = findLinkedCore();
         if (core != null && !core.isOwnerOrAlly(player.getUUID()) && !player.isCreative()) {
-            player.displayClientMessage(Component.literal("§cНет прав доступа к Радару!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.radar.no_access"), true);
             return true;
         }
         if (radarTier >= 3) {
-            player.displayClientMessage(Component.literal("§e[Радар] Максимальный Тир T3 уже достигнут!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.radar.max_tier"), true);
             return true;
         }
         int needed = radarTier + 1;
         if (targetTier != needed) {
-            player.displayClientMessage(Component.literal("§e[Радар] Нужен Апгрейдер Ядра T" + needed + " для улучшения Радара."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.radar.need_upgrader", needed), true);
             return true;
         }
         radarTier = needed;
         if (!player.isCreative()) stack.shrink(1);
         sl.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.35F);
         sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, worldPosition.getX() + 0.5, worldPosition.getY() + 2.5, worldPosition.getZ() + 0.5, 22, 0.8, 1.0, 0.8, 0.1);
-        String perk = radarTier == 2 ? "наведение турелей tacz_turrets" : "глубинный поиск лор-структур и схронов";
-        player.displayClientMessage(Component.literal("§b[Сенсорный радар] §aУлучшен до Тира T" + radarTier + " (" + perk + ")!"), true);
+        Component perk = Component.translatable(radarTier == 2 ? "message.basenexus.radar.perk_t2" : "message.basenexus.radar.perk_t3");
+        player.displayClientMessage(Component.translatable("message.basenexus.radar.upgraded", radarTier, perk), true);
         setChanged();
         return true;
     }
@@ -210,7 +210,7 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
         if (!level.isClientSide && player instanceof ServerPlayer sp) {
             BaseCoreBlockEntity core = findLinkedCore();
             if (core != null && !core.isOwnerOrAlly(sp.getUUID()) && !sp.isCreative()) {
-                sp.displayClientMessage(Component.literal("§cДоступ запрещён: вы не союзник этого Ядра!"), true);
+                sp.displayClientMessage(Component.translatable("message.basenexus.terminal.not_ally"), true);
                 return InteractionResult.FAIL;
             }
             sp.openMenu(this, worldPosition);
@@ -263,7 +263,7 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
                 int cost = 500;
                 if (!player.isCreative()) {
                     if (!consumeEnergy(cost, core)) {
-                        player.displayClientMessage(Component.literal("§c[Радар] Недостаточно энергии (нужно 500 FE)!"), true);
+                        player.displayClientMessage(Component.translatable("message.basenexus.radar.no_fe_500"), true);
                         return;
                     }
                 }
@@ -280,14 +280,14 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
                     marked++;
                 }
                 sl.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.9F, 1.4F);
-                player.displayClientMessage(Component.literal("§b[Радар] §aПодсветка целей: §e" + marked), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.radar.marked", marked), true);
             }
             case 4 -> {
                 BaseCoreBlockEntity core = findLinkedCore();
                 int cost = 300;
                 if (!player.isCreative()) {
                     if (!consumeEnergy(cost, core)) {
-                        player.displayClientMessage(Component.literal("§c[Радар] Нужно 300 FE для поиска сигнала!"), true);
+                        player.displayClientMessage(Component.translatable("message.basenexus.radar.no_fe_300"), true);
                         return;
                     }
                 }
@@ -307,9 +307,7 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
                 setChanged();
                 sl.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, 1.0F, 1.45F);
                 if (requester != null) {
-                    requester.displayClientMessage(Component.literal(
-                            "§b[Радар T3] §aНайдена реальная структура/схрон Нексуса: §e[" + poiX + ", " + poiZ + "]"
-                    ), true);
+                    requester.displayClientMessage(Component.translatable("message.basenexus.radar.poi_exact", poiX, poiZ), true);
                 }
                 return;
             }
@@ -321,10 +319,10 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
         poiType = sl.random.nextBoolean() ? 1 : 2;
         setChanged();
 
-        String label = poiType == 1 ? "Сигнал сектора (нужен T3 для точных структур)" : "Аномалия реликвий";
+        Component label = Component.translatable(poiType == 1 ? "message.basenexus.radar.poi_sector" : "message.basenexus.radar.poi_anomaly");
         sl.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, 1.0F, 1.3F);
         if (requester != null) {
-            requester.displayClientMessage(Component.literal("§b[Радар T" + radarTier + "] §aСигнал: §e" + label + " §f[" + poiX + ", " + poiZ + "]"), true);
+            requester.displayClientMessage(Component.translatable("message.basenexus.radar.poi_signal", radarTier, label, poiX, poiZ), true);
         }
     }
 
@@ -460,9 +458,7 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
         if (be.sirenEnabled && nearestIntruder != null && core != null && sl.getGameTime() - be.lastAlertBroadcastTick >= 300L) {
             be.lastAlertBroadcastTick = sl.getGameTime();
             int dist = (int) Math.round(Math.sqrt(nearestDistSq));
-            Component alert = Component.literal("§c[Радар] Нарушитель §e" + nearestIntruder.getScoreboardName()
-                    + " §cв секторе [" + nearestIntruder.getBlockX() + ", " + nearestIntruder.getBlockY() + ", " + nearestIntruder.getBlockZ()
-                    + "] §7(" + dist + "м)");
+            Component alert = Component.translatable("message.basenexus.radar.intruder", nearestIntruder.getScoreboardName(), nearestIntruder.getBlockX(), nearestIntruder.getBlockY(), nearestIntruder.getBlockZ(), dist);
             for (ServerPlayer sp : sl.players()) {
                 if (core.isOwnerOrAlly(sp.getUUID())) {
                     sp.sendSystemMessage(alert);
@@ -488,8 +484,7 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
                 drone.moveTo(p.getX() + (i == 0 ? -1.2 : 1.2), p.getY() + 1.8, p.getZ(), 0, 0);
                 drone.setRole(roles[i]);
                 drone.setHomeCorePos(core != null ? core.getBlockPos() : worldPosition);
-                drone.setCustomName(Component.literal(roles[i] == NexusDroneEntity.Role.EVACUATOR
-                        ? "§bДрон-Эвакуатор" : "§bДрон-Разведчик"));
+                drone.setCustomName(Component.translatable(roles[i] == NexusDroneEntity.Role.EVACUATOR ? "entity.basenexus.nexus_drone.evac" : "entity.basenexus.nexus_drone.scout"));
                 drone.setCustomNameVisible(true);
                 sl.addFreshEntity(drone);
             }
@@ -506,7 +501,7 @@ public class SensorRadarBlockEntity extends BlockEntity implements GeoBlockEntit
         }
         sl.playSound(null, p.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.0F, 1.3F);
         if (p instanceof ServerPlayer sp) {
-            sp.displayClientMessage(Component.literal("§b[Радар] §aКритический HP! Вызваны боевые/эвакуационные дроны Нексуса!"), true);
+            sp.displayClientMessage(Component.translatable("message.basenexus.radar.sos_drones"), true);
         }
     }
 

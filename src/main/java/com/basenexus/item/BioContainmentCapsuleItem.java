@@ -160,8 +160,7 @@ public class BioContainmentCapsuleItem extends Item {
             if (hasCapturedEntity(stack)) {
                 player.displayClientMessage(Component.translatable("tooltip.basenexus.capsule.insert_hint"), true);
             } else {
-                player.displayClientMessage(Component.literal(
-                        "§e[Капсула / Capsule]: §7Ослабьте мутанта Spore до §cHP <= 35%§7 и нажмите §bПКМ§7 капсулой по нему! §8(Weaken Spore mutant to <=35% HP, then RMB)"), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.capsule.weaken"), true);
             }
         }
         return InteractionResultHolder.pass(stack);
@@ -186,8 +185,8 @@ public class BioContainmentCapsuleItem extends Item {
             tip.add(Component.translatable("tooltip.basenexus.capsule.insert_hint").withStyle(ChatFormatting.GRAY));
         } else {
             tip.add(Component.translatable("tooltip.basenexus.capsule.empty").withStyle(ChatFormatting.GRAY));
-            tip.add(Component.literal("§e1. §7Ослабьте мутанта Spore до §cHP <= 35% §8(Weaken to <= 35% HP)"));
-            tip.add(Component.literal("§b2. §7ПКМ капсулой по мобу -> ПКМ по Живому Виварию §8(RMB mob -> RMB Vivarium)"));
+            tip.add(Component.translatable("tooltip.basenexus.capsule.step1"));
+            tip.add(Component.translatable("tooltip.basenexus.capsule.step2"));
         }
     }
 }

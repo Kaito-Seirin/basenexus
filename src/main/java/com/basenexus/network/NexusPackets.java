@@ -405,17 +405,17 @@ public final class NexusPackets {
                     if (!core.isOwnerOrAlly(sp.getUUID()) && !sp.isCreative()) return;
                     double maxR = core.getShieldRadius() + 8.0D;
                     if (payload.targetPos().distSqr(payload.corePos()) > maxR * maxR) {
-                        sp.displayClientMessage(Component.literal("§c[RTS] Точка вне радиуса строительства Ядра!"), true);
+                        sp.displayClientMessage(Component.translatable("message.basenexus.rts.out_of_range"), true);
                         return;
                     }
                     BuiltInRegistries.BLOCK.getOptional(payload.blockId()).ifPresent(block -> {
                         if (isForbiddenRtsBlock(block)) {
-                            sp.displayClientMessage(Component.literal("§c[RTS] Этот блок запрещён для строительства дронами!"), true);
+                            sp.displayClientMessage(Component.translatable("message.basenexus.rts.forbidden_block"), true);
                             return;
                         }
                         BlockPos target = payload.targetPos();
                         if (isNearCoreModule(block) && !isInNearCoreZone(core, target)) {
-                            sp.displayClientMessage(Component.literal("§c[RTS] Модульная конструкция ставится только в ближнем контуре Ядра (≤ 3 бл.)!"), true);
+                            sp.displayClientMessage(Component.translatable("message.basenexus.rts.near_core_only"), true);
                             return;
                         }
                         BlockState placeState = block.defaultBlockState();
@@ -431,8 +431,7 @@ public final class NexusPackets {
                         core.setChanged();
                         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
                                 new DroneQueueSyncPayload(payload.corePos(), core.getDroneBuildQueue().getQueuedPositions()));
-                        sp.displayClientMessage(Component.literal("§b[RTS] §aЗадача добавлена в очередь дронов (§e"
-                                + core.getDroneBuildQueue().size() + "§a)"), true);
+                        sp.displayClientMessage(Component.translatable("message.basenexus.rts.queued_one", core.getDroneBuildQueue().size()), true);
                     });
                 }
             }
@@ -611,7 +610,7 @@ public final class NexusPackets {
             if (!(sl.getBlockEntity(payload.corePos()) instanceof BaseCoreBlockEntity core)) return;
             if (!core.isOwnerOrAlly(sp.getUUID()) && !sp.isCreative()) return;
             if (core.isInoperable()) {
-                sp.displayClientMessage(Component.literal("§c[RTS] Ядро неисправно!"), true);
+                sp.displayClientMessage(Component.translatable("message.basenexus.rts.core_inop"), true);
                 return;
             }
             var preset = com.basenexus.block.RtsBlueprints.MaterialPreset.byIdx(payload.presetIdx());
@@ -633,7 +632,7 @@ public final class NexusPackets {
                 if (!sl.isLoaded(checkPos)) continue;
                 if ((!payload.upgradeInPlace() && structMgr.findAt(checkPos) != null)
                         || isNonReplaceableNexusBlock(sl, checkPos)) {
-                    sp.displayClientMessage(Component.literal("§c[RTS] Перекрытие с существующей постройкой или блоком BaseNexus! Выберите свободное место."), true);
+                    sp.displayClientMessage(Component.translatable("message.basenexus.rts.overlap"), true);
                     return;
                 }
             }
@@ -684,10 +683,10 @@ public final class NexusPackets {
             core.setChanged();
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
                     new DroneQueueSyncPayload(payload.corePos(), core.getDroneBuildQueue().getQueuedPositions()));
-            String cableNote = cableCount > 0 ? (" §7+ ЛЭП/кабель: §b" + cableCount) : "";
-            sp.displayClientMessage(Component.literal(added > 0
-                    ? ("§b[RTS] §a«" + def.label() + "» [" + preset.label + ", HP " + Math.round(preset.maxHp) + "]: §e+" + added + " бл." + cableNote)
-                    : "§e[RTS] Нет свободных позиций в радиусе Ядра для «" + def.label() + "»."), true);
+            Component cableNote = cableCount > 0 ? Component.translatable("message.basenexus.rts.cable_note", cableCount) : Component.empty();
+            sp.displayClientMessage(added > 0
+                    ? Component.translatable("message.basenexus.rts.bp_queued", def.displayName(), preset.displayName(), Math.round(preset.maxHp), added, cableNote)
+                    : Component.translatable("message.basenexus.rts.bp_no_space", def.displayName()), true);
         });
     }
 
@@ -739,14 +738,14 @@ public final class NexusPackets {
             if (!(sp.level().getBlockEntity(payload.corePos()) instanceof BaseCoreBlockEntity core)) return;
             if (!core.isOwnerOrAlly(sp.getUUID()) && !sp.isCreative()) return;
             if (core.isInoperable()) {
-                sp.displayClientMessage(Component.literal("§c[RTS] Ядро неисправно — строительство недоступно!"), true);
+                sp.displayClientMessage(Component.translatable("message.basenexus.rts.core_inop_build"), true);
                 return;
             }
             var optBlock = BuiltInRegistries.BLOCK.getOptional(payload.blockId());
             if (optBlock.isEmpty()) return;
             Block block = optBlock.get();
             if (isForbiddenRtsBlock(block)) {
-                sp.displayClientMessage(Component.literal("§c[RTS] Этот блок запрещён для строительства дронами!"), true);
+                sp.displayClientMessage(Component.translatable("message.basenexus.rts.forbidden_block"), true);
                 return;
             }
             int limit = Math.min(isNexusDeviceBlock(block) ? 1 : 128, payload.positions().size());
@@ -786,15 +785,14 @@ public final class NexusPackets {
                     new DroneQueueSyncPayload(payload.corePos(), core.getDroneBuildQueue().getQueuedPositions()));
             if (added > 0) {
                 if (snappedGate) {
-                    sp.displayClientMessage(Component.literal("§b[RTS] §aВорота щита привязаны к контуру и добавлены в очередь дронов!"), true);
+                    sp.displayClientMessage(Component.translatable("message.basenexus.rts.gate_queued"), true);
                 } else {
-                    sp.displayClientMessage(Component.literal("§b[RTS] §aВ очередь дронов добавлено: §e+" + added
-                            + " §7(всего: §f" + core.getDroneBuildQueue().size() + "§7)"), true);
+                    sp.displayClientMessage(Component.translatable("message.basenexus.rts.batch_queued", added, core.getDroneBuildQueue().size()), true);
                 }
             } else if (skippedRange > 0) {
-                sp.displayClientMessage(Component.literal("§c[RTS] Точки вне радиуса строительства Ядра!"), true);
+                sp.displayClientMessage(Component.translatable("message.basenexus.rts.points_out_of_range"), true);
             } else {
-                sp.displayClientMessage(Component.literal("§e[RTS] Нет новых свободных позиций для строительства."), true);
+                sp.displayClientMessage(Component.translatable("message.basenexus.rts.no_free_pos"), true);
             }
         });
     }
@@ -818,20 +816,20 @@ public final class NexusPackets {
                     core.setChanged();
                     net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
                             new DroneQueueSyncPayload(payload.corePos(), core.getDroneBuildQueue().getQueuedPositions()));
-                    sp.displayClientMessage(Component.literal("§b[RTS] §eОчередь строительства дронов очищена."), true);
+                    sp.displayClientMessage(Component.translatable("message.basenexus.rts.queue_cleared"), true);
                 }
                 case 2 -> {
                     // Dispatch/spawn builder drones up to DRONE_BAY limit
                     if (core.isInoperable()) {
-                        sp.displayClientMessage(Component.literal("§c[RTS] Ядро неисправно!"), true);
+                        sp.displayClientMessage(Component.translatable("message.basenexus.rts.core_inop"), true);
                         return;
                     }
                     if (sp.level() instanceof net.minecraft.server.level.ServerLevel sl) {
                         int maxBuilders = core.getMaxBuilderDrones();
                         int spawned = core.spawnBuilderDrones(sl, maxBuilders);
-                        sp.displayClientMessage(Component.literal(spawned > 0
-                                ? ("§b[RTS] §aВызвано дронов-строителей: §e+" + spawned + " §7(лимит: " + maxBuilders + ")")
-                                : ("§b[RTS] §eВсе дроны-строители уже на посту (лимит: " + maxBuilders + ").")), true);
+                        sp.displayClientMessage(spawned > 0
+                                ? Component.translatable("message.basenexus.rts.builders_spawned", spawned, maxBuilders)
+                                : Component.translatable("message.basenexus.rts.builders_full", maxBuilders), true);
                     }
                     net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
                             new DroneQueueSyncPayload(payload.corePos(), core.getDroneBuildQueue().getQueuedPositions()));
@@ -1015,12 +1013,12 @@ public final class NexusPackets {
             if (!(sl.getBlockEntity(payload.corePos()) instanceof BaseCoreBlockEntity core)) return;
             if (!core.isOwnerOrAlly(sp.getUUID()) && !sp.isCreative()) return;
             if (core.isInoperable()) {
-                sp.displayClientMessage(Component.literal("§c[RTS] Ядро неисправно!"), true);
+                sp.displayClientMessage(Component.translatable("message.basenexus.rts.core_inop"), true);
                 return;
             }
             double maxR = core.getShieldRadius() + 10.0D;
             if (payload.targetPos().distSqr(payload.corePos()) > maxR * maxR) {
-                sp.displayClientMessage(Component.literal("§c[RTS] Точка вне радиуса Ядра!"), true);
+                sp.displayClientMessage(Component.translatable("message.basenexus.rts.out_of_range"), true);
                 return;
             }
             if (core.getDroneBuildQueue().enqueueTurret(
@@ -1029,7 +1027,7 @@ public final class NexusPackets {
                 core.setChanged();
                 net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
                         new DroneQueueSyncPayload(payload.corePos(), core.getDroneBuildQueue().getQueuedPositions()));
-                sp.displayClientMessage(Component.literal("§b[RTS] §aТурель добавлена в очередь дронов!"), true);
+                sp.displayClientMessage(Component.translatable("message.basenexus.rts.turret_queued"), true);
             }
         });
     }

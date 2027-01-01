@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -49,7 +50,7 @@ public class EnergyCollectorBlockEntity extends BlockEntity {
     private int lastFe = 0;
     private int lastClusterSize = 1;
     private int clusterRefreshCooldown = 0;
-    private String lastTarget = "Ожидание";
+    private Component lastTarget = Component.translatable("message.basenexus.collector.idle");
 
     public EnergyCollectorBlockEntity(BlockPos pos, BlockState state) {
         super(BaseNexusMod.ENERGY_COLLECTOR_BE.get(), pos, state);
@@ -61,7 +62,7 @@ public class EnergyCollectorBlockEntity extends BlockEntity {
 
     public int getLastFe() { return lastFe; }
     public int getClusterSize() { return lastClusterSize; }
-    public String getLastTarget() { return lastTarget; }
+    public Component getLastTarget() { return lastTarget; }
 
     public double getSynergyMultiplier(int size) {
         return 1.0D + 0.15D * Math.max(0, size - 1);
@@ -128,7 +129,7 @@ public class EnergyCollectorBlockEntity extends BlockEntity {
                 }
             }
         }
-        be.lastTarget = pushedTotal > 0 ? "Физический кабель/ЛЭП (+" + pushedTotal + " FE/t)" : "Подключите энергокабель или столб ЛЭП";
+        be.lastTarget = pushedTotal > 0 ? Component.translatable("message.basenexus.collector.cable", pushedTotal) : Component.translatable("message.basenexus.collector.connect");
     }
 
     @Override

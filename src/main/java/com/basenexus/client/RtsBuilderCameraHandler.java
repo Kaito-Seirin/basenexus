@@ -221,7 +221,7 @@ public final class RtsBuilderCameraHandler {
         activeCorePos = null;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
-            mc.player.displayClientMessage(Component.literal("§7[RTS-Режим]: ВЫКЛ"), true);
+            mc.player.displayClientMessage(Component.translatable("message.basenexus.rts.mode_off"), true);
         }
     }
 

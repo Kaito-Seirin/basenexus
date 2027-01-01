@@ -144,13 +144,11 @@ public class DieselAtsControllerBlockEntity extends BlockEntity implements GeoBl
     }
 
     private void sendStatusMessage(Player player) {
-        String polText = polarity == Polarity.NORMAL
-                ? "§aNORMAL (15=Старт / TFMG)"
-                : "§eINVERTED (0=Старт / Create Diesel)";
-        String stateText = emergencyActive ? "§cЗАПУСК" : "§aОЖИДАНИЕ";
+        Component polText = Component.translatable(polarity == Polarity.NORMAL ? "gui.basenexus.ats.pol_normal" : "gui.basenexus.ats.pol_inverted");
+        Component stateText = Component.translatable(emergencyActive ? "gui.basenexus.ats.state_start" : "gui.basenexus.ats.state_standby");
         int shutoffPct = Math.min(100, thresholdPct + 15);
-        player.displayClientMessage(Component.literal(
-                "§b[ATS] §fFE: §e" + lastMeasuredPct + "% §7| §fСтарт: §e≤" + thresholdPct + "% §7/ §fСтоп: §a≥" + shutoffPct + "% §7| " + stateText + " §7| " + polText), true);
+        player.displayClientMessage(Component.translatable("message.basenexus.ats.status",
+                lastMeasuredPct, thresholdPct, shutoffPct, stateText, polText), true);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, DieselAtsControllerBlockEntity ats) {

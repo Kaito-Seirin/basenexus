@@ -236,19 +236,19 @@ public final class TaczTurretsCompat {
     /**
      * Returns a compact telemetry status string for a mounted turret above pedestalPos, or empty string if none.
      */
-    public static String describeTurretAt(ServerLevel sl, BlockPos pedestalPos) {
+    public static net.minecraft.network.chat.Component describeTurretAt(ServerLevel sl, BlockPos pedestalPos) {
         ensureInit();
-        if (!available) return "";
+        if (!available) return net.minecraft.network.chat.Component.empty();
         AABB box = new AABB(pedestalPos).inflate(1.2D, 1.8D, 1.2D);
         for (Entity e : sl.getEntitiesOfClass(Entity.class, box, turretClass::isInstance)) {
             try {
                 boolean rot = Boolean.TRUE.equals(mHasRotation.invoke(e));
                 float spd = ((Number) mGetRotationSpeed.invoke(e)).floatValue();
                 int ammoTotal = countTurretAmmo(e);
-                return " §7| Турель: " + (rot ? "§aRPM=" + Math.round(spd) : "§cНет вращ.") + " §7Патроны: §e" + ammoTotal;
+                return rot ? net.minecraft.network.chat.Component.translatable("message.basenexus.turret.status_rot", Math.round(spd), ammoTotal) : net.minecraft.network.chat.Component.translatable("message.basenexus.turret.status_norot", ammoTotal);
             } catch (Throwable ignored) {}
         }
-        return "";
+        return net.minecraft.network.chat.Component.empty();
     }
 
     public static int countTurretAmmo(Entity turret) {

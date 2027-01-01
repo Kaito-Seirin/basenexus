@@ -253,19 +253,16 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
     public void sendStatusMessage(Player player) {
         PoleTier tier = getTier();
         IEnergyStorage es = getEnergyStorage();
-        String overloadInfo = "";
+        Component overloadInfo = Component.empty();
         if (trippedCooldownTicks > 0) {
-            overloadInfo = " §c| ОТКЛЮЧЕНА (" + ((trippedCooldownTicks + 19) / 20) + "с)";
+            overloadInfo = Component.translatable("message.basenexus.pole.tripped", ((trippedCooldownTicks + 19) / 20));
         } else if (overloadTicks > 0) {
             int pct = Math.min(100, (overloadTicks * 100) / OVERLOAD_TRIP_TICKS);
-            overloadInfo = " §c| ПЕРЕГРУЗКА " + pct + "%";
+            overloadInfo = Component.translatable("message.basenexus.pole.overload", pct);
         }
-        player.displayClientMessage(Component.literal(
-                "§b[" + tier.defaultDisplayName + "] §fЗаряд: §e" + es.getEnergyStored()
-                        + "/" + es.getMaxEnergyStored() + " FE §7| Пропуск: §a" + tier.throughput + " FE/t"
-                        + " §7| Линий: §b" + getLinkedPoles().size() + " §7| Отводов: §e" + cachedDropTargets.size()
-                        + overloadInfo
-        ), true);
+        player.displayClientMessage(Component.translatable("message.basenexus.pole.status",
+                Component.translatable(tier.defaultDisplayName), es.getEnergyStored(), es.getMaxEnergyStored(),
+                tier.throughput, getLinkedPoles().size(), cachedDropTargets.size(), overloadInfo), true);
     }
 
     public static List<BlockPos> getAllPoles(Level level) {
@@ -465,7 +462,7 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
             }
             if (sl.getGameTime() - be.lastOverloadWarnTick >= 200L) {
                 be.lastOverloadWarnTick = sl.getGameTime();
-                be.warnNearbyAllies(sl, pos, "§cПерегрузка опоры ЛЭП — замените на СН/ВН!");
+                be.warnNearbyAllies(sl, pos, Component.translatable("message.basenexus.pole.warn"));
             }
             if (be.overloadTicks > OVERLOAD_TRIP_TICKS) {
                 be.trippedCooldownTicks = TRIP_COOLDOWN_TICKS;
@@ -475,7 +472,7 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
                 sl.playSound(null, pos, SoundEvents.REDSTONE_TORCH_BURNOUT, SoundSource.BLOCKS, 0.9F, 0.85F);
                 sl.playSound(null, pos, BaseNexusMod.SHIELD_DISABLE_SOUND.get(), SoundSource.BLOCKS, 0.4F, 0.9F);
                 be.lastOverloadWarnTick = sl.getGameTime();
-                be.warnNearbyAllies(sl, pos, "§cПерегрузка опоры ЛЭП — передача отключена на 10с! Замените на СН/ВН!");
+                be.warnNearbyAllies(sl, pos, Component.translatable("message.basenexus.pole.warn_trip"));
                 if (!isSuppressedForPrologue(sl, pos)) {
                     SelfDestructSequence.broadcastVoice(sl, pos, 64.0D, "basenexus.sd.voice.err_pole_overload");
                 }
@@ -492,10 +489,9 @@ public class PowerRelayPoleBlockEntity extends BlockEntity implements GeoBlockEn
         return core != null && core.isPrologueSiteCore(sl);
     }
 
-    private void warnNearbyAllies(ServerLevel sl, BlockPos pos, String message) {
+    private void warnNearbyAllies(ServerLevel sl, BlockPos pos, Component msg) {
         if (isSuppressedForPrologue(sl, pos)) return;
         BaseCoreBlockEntity core = BaseCoreRegistry.findNearestCore(sl, pos, 64.0D);
-        Component msg = Component.literal(message);
         for (Player p : sl.getEntitiesOfClass(Player.class, new AABB(pos).inflate(28.0D))) {
             if (core == null || core.isOwnerOrAlly(p.getUUID())) {
                 p.displayClientMessage(msg, true);

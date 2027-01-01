@@ -74,7 +74,7 @@ public class InfectedCoreBlock extends HorizontalDirectionalBlock implements Ent
                 || stack.getItem() instanceof AllyLinkerItem
                 || stack.getItem() instanceof CoreUpgraderItem) {
             player.displayClientMessage(
-                    Component.literal("§4[Прото-Рой]: §cЗаражённое Ядро невозможно захватить, перепрошить или улучшить!"),
+                    Component.translatable("message.basenexus.infected.no_capture"),
                     true
             );
             return ItemInteractionResult.CONSUME;
@@ -89,18 +89,18 @@ public class InfectedCoreBlock extends HorizontalDirectionalBlock implements Ent
             if (core.isLiquidating()) {
                 int sec = Math.max(1, (core.getLiquidationTicks() + 19) / 20);
                 player.displayClientMessage(
-                        Component.literal("§4[ЛИКВИДАЦИЯ ПРОТО-РОЯ]: §e" + sec + " сек до детонации!"),
+                        Component.translatable("message.basenexus.infected.countdown", sec),
                         true
                 );
             } else if (core.hasActiveBreach()) {
                 int sec = Math.max(1, (core.getBreachTicks() + 19) / 20);
                 player.displayClientMessage(
-                        Component.literal("§c[Заражённое Ядро T" + core.getTier() + "]: §eБрешь в щите (" + sec + "с). Примените Код ликвидации!"),
+                        Component.translatable("message.basenexus.infected.breached", core.getTier(), sec),
                         true
                 );
             } else {
                 player.displayClientMessage(
-                        Component.literal("§4[Заражённое Ядро T" + core.getTier() + "]: §cБагровый щит активен (R=" + (int) core.getShieldRadius() + "). Взломайте сектор!"),
+                        Component.translatable("message.basenexus.infected.shield_on", core.getTier(), (int) core.getShieldRadius()),
                         true
                 );
             }

@@ -72,7 +72,7 @@ public class OrbitalSupplyPodBlockEntity extends BlockEntity implements GeoBlock
     public void openAndLoot(Player player) {
         if (!(level instanceof ServerLevel sl)) return;
         if (looted) {
-            player.displayClientMessage(Component.literal("§7[Орбитальная капсула]: §8Капсула уже разгружена."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.orbital.empty"), true);
             return;
         }
         looted = true;
@@ -96,7 +96,7 @@ public class OrbitalSupplyPodBlockEntity extends BlockEntity implements GeoBlock
         sl.sendParticles(ParticleTypes.HAPPY_VILLAGER,
                 worldPosition.getX() + 0.5D, worldPosition.getY() + 1.0D, worldPosition.getZ() + 0.5D,
                 16, 0.4D, 0.4D, 0.4D, 0.05D);
-        player.displayClientMessage(Component.literal("§b[Орбитальная капсула]: §aПолучены тактические артефакты и припасы!"), true);
+        player.displayClientMessage(Component.translatable("message.basenexus.orbital.looted"), true);
     }
 
     private List<ItemStack> generateSupplyLoot(ServerLevel sl) {

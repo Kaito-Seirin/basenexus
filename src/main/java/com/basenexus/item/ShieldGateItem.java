@@ -54,7 +54,7 @@ public class ShieldGateItem extends NexusGeoBlockItem {
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
         }
         if (!level.isClientSide) {
-            player.displayClientMessage(Component.literal("§eПодойдите ближе к границе активного щита (до 12 блоков) — ворота автоматически приклеятся к контуру."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.gate.approach"), true);
         }
         return InteractionResultHolder.pass(stack);
     }
@@ -101,7 +101,7 @@ public class ShieldGateItem extends NexusGeoBlockItem {
         if (bestCore == null || bestSnapPoint == null) return false;
         if (!bestCore.isOwnerOrAlly(player.getUUID()) && !player.isCreative()) {
             if (!level.isClientSide) {
-                player.displayClientMessage(Component.literal("§cВы не являетесь союзником этого Ядра!"), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.gate.not_ally"), true);
             }
             return true;
         }
@@ -129,14 +129,12 @@ public class ShieldGateItem extends NexusGeoBlockItem {
                 stack.shrink(1);
             }
             level.playSound(null, targetPos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.9F, 1.3F);
-            String modeName = switch (bestCore.getShieldShapeMode()) {
-                case 1 -> "Куб";
-                case 2 -> "Контур";
-                default -> "Купол";
-            };
-            player.displayClientMessage(Component.literal(
-                    "§b[Ворота щита] §aПриклеены к границе (" + modeName + ", R=" + bestCore.getShieldRadius() + ")."
-            ), true);
+            Component modeName = Component.translatable(switch (bestCore.getShieldShapeMode()) {
+                case 1 -> "gui.basenexus.shield_mode.cube";
+                case 2 -> "gui.basenexus.shield_mode.contour";
+                default -> "gui.basenexus.shield_mode.dome";
+            });
+            player.displayClientMessage(Component.translatable("message.basenexus.gate.snapped", modeName, bestCore.getShieldRadius()), true);
         }
         return true;
     }

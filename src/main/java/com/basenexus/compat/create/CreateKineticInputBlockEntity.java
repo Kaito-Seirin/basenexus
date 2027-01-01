@@ -284,17 +284,17 @@ public class CreateKineticInputBlockEntity extends KineticBlockEntity implements
     public void handleUpgraderClick(Player player) {
         if (!(level instanceof ServerLevel sl)) return;
         if (kineticTier >= 1) {
-            player.displayClientMessage(Component.literal("§a[Кинетический ввод MK2] Уже улучшен до 3×2×1!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.kinetic.mk2_already"), true);
             return;
         }
         if (getBlockState().getValue(CreateKineticInputBlock.FACING).getAxis().isVertical()) {
-            player.displayClientMessage(Component.literal("§c[Кинетический ввод] Улучшение до MK2 (3×2×1) возможно только при горизонтальной установке!"), false);
+            player.displayClientMessage(Component.translatable("message.basenexus.kinetic.mk2_horiz_only"), false);
             return;
         }
         if (isUpgrading()) {
             int pct = upgradeTotalTicks > 0 ? Math.min(100, Math.round(((upgradeTotalTicks - upgradeTicksRemaining) * 100.0F) / upgradeTotalTicks)) : 0;
             int sec = (upgradeTicksRemaining + 19) / 20;
-            player.displayClientMessage(Component.literal("§e[Кинетический ввод] Идёт улучшение до MK2: §f" + pct + "% §7(" + sec + "с)"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.kinetic.mk2_progress", pct, sec), true);
             return;
         }
 
@@ -304,7 +304,7 @@ public class CreateKineticInputBlockEntity extends KineticBlockEntity implements
         if (!check.success()) {
             player.displayClientMessage(check.errorMessage() != null
                     ? check.errorMessage()
-                    : Component.literal("§cМесто для MK2 (3×2×1) заблокировано!"), false);
+                    : Component.translatable("message.basenexus.kinetic.mk2_blocked"), false);
             return;
         }
 
@@ -312,14 +312,11 @@ public class CreateKineticInputBlockEntity extends KineticBlockEntity implements
         Long confirmUntil = confirmUntilByPlayer.get(player.getUUID());
         if (confirmUntil == null || now > confirmUntil) {
             confirmUntilByPlayer.put(player.getUUID(), now + CONFIRM_WINDOW_TICKS);
-            String relocateHint = check.relocatedCount() > 0
-                    ? " §e(будет безопасно перенесено блоков: " + check.relocatedCount() + ")"
-                    : "";
-            player.displayClientMessage(Component.literal(
-                    "§6[Кинетический ввод → MK2 (3×2×1)] §fМесто свободно!" + relocateHint
-                            + "\n§7Ресурсы: §f" + COST_IRON + "× железный слиток, " + COST_COPPER + "× медный слиток, " + COST_REDSTONE + "× редстоун"
-                            + "\n§aНажмите ПКМ картой ещё раз в течение 15 сек для запуска улучшения."
-            ), false);
+            Component relocateHint = check.relocatedCount() > 0
+                    ? Component.translatable("message.basenexus.kinetic.mk2_relocate_hint", check.relocatedCount())
+                    : Component.empty();
+            player.displayClientMessage(Component.translatable(
+                    "message.basenexus.kinetic.mk2_confirm", relocateHint, COST_IRON, COST_COPPER, COST_REDSTONE), false);
             sl.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.BLOCKS, 0.7F, 1.25F);
             return;
         }
@@ -330,9 +327,7 @@ public class CreateKineticInputBlockEntity extends KineticBlockEntity implements
             if (countItem(player.getInventory(), Items.IRON_INGOT) < COST_IRON
                     || countItem(player.getInventory(), Items.COPPER_INGOT) < COST_COPPER
                     || countItem(player.getInventory(), Items.REDSTONE) < COST_REDSTONE) {
-                player.displayClientMessage(Component.literal(
-                        "§cНедостаточно ресурсов! Нужно: " + COST_IRON + "× железо, "
-                                + COST_COPPER + "× медь, " + COST_REDSTONE + "× редстоун."), false);
+                player.displayClientMessage(Component.translatable("message.basenexus.kinetic.mk2_no_res", COST_IRON, COST_COPPER, COST_REDSTONE), false);
                 return;
             }
             consumeItem(player.getInventory(), Items.IRON_INGOT, COST_IRON);
@@ -350,7 +345,7 @@ public class CreateKineticInputBlockEntity extends KineticBlockEntity implements
         sl.playSound(null, worldPosition, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.9F, 1.15F);
         sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, worldPosition.getX() + 0.5, worldPosition.getY() + 0.8, worldPosition.getZ() + 0.5,
                 16, 0.6, 0.6, 0.6, 0.08);
-        player.displayClientMessage(Component.literal("§b[Кинетический ввод] §eЗапущено улучшение до MK2 (3×2×1) — 10 сек!"), true);
+        player.displayClientMessage(Component.translatable("message.basenexus.kinetic.mk2_started"), true);
         setChanged();
         sl.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
@@ -363,7 +358,7 @@ public class CreateKineticInputBlockEntity extends KineticBlockEntity implements
             this.upgradeTicksRemaining = 40;
             Component err = rel.errorMessage() != null
                     ? rel.errorMessage()
-                    : Component.literal("§cУлучшение Кинетического ввода приостановлено: мешают блоки!");
+                    : Component.translatable("message.basenexus.kinetic.mk2_paused");
             for (Player p : sl.getEntitiesOfClass(Player.class, new AABB(worldPosition).inflate(24.0D))) {
                 p.displayClientMessage(err, false);
             }
@@ -384,7 +379,7 @@ public class CreateKineticInputBlockEntity extends KineticBlockEntity implements
         sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, worldPosition.getX() + 0.5, worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5,
                 28, 1.0, 0.9, 0.8, 0.1);
         for (Player p : sl.getEntitiesOfClass(Player.class, new AABB(worldPosition).inflate(24.0D))) {
-            p.displayClientMessage(Component.literal("§b[Кинетический ввод] §aУлучшение до MK2 (3×2×1) завершено! Буфер: 64 000 FE, порты: боковые нижние и верхний центр."), true);
+            p.displayClientMessage(Component.translatable("message.basenexus.kinetic.mk2_done"), true);
             if (p instanceof net.minecraft.server.level.ServerPlayer sp) {
                 com.basenexus.event.NexusAdvancements.grant(sp, "kinetic_mk2");
             }
@@ -451,28 +446,27 @@ public class CreateKineticInputBlockEntity extends KineticBlockEntity implements
 
     public void sendStatusMessage(Player player) {
         float absRpm = Math.abs(getSpeed());
-        String ocStr = absRpm >= 224.0F ? " §d[Разгон +45%]" : (absRpm >= 128.0F ? " §b[Разгон +25%]" : "");
+        Component ocStr = absRpm >= 224.0F ? Component.translatable("message.basenexus.kinetic.oc_45")
+                : (absRpm >= 128.0F ? Component.translatable("message.basenexus.kinetic.oc_25") : Component.empty());
         BaseCoreBlockEntity core = getLinkedCore();
-        String coreStatus = core != null ? "§aПривязан к Ядру" : "§cЯдро не найдено";
-        String fanStatus;
+        Component coreStatus = Component.translatable(core != null ? "message.basenexus.kinetic.core_linked" : "message.basenexus.kinetic.core_missing");
+        Component fanStatus;
         if (hasAdjacentCoolingFan(true)) {
             boolean activelyCooling = core != null && core.getOverheatProgress() > 0.0F;
-            fanStatus = activelyCooling ? " §b| §3Вентилятор: ОХЛАЖДЕНИЕ" : " §b| §3Вентилятор: OK";
+            fanStatus = Component.translatable(activelyCooling ? "message.basenexus.kinetic.fan_cooling" : "message.basenexus.kinetic.fan_ok");
         } else if (hasAdjacentCoolingFan(false)) {
-            fanStatus = " §7| Вентилятор: <16 RPM";
+            fanStatus = Component.translatable("message.basenexus.kinetic.fan_low");
         } else {
-            fanStatus = " §7| Вентилятор: нет";
+            fanStatus = Component.translatable("message.basenexus.kinetic.fan_none");
         }
         String tierTag = kineticTier >= 1 ? " MK2" : " T0";
-        String upgStr = isUpgrading()
-                ? " §7| §bАпгрейд: " + ((upgradeTicksRemaining + 19) / 20) + "с"
-                : "";
-        player.displayClientMessage(Component.literal("§6[Кинетический ввод Create" + tierTag + "] " + coreStatus
-                + " §7| §fRPM: §e" + Math.round(absRpm) + ocStr
-                + " §7| §a+" + lastFePerTick + " FE/тик"
-                + " §7| §eБуфер: " + energyStorage.getEnergyStored() + "/" + energyStorage.getMaxEnergyStored()
-                + upgStr
-                + fanStatus), true);
+        Component upgStr = isUpgrading()
+                ? Component.translatable("message.basenexus.kinetic.upg_eta", ((upgradeTicksRemaining + 19) / 20))
+                : Component.empty();
+        player.displayClientMessage(Component.translatable("message.basenexus.kinetic.status",
+                tierTag, coreStatus, Math.round(absRpm), ocStr, lastFePerTick,
+                energyStorage.getEnergyStored(), energyStorage.getMaxEnergyStored(),
+                upgStr, fanStatus), true);
     }
 
     public void linkToCore(BaseCoreBlockEntity core) {

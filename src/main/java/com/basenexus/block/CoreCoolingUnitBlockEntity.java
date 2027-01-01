@@ -158,10 +158,8 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
             sl.playSound(null, worldPosition, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.8F, heatingMode ? 1.25F : 0.85F);
         }
         if (player != null) {
-            player.displayClientMessage(Component.literal(
-                    heatingMode
-                            ? "§6[Узел охлаждения] §eРежим обогрева бункера ВКЛ §7(рекуперация тепла Ядра без топлива)"
-                            : "§b[Узел охлаждения] §aКрио-режим ВКЛ §7(максимальное охлаждение жидкостью)"
+            player.displayClientMessage((
+                    heatingMode ? Component.translatable("message.basenexus.cooling.heat_mode") : Component.translatable("message.basenexus.cooling.cryo_mode")
             ), true);
         }
     }
@@ -289,7 +287,7 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
             if (core != null) setCorePos(core.getBlockPos());
         }
         if (core != null && !core.isOwnerOrAlly(player.getUUID()) && !player.isCreative()) {
-            player.displayClientMessage(Component.literal("§cНет доступа к Узлу охлаждения!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.cooling.no_access"), true);
             return;
         }
         if (player.isShiftKeyDown()) {
@@ -304,7 +302,7 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
     public void handleAction(ServerPlayer sp, int actionId) {
         BaseCoreBlockEntity core = getLinkedCore();
         if (core != null && !core.isOwnerOrAlly(sp.getUUID()) && !sp.isCreative()) {
-            sp.displayClientMessage(Component.literal("§cНет прав доступа!"), true);
+            sp.displayClientMessage(Component.translatable("message.basenexus.cooling.no_rights"), true);
             return;
         }
         if (actionId == 1) {
@@ -317,7 +315,7 @@ public class CoreCoolingUnitBlockEntity extends BlockEntity implements GeoBlockE
             disassembleMultiblock();
             sl.removeBlock(worldPosition, false);
             sl.playSound(null, worldPosition, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 0.9F, 1.2F);
-            sp.displayClientMessage(Component.literal("§b[Узел охлаждения] §aДемонтирован."), true);
+            sp.displayClientMessage(Component.translatable("message.basenexus.cooling.removed"), true);
         }
     }
 

@@ -110,9 +110,9 @@ public class DecoyBeaconBlockEntity extends BlockEntity implements GeoBlockEntit
         } else if (level instanceof ServerLevel sl && energyStored >= FE_PER_TICK) {
             lastLuredCount = lureHostiles(sl, worldPosition);
         }
-        player.displayClientMessage(Component.literal(enabled
-                ? "§b[Маяк-приманка] §aВКЛ §7(FE: " + energyStored + "/" + MAX_ENERGY + " | §eПриманено врагов: §f" + lastLuredCount + "§7)"
-                : "§b[Маяк-приманка] §7ВЫКЛ"), true);
+        player.displayClientMessage(enabled
+                ? Component.translatable("message.basenexus.decoy.on", energyStored, MAX_ENERGY, lastLuredCount)
+                : Component.translatable("message.basenexus.decoy.off"), true);
         markDirtyAndSync();
     }
 

@@ -311,8 +311,8 @@ public class JtacDesignatorItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("§7ПКМ (до 160м): §cлазерный целеуказатель §7+ баллистический расчёт"));
-        tooltip.add(Component.literal("§7Shift+ПКМ: §6акустический маяк-флаер §7+ §eGlowing §7на врагах"));
+        tooltip.add(Component.translatable("tooltip.basenexus.jtac.rmb"));
+        tooltip.add(Component.translatable("tooltip.basenexus.jtac.shift_rmb"));
         if (hasSavedTarget(stack)) {
             BlockPos p = getSavedTarget(stack);
             tooltip.add(Component.literal("§7Last Target: §e" + p.getX() + ", " + p.getY() + ", " + p.getZ()));

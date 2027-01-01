@@ -23,8 +23,7 @@ import java.util.*;
  * within radius 1..4 (preferring the same Y level).
  */
 public final class MultiblockRelocator {
-    public static final String MSG_INDESTRUCTIBLE_BLOCKER =
-            "Нельзя выполнить улучшение: мешают неразрушаемые блоки, которые система не даёт разрушить";
+    public static final String MSG_INDESTRUCTIBLE_BLOCKER = "message.basenexus.relocator.indestructible";
 
     private static final int MAX_RELOCATE_RADIUS = 4;
     private static final int[] Y_PRIORITY_OFFSETS = {0, 1, -1, 2, -2};
@@ -61,8 +60,7 @@ public final class MultiblockRelocator {
             BlockPos pos = rawPos.immutable();
             if (ignoreSelf.contains(pos)) continue;
             if (!sl.isLoaded(pos) || sl.isOutsideBuildHeight(pos)) {
-                return RelocationResult.fail(pos, Component.literal(
-                        "§c" + MSG_INDESTRUCTIBLE_BLOCKER + " §7(" + pos.toShortString() + ")"));
+                return RelocationResult.fail(pos, Component.translatable(MSG_INDESTRUCTIBLE_BLOCKER, pos.toShortString()));
             }
 
             BlockState bs = sl.getBlockState(pos);
@@ -70,8 +68,7 @@ public final class MultiblockRelocator {
 
             // Foreign core / dummy / indestructible blocks are strictly forbidden to move or break
             if (bs.getDestroySpeed(sl, pos) < 0.0F || bs.getBlock() instanceof BaseCoreBlock) {
-                return RelocationResult.fail(pos, Component.literal(
-                        "§c" + MSG_INDESTRUCTIBLE_BLOCKER + " §7(" + pos.toShortString() + ")"));
+                return RelocationResult.fail(pos, Component.translatable(MSG_INDESTRUCTIBLE_BLOCKER, pos.toShortString()));
             }
 
             if (bs.getBlock() instanceof NexusDummyBlock) {
@@ -100,9 +97,7 @@ public final class MultiblockRelocator {
         for (BlockPos src : toRelocate) {
             BlockPos dest = findNearestFreeCell(sl, src, targetFootprint, ignoreSelf, reservedDestinations);
             if (dest == null) {
-                return RelocationResult.fail(src, Component.literal(
-                        "§cНельзя выполнить улучшение: нет свободного места (радиус 1–4) для переноса блока на §e"
-                                + src.toShortString()));
+                return RelocationResult.fail(src, Component.translatable("message.basenexus.relocator.no_space", src.toShortString()));
             }
             reservedDestinations.add(dest);
             relocationPlan.put(src, dest);

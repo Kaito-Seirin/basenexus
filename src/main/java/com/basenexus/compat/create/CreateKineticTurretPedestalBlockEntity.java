@@ -100,7 +100,7 @@ public class CreateKineticTurretPedestalBlockEntity extends GeneratingKineticBlo
         rpmPresetIdx = (rpmPresetIdx + 1) % RPM_PRESETS.length;
         updateGeneratedRotation();
         setChanged();
-        String turretInfo = "";
+        Component turretInfo = Component.empty();
         int adjContainers = 0;
         if (level instanceof ServerLevel sl) {
             sl.playSound(null, worldPosition, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.7F, 1.1F);
@@ -108,14 +108,12 @@ public class CreateKineticTurretPedestalBlockEntity extends GeneratingKineticBlo
             adjContainers = findAdjacentItemHandlers(sl).size();
         }
         int totalAmmo = getTotalBufferedAmmo();
-        String ammoInfo = " §7| Патроны: §e" + totalAmmo
-                + (adjContainers > 0 ? " §a(Авто-подача: " + adjContainers + ")" : " §7(Авто-подача: нет)");
-        player.displayClientMessage(Component.literal(
-                "§6[Пьедестал турели] §fЦель: §e" + getTargetRpm() + " RPM §7| FE: §e"
-                        + energy.getEnergyStored() + "/" + energy.getMaxEnergyStored()
-                        + (powered ? " §a[ПИТАНИЕ OK]" : " §c[ПОДКЛЮЧИТЕ КАБЕЛЬ FE]")
-                        + ammoInfo + turretInfo
-        ), true);
+        Component ammoInfo = adjContainers > 0
+                ? Component.translatable("message.basenexus.pedestal.ammo_auto", totalAmmo, adjContainers)
+                : Component.translatable("message.basenexus.pedestal.ammo_none", totalAmmo);
+        Component pwr = Component.translatable(powered ? "message.basenexus.pedestal.power_ok" : "message.basenexus.pedestal.power_need");
+        player.displayClientMessage(Component.translatable("message.basenexus.pedestal.status",
+                getTargetRpm(), energy.getEnergyStored(), energy.getMaxEnergyStored(), pwr, ammoInfo, turretInfo), true);
     }
 
     @Override

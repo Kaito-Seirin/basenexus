@@ -40,8 +40,8 @@ public class TurretPedestalBlock extends Block {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level instanceof ServerLevel sl) {
-            String t = TaczTurretsCompat.describeTurretAt(sl, pos);
-            player.displayClientMessage(Component.literal("§6[Пьедестал турели] §7Create не установлен (режим опоры)" + t), true);
+            Component t = TaczTurretsCompat.describeTurretAt(sl, pos);
+            player.displayClientMessage(Component.translatable("message.basenexus.pedestal.no_create", t), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

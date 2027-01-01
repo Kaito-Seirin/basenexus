@@ -64,8 +64,11 @@ public class HackingScreen extends Screen {
         return false;
     }
 
+    private boolean renderingBody = false;
+
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (renderingBody) return; // Prevent MC 1.21.1 super.render() from painting over panel/text
         g.fill(0, 0, this.width, this.height, NexusUiKit.BG_BACKDROP);
     }
 
@@ -219,6 +222,11 @@ public class HackingScreen extends Screen {
                 Component.translatable("screen.basenexus.hacking.hint"),
                 left + PANEL_W / 2, top + PANEL_H - 16, NexusUiKit.TEXT_SECONDARY);
 
-        super.render(g, mouseX, mouseY, partialTick);
+        renderingBody = true;
+        try {
+            super.render(g, mouseX, mouseY, partialTick);
+        } finally {
+            renderingBody = false;
+        }
     }
 }

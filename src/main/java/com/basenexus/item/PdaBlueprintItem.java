@@ -15,7 +15,7 @@ public class PdaBlueprintItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Чертёж для создания КПК (Nexus PDA)").withStyle(ChatFormatting.AQUA));
-        tooltip.add(Component.literal("Невозможно скрафтить — ищите в разрушенных бункерах связи.").withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.translatable("tooltip.basenexus.pda_bp.desc").withStyle(ChatFormatting.AQUA));
+        tooltip.add(Component.translatable("tooltip.basenexus.pda_bp.find").withStyle(ChatFormatting.GOLD));
     }
 }

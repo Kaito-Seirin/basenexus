@@ -17,7 +17,7 @@ public class ControlTerminalItem extends NexusGeoBlockItem {
             if (BaseCoreRegistry.findNearestCore(ctx.getLevel(), ctx.getClickedPos(), 5.5D) == null) {
                 if (ctx.getPlayer() != null) {
                     ctx.getPlayer().displayClientMessage(
-                            Component.literal("§cТерминал управления можно установить только в радиусе 5 блоков от Ядра Базы!"),
+                            Component.translatable("message.basenexus.terminal.range"),
                             true
                     );
                 }

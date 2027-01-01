@@ -79,12 +79,12 @@ public class IffTransponderBlockEntity extends BlockEntity implements GeoBlockEn
                     worldPosition.getX() + 0.5D, worldPosition.getY() + 0.9D, worldPosition.getZ() + 0.5D,
                     enabled ? 12 : 4, 0.25, 0.35, 0.25, 0.03);
         }
-        String coreStr = linkedCorePos != null
-                ? ("Ядро [" + linkedCorePos.getX() + ", " + linkedCorePos.getY() + ", " + linkedCorePos.getZ() + "]")
-                : "Свой/Союзник (авто-IFF)";
-        player.displayClientMessage(Component.literal(enabled
-                ? "§b[IFF-Транспондер]: §aАКТИВЕН §7(" + coreStr + ")"
-                : "§b[IFF-Транспондер]: §7ОТКЛЮЧЁН"), true);
+        Component coreStr = linkedCorePos != null
+                ? Component.translatable("message.basenexus.iff.core_pos", linkedCorePos.getX(), linkedCorePos.getY(), linkedCorePos.getZ())
+                : Component.translatable("message.basenexus.iff.auto");
+        player.displayClientMessage(enabled
+                ? Component.translatable("message.basenexus.iff.on", coreStr)
+                : Component.translatable("message.basenexus.iff.off"), true);
         markDirtyAndSync();
     }
 

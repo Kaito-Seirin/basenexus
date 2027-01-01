@@ -251,23 +251,26 @@ public final class OverwatchClientHandler {
         g.drawCenteredString(mc.font, Component.literal(header), cx, 10, 0xFFFFFF);
 
         // Bottom ability bar
-        String pingName = switch (selectedPingKind) {
-            case 1 -> "§aПрипасы";
-            case 2 -> "§bЦель";
-            default -> "§cУгроза";
-        };
-        String cd1 = spotlightCd > 0 ? "§7(" + ((spotlightCd + 19) / 20) + "с)" : "§aГОТОВО";
-        String cd2 = dropCd > 0 ? "§7(" + ((dropCd + 19) / 20) + "с)" : "§aГОТОВО";
-        String cd3 = pulseCd > 0 ? "§7(" + ((pulseCd + 19) / 20) + "с)" : "§aГОТОВО";
+        Component pingName = Component.translatable(switch (selectedPingKind) {
+            case 1 -> "hud.basenexus.overwatch.ping.supply";
+            case 2 -> "hud.basenexus.overwatch.ping.target";
+            default -> "hud.basenexus.overwatch.ping.threat";
+        });
+        Component cd1 = spotlightCd > 0
+                ? Component.translatable("hud.basenexus.overwatch.cd", (spotlightCd + 19) / 20)
+                : Component.translatable("hud.basenexus.overwatch.ready");
+        Component cd2 = dropCd > 0
+                ? Component.translatable("hud.basenexus.overwatch.cd", (dropCd + 19) / 20)
+                : Component.translatable("hud.basenexus.overwatch.ready");
+        Component cd3 = pulseCd > 0
+                ? Component.translatable("hud.basenexus.overwatch.cd", (pulseCd + 19) / 20)
+                : Component.translatable("hud.basenexus.overwatch.ready");
 
-        String bar = "§e[1] Прожектор " + cd1
-                + "  §e[2] Сброс " + cd2
-                + "  §e[3] Ультразвук " + cd3
-                + "  §e[4] Пинг(" + pingName + "§e)  [R] Тип  [Z] Выход";
+        Component bar = Component.translatable("hud.basenexus.overwatch.bar", cd1, cd2, cd3, pingName);
         int bw = Math.min(sw - 16, mc.font.width(bar) + 16);
         g.fill(cx - bw / 2, sh - 28, cx + bw / 2, sh - 10, 0xBB081018);
         g.renderOutline(cx - bw / 2, sh - 28, bw, 18, 0xFF00E5FF);
-        g.drawCenteredString(mc.font, Component.literal(bar), cx, sh - 23, 0xFFFFFF);
+        g.drawCenteredString(mc.font, bar, cx, sh - 23, 0xFFFFFF);
     }
 
     @SubscribeEvent

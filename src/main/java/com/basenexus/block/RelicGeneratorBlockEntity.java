@@ -50,7 +50,7 @@ public class RelicGeneratorBlockEntity extends BlockEntity implements GeoBlockEn
     private boolean disassembling = false;
 
     private int lastFePerTick = 0;
-    private String statusText = "Инициализация";
+    private Component statusText = Component.translatable("message.basenexus.relic.init");
     @Nullable
     private BlockPos tetherCorePos = null;
 
@@ -99,7 +99,7 @@ public class RelicGeneratorBlockEntity extends BlockEntity implements GeoBlockEn
         return lastFePerTick;
     }
 
-    public String getStatusText() {
+    public Component getStatusText() {
         return statusText;
     }
 
@@ -214,11 +214,10 @@ public class RelicGeneratorBlockEntity extends BlockEntity implements GeoBlockEn
     }
 
     public void sendStatusMessage(Player player) {
-        String tetherInfo = tetherCorePos != null ? " §b| Шлейф к Ядру (≤6 бл.)" : " §7| Требуется кабель";
-        player.displayClientMessage(Component.literal(
-                "§6[" + getRelicType().displayName + "] §a+" + lastFePerTick + " FE/тик §7| Буфер: §e"
-                        + storage.getEnergyStored() + "/" + CAPACITY + " FE §7| " + statusText + tetherInfo
-        ), true);
+        Component tetherInfo = Component.translatable(tetherCorePos != null ? "message.basenexus.relic.tether" : "message.basenexus.relic.need_cable");
+        player.displayClientMessage(Component.translatable("message.basenexus.relic.status",
+                Component.translatable(getRelicType().displayName), lastFePerTick,
+                storage.getEnergyStored(), CAPACITY, statusText, tetherInfo), true);
     }
 
     public static void tickServer(Level level, BlockPos pos, BlockState state, RelicGeneratorBlockEntity be) {
@@ -233,19 +232,19 @@ public class RelicGeneratorBlockEntity extends BlockEntity implements GeoBlockEn
             case SOLAR_ARRAY -> {
                 boolean sky = sl.canSeeSky(pos.above(2));
                 if (!sky) {
-                    be.statusText = "§cНет видимости неба";
+                    be.statusText = Component.translatable("message.basenexus.relic.no_sky");
                 } else if (!sl.isDay()) {
                     generated = 0;
-                    be.statusText = "§7Ночной режим (0 FE/t)";
+                    be.statusText = Component.translatable("message.basenexus.relic.night");
                 } else {
                     int base = sl.isThundering() ? 45 : (sl.isRaining() ? 70 : 130);
                     generated = (int) Math.max(1, Math.round(base * mult));
-                    be.statusText = sl.isRaining() ? "§eОблачно" : "§aПолная инсоляция";
+                    be.statusText = Component.translatable(sl.isRaining() ? "message.basenexus.relic.cloudy" : "message.basenexus.relic.full_sun");
                 }
             }
             case RTG_CORE -> {
                 generated = (int) Math.max(1, Math.round(320.0D * mult));
-                be.statusText = "§6Активный изотопный распад (тепло!)";
+                be.statusText = Component.translatable("message.basenexus.relic.rtg_active");
                 if (sl.getGameTime() % 20L == 0L) {
                     AABB heatBox = new AABB(pos).inflate(6.0D);
                     for (Player p : sl.getEntitiesOfClass(Player.class, heatBox)) {
@@ -257,15 +256,15 @@ public class RelicGeneratorBlockEntity extends BlockEntity implements GeoBlockEn
             case QUANTUM_TAP -> {
                 BaseCoreBlockEntity core = BaseCoreRegistry.findNearestCore(sl, pos, 8.5D);
                 if (core == null || core.isInoperable()) {
-                    be.statusText = "§cТребуется активное Ядро T4–T5 в радиусе 8м";
+                    be.statusText = Component.translatable("message.basenexus.relic.need_t4_5");
                 } else if (core.getTier() < 4) {
-                    be.statusText = "§eТребуется Ядро Tier 4+ (сейчас T" + core.getTier() + ")";
+                    be.statusText = Component.translatable("message.basenexus.relic.need_t4", core.getTier());
                 } else if (!core.hasModule(ModuleType.CRYO)) {
-                    be.statusText = "§cТребуется активный модуль Крио-контур (CRYO)";
+                    be.statusText = Component.translatable("message.basenexus.relic.need_cryo");
                 } else {
                     int base = core.getTier() >= 5 ? 1350 : 950;
                     generated = (int) Math.max(1, Math.round(base * mult));
-                    be.statusText = "§dКвантовый резонанс с Ядром T" + core.getTier();
+                    be.statusText = Component.translatable("message.basenexus.relic.quantum_ok", core.getTier());
                     if (sl.getGameTime() % 10L == 0L) {
                         sl.sendParticles(ParticleTypes.PORTAL, pos.getX() + 1.0, pos.getY() + 1.5, pos.getZ() + 1.0, 3, 0.3, 0.3, 0.3, 0.04);
                     }

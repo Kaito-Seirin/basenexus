@@ -10,20 +10,20 @@ import java.util.List;
 
 public class BaseModuleItem extends Item {
     public enum ModuleType {
-        OVERDRIVE("Овердрайв: +80% реген щита и усиление", "Накапливает шкалу перегрева"),
-        CRYO("Крио-контур: -50% нагрева, урон Spore и защита от Безумия", "Расход FE; несовместим с Климатом"),
-        CLIMATE("Климат-контроль Cold Sweat: комфортные 22°C", "Расход FE за игрока; несовместим с Крио"),
-        RANGE("Усилитель поля: +6 блоков к радиусу защиты", "Увеличивает зону патрулирования периметра"),
-        BACKUP_CHARGE("Резервный конденсатор: питает шлюз и турели 30с", "Срабатывает только при пробитии щита"),
-        EMERGENCY("Аварийный протокол: крио-волна и 5с защиты при <15% HP", "Расходуется; вызывает Перегрузку (-50% регена)"),
-        AUTO_DESTRUCT("Авто-ликвидация: запуск при пробитии щита и HP <1%", "Необратимо уничтожает Ядро без ручного запуска"),
-        STEALTH("Стелс-поле: скрывает купол от врагов на дистанции", "-25% макс. HP щита, +20% расход FE"),
-        THORNS("Электро-шипы: ответный разряд и отбрасывание атакующих", "+15% расход FE"),
-        NANOREPAIR("Нано-ремонт: авто-восстановление HP Ядра за счёт FE", "-20% реген щита во время ремонта"),
-        DRONE_BAY("Ангар дронов: +2 дрона-строителя к лимиту Ядра", "+30% расход FE"),
-        SHIELD_CAP("Усиление щита: +35% к макс. прочности щита", "-15% реген щита"),
-        ENERGY_OPT("Оптимизатор энергии: -25% расход FE, +30% ёмкость FE", "-10% реген щита"),
-        WIRELESS_CHARGE("Беспроводная зарядка: заряжает FE-предметы союзников в куполе", "+20% расход FE");
+        OVERDRIVE("tooltip.basenexus.module.overdrive.desc", "tooltip.basenexus.module.overdrive.penalty"),
+        CRYO("tooltip.basenexus.module.cryo.desc", "tooltip.basenexus.module.cryo.penalty"),
+        CLIMATE("tooltip.basenexus.module.climate.desc", "tooltip.basenexus.module.climate.penalty"),
+        RANGE("tooltip.basenexus.module.range.desc", "tooltip.basenexus.module.range.penalty"),
+        BACKUP_CHARGE("tooltip.basenexus.module.backup_charge.desc", "tooltip.basenexus.module.backup_charge.penalty"),
+        EMERGENCY("tooltip.basenexus.module.emergency.desc", "tooltip.basenexus.module.emergency.penalty"),
+        AUTO_DESTRUCT("tooltip.basenexus.module.auto_destruct.desc", "tooltip.basenexus.module.auto_destruct.penalty"),
+        STEALTH("tooltip.basenexus.module.stealth.desc", "tooltip.basenexus.module.stealth.penalty"),
+        THORNS("tooltip.basenexus.module.thorns.desc", "tooltip.basenexus.module.thorns.penalty"),
+        NANOREPAIR("tooltip.basenexus.module.nanorepair.desc", "tooltip.basenexus.module.nanorepair.penalty"),
+        DRONE_BAY("tooltip.basenexus.module.drone_bay.desc", "tooltip.basenexus.module.drone_bay.penalty"),
+        SHIELD_CAP("tooltip.basenexus.module.shield_cap.desc", "tooltip.basenexus.module.shield_cap.penalty"),
+        ENERGY_OPT("tooltip.basenexus.module.energy_opt.desc", "tooltip.basenexus.module.energy_opt.penalty"),
+        WIRELESS_CHARGE("tooltip.basenexus.module.wireless_charge.desc", "tooltip.basenexus.module.wireless_charge.penalty");
 
         public final String desc;
         public final String penalty;
@@ -47,9 +47,9 @@ public class BaseModuleItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("+ " + type.desc).withStyle(ChatFormatting.GREEN));
+        tooltip.add(Component.literal("+ ").append(Component.translatable(type.desc)).withStyle(ChatFormatting.GREEN));
         if (!type.penalty.isEmpty()) {
-            tooltip.add(Component.literal("- " + type.penalty).withStyle(ChatFormatting.RED));
+            tooltip.add(Component.literal("- ").append(Component.translatable(type.penalty)).withStyle(ChatFormatting.RED));
         }
     }
 }

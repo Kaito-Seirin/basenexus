@@ -75,11 +75,11 @@ public class ControlTerminalBlock extends BaseEntityBlock {
         if (!level.isClientSide && player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof ControlTerminalBlockEntity be) {
             BaseCoreBlockEntity core = be.findLinkedCore();
             if (core == null) {
-                sp.displayClientMessage(Component.literal("§c[Терминал] Ядро Базы не найдено в радиусе 5 блоков!"), true);
+                sp.displayClientMessage(Component.translatable("message.basenexus.terminal.no_core"), true);
                 return InteractionResult.FAIL;
             }
             if (!core.isOwnerOrAlly(sp.getUUID()) && !sp.isCreative()) {
-                sp.displayClientMessage(Component.literal("§cДоступ запрещён: вы не союзник этого Ядра!"), true);
+                sp.displayClientMessage(Component.translatable("message.basenexus.terminal.not_ally"), true);
                 return InteractionResult.FAIL;
             }
             sp.openMenu(be, buf -> {

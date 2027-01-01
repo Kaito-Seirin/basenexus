@@ -11,8 +11,10 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
@@ -39,6 +41,8 @@ public class PrologueBulkheadDoorBlockEntity extends BlockEntity {
     private static final int PRY_DURATION_BARE = 48; // 2.4s bare-handed
     private static final int PRY_DURATION_TOOL = 24; // 1.2s with thermal cutter / pickaxe
     private static final long PRY_TIMEOUT_TICKS = 12L;
+    private static final SoundEvent BULKHEAD_PRY_SFX = SoundEvent.createVariableRangeEvent(
+            ResourceLocation.fromNamespaceAndPath(BaseNexusMod.MOD_ID, "bulkhead_pry"));
     private static final Map<ResourceKey<Level>, Set<BlockPos>> ACTIVE_PRY_ANCHORS = new HashMap<>();
 
     private boolean open = false;
@@ -110,7 +114,7 @@ public class PrologueBulkheadDoorBlockEntity extends BlockEntity {
             this.pryLastHeartbeatTick = now;
             ACTIVE_PRY_ANCHORS.computeIfAbsent(sl.dimension(), k -> new HashSet<>())
                     .add(this.worldPosition.immutable());
-            sl.playSound(null, worldPosition, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 1.0F, 0.52F);
+            sl.playSound(null, worldPosition, BULKHEAD_PRY_SFX, SoundSource.BLOCKS, 1.0F, 1.0F);
             com.basenexus.prologue.PrologueMeltdownDirector.emitEffectPlayer(
                     sl, sp, "bulkhead_pry_start", this.pryRequiredTicks, 1.0F);
             sp.displayClientMessage(Component.translatable("message.basenexus.bulkhead.pry_start"), true);
@@ -189,8 +193,11 @@ public class PrologueBulkheadDoorBlockEntity extends BlockEntity {
                 continue;
             }
             be.pryTicks++;
+            if (be.pryTicks % 50 == 0) {
+                sl.playSound(null, pos, BULKHEAD_PRY_SFX, SoundSource.BLOCKS, 0.8F, 0.92F + be.pryTicks * 0.004F);
+            }
             if (be.pryTicks % 10 == 0) {
-                sl.playSound(null, pos, SoundEvents.IRON_GOLEM_HURT, SoundSource.BLOCKS, 0.75F, 0.45F);
+                sl.playSound(null, pos, SoundEvents.IRON_GOLEM_HURT, SoundSource.BLOCKS, 0.45F, 0.45F);
                 sl.sendParticles(ParticleTypes.WHITE_ASH,
                         pos.getX() + 0.5D, pos.getY() + 1.5D, pos.getZ() + 0.5D,
                         6, 0.6D, 0.7D, 0.6D, 0.02D);

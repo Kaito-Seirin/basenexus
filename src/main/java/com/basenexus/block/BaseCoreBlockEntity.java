@@ -565,10 +565,10 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 }
             }
             sl.playSound(null, worldPosition, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 1.2F, 0.7F);
-            notifyAllies(sl, Component.literal("§c[Протокол «Саркофаг»] §fАктивирован! Шлюзы заблокированы, +50% сопротивление щита, высокий нагрев Ядра!"));
+            notifyAllies(sl, Component.translatable("message.basenexus.core.sarcophagus_on"));
         } else if (!active && level instanceof ServerLevel sl) {
             sl.playSound(null, worldPosition, SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 0.9F, 1.1F);
-            notifyAllies(sl, Component.literal("§a[Протокол «Саркофаг»] §fОтключён."));
+            notifyAllies(sl, Component.translatable("message.basenexus.core.sarcophagus_off"));
         }
         markDirtyAndSync();
     }
@@ -784,14 +784,14 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         sl.sendParticles(ParticleTypes.FALLING_OBSIDIAN_TEAR,
                 worldPosition.getX() + 0.5D, worldPosition.getY() + 1.6D, worldPosition.getZ() + 0.5D,
                 16, 0.6D, 0.25D, 0.6D, 0.0D);
-        notifyAllies(sl, Component.literal("§4[БЛЭКАУТ] §cЭнергия истощена — все 4 контура отключены! Сбросьте рубильники A и B в Терминале."));
+        notifyAllies(sl, Component.translatable("message.basenexus.core.blackout"));
         SelfDestructSequence.broadcastVoice(sl, worldPosition, Math.max(48.0D, getShieldRadius() + 24.0D), "basenexus.sd.voice.blackout");
         markDirtyAndSync();
     }
 
     public void toggleCircuit(PowerCircuit circuit, ServerPlayer player) {
         if (blackoutActive) {
-            player.displayClientMessage(Component.literal("§c[Блэкаут] Сначала выполните сброс двумя рубильниками!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.core.blackout_reset_first"), true);
             return;
         }
         boolean currentlyOn = (circuitEnabledMask & circuit.bit()) != 0;
@@ -803,23 +803,23 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         } else {
             circuitEnabledMask |= circuit.bit();
         }
-        String label = switch (circuit) {
-            case SHIELD -> "Щит";
-            case DEFENSE -> "Оборона";
-            case CLIMATE -> "Климат";
-            case INDUSTRY -> "Промзона";
-        };
-        player.displayClientMessage(Component.literal("§b[Контур: " + label + "] " + (!currentlyOn ? "§aВКЛ" : "§cСБРОС НАГРУЗКИ (ВЫКЛ)")), true);
+        Component label = Component.translatable(switch (circuit) {
+            case SHIELD -> "gui.basenexus.circuit.shield";
+            case DEFENSE -> "gui.basenexus.circuit.defense";
+            case CLIMATE -> "gui.basenexus.circuit.climate";
+            case INDUSTRY -> "gui.basenexus.circuit.industry";
+        });
+        player.displayClientMessage(Component.translatable(!currentlyOn ? "message.basenexus.core.circuit_on" : "message.basenexus.core.circuit_off", label), true);
         markDirtyAndSync();
     }
 
     public void flipBreaker(int breakerIndex, ServerPlayer player) {
         if (!blackoutActive) {
-            player.displayClientMessage(Component.literal("§a[Рубильники] Блэкаута нет — система работает штатно."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.core.no_blackout"), true);
             return;
         }
         if (soloRestartTicks > 0) {
-            player.displayClientMessage(Component.literal("§e[Соло-перезапуск] Конденсаторы раскручиваются: §f" + ((soloRestartTicks + 19) / 20) + "с"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.core.solo_spinup", ((soloRestartTicks + 19) / 20)), true);
             return;
         }
         if (!(level instanceof ServerLevel sl)) return;
@@ -829,14 +829,14 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             breakerWindowTicks = 60; // 3 seconds window
             breaker1Player = player.getUUID();
             sl.playSound(null, worldPosition, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.9F, 1.1F);
-            player.displayClientMessage(Component.literal("§e[Рубильник A] §aВЗВЕДЁН! Переключите Рубильник B в течение 3с."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.core.breaker_a"), true);
             markDirtyAndSync();
             return;
         }
 
         if (breakerIndex == 2) {
             if (!breaker1Flipped || breakerWindowTicks <= 0) {
-                player.displayClientMessage(Component.literal("§c[Рубильник B] Сначала взведите Рубильник A!"), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.core.breaker_b_first"), true);
                 return;
             }
             breaker2Flipped = true;
@@ -848,12 +848,12 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 if (energyStored >= 2500) {
                     energyStored -= 2500;
                     completeBlackoutReset(sl, player, false);
-                    player.displayClientMessage(Component.literal("§e[Соло-сброс] §aПотрачено 2500 FE резервного заряда. Питание восстановлено!"), true);
+                    player.displayClientMessage(Component.translatable("message.basenexus.core.solo_reset_fe"), true);
                 } else {
                     soloRestartTicks = 100; // 5 seconds manual spin-up
                     breakerWindowTicks = 0;
                     sl.playSound(null, worldPosition, SoundEvents.BEACON_AMBIENT, SoundSource.BLOCKS, 0.8F, 0.9F);
-                    player.displayClientMessage(Component.literal("§e[Соло-сброс] §fНедостаточно FE (<2500). Ручная раскрутка: §e5с..."), true);
+                    player.displayClientMessage(Component.translatable("message.basenexus.core.solo_reset_wait"), true);
                     markDirtyAndSync();
                 }
             }
@@ -872,9 +872,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             shieldActive = true;
         }
         sl.playSound(null, worldPosition, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.0F, 1.25F);
-        notifyAllies(sl, Component.literal(cooperative
-                ? "§a[Два рубильника] §fКооперативный перезапуск выполнен! Все 4 контура в сети."
-                : "§a[Перезапуск] §fПитание Ядра восстановлено. Все 4 контура в сети."));
+        notifyAllies(sl, Component.translatable(cooperative ? "message.basenexus.core.restart_coop" : "message.basenexus.core.restart_done"));
         SelfDestructSequence.broadcastVoice(sl, worldPosition, Math.max(48.0D, getShieldRadius() + 24.0D), "basenexus.sd.voice.breakers_restored");
         markDirtyAndSync();
     }
@@ -969,16 +967,16 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
 
     public boolean triggerBioPurge(ServerLevel sl, @Nullable ServerPlayer requester) {
         if (isInoperable()) {
-            if (requester != null) requester.displayClientMessage(Component.literal("§c[Био-зачистка] Ядро неисправно!"), true);
+            if (requester != null) requester.displayClientMessage(Component.translatable("message.basenexus.core.biopurge_inop"), true);
             return false;
         }
         if (bioPurgeCooldownTicks > 0) {
-            if (requester != null) requester.displayClientMessage(Component.literal("§e[Био-зачистка] Перезарядка: " + ((bioPurgeCooldownTicks + 19) / 20) + "с"), true);
+            if (requester != null) requester.displayClientMessage(Component.translatable("message.basenexus.core.biopurge_cd", ((bioPurgeCooldownTicks + 19) / 20)), true);
             return false;
         }
         int cost = 15_000;
         if ((requester == null || !requester.isCreative()) && energyStored < cost) {
-            if (requester != null) requester.displayClientMessage(Component.literal("§c[Био-зачистка] Требуется 15 000 FE!"), true);
+            if (requester != null) requester.displayClientMessage(Component.translatable("message.basenexus.core.biopurge_fe"), true);
             return false;
         }
         if (requester == null || !requester.isCreative()) {
@@ -1033,7 +1031,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         sl.sendParticles(ParticleTypes.SONIC_BOOM, cx, cy, cz, 8, 2.5, 1.5, 2.5, 0.0);
         sl.sendParticles(ParticleTypes.SNOWFLAKE, cx, cy, cz, 120, r * 0.45, 3.0, r * 0.45, 0.15);
         sl.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 2.2F, 1.45F);
-        notifyAllies(sl, Component.literal("§b[Био-зачистка] §aВолна прошла! Заражённых: §e" + purgedMobs + "§a, биомассы очищено: §e" + purgedBlocks));
+        notifyAllies(sl, Component.translatable("message.basenexus.core.biopurge_done", purgedMobs, purgedBlocks));
         markDirtyAndSync();
         return true;
     }
@@ -1131,38 +1129,21 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         return mask;
     }
 
-    private static String getModuleShortName(ModuleType type) {
-        return switch (type) {
-            case OVERDRIVE -> "Овердрайв";
-            case CRYO -> "Крио-контур";
-            case CLIMATE -> "Климат-контроль";
-            case RANGE -> "Усилитель поля";
-            case BACKUP_CHARGE -> "Резервный конденсатор";
-            case EMERGENCY -> "Аварийный протокол";
-            case AUTO_DESTRUCT -> "Авто-ликвидация";
-            case STEALTH -> "Стелс-поле";
-            case THORNS -> "Электро-шипы";
-            case NANOREPAIR -> "Нано-ремонт";
-            case DRONE_BAY -> "Ангар дронов";
-            case SHIELD_CAP -> "Усиление щита";
-            case ENERGY_OPT -> "Оптимизатор энергии";
-            case WIRELESS_CHARGE -> "Беспроводная зарядка";
-        };
+    private static Component getModuleShortName(ModuleType type) {
+        return Component.translatable("gui.basenexus.module_short." + type.name().toLowerCase(java.util.Locale.ROOT));
     }
 
     public void toggleModule(ModuleType type, ServerPlayer player) {
         if (!hasInstalledModule(type)) {
-            player.displayClientMessage(Component.literal("§eМодуль не установлен в активный слот Ядра."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.core.module_missing"), true);
             return;
         }
-        String shortName = getModuleShortName(type);
+        Component shortName = getModuleShortName(type);
         if (!isModuleEnabled(type)) {
             for (ModuleType other : ModuleType.values()) {
                 if (other != type && areModulesIncompatible(type, other)
                         && hasInstalledModule(other) && isModuleEnabled(other)) {
-                    player.displayClientMessage(Component.literal(
-                            "§c[Конфликт модулей] Нельзя включить §e" + shortName
-                                    + "§c, пока активен §e" + getModuleShortName(other) + "§c!"), true);
+                    player.displayClientMessage(Component.translatable("message.basenexus.core.module_conflict", shortName, getModuleShortName(other)), true);
                     return;
                 }
             }
@@ -1176,7 +1157,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         if (type == ModuleType.OVERDRIVE && nowOn && siegeMode && level instanceof ServerLevel sl) {
             SelfDestructSequence.broadcastVoice(sl, worldPosition, Math.max(48.0D, getShieldRadius() + 24.0D), "basenexus.sd.voice.overdrive_siege");
         }
-        player.displayClientMessage(Component.literal("§b[Модуль] §f" + shortName + ": " + (nowOn ? "§aВКЛ" : "§cВЫКЛ")), true);
+        player.displayClientMessage(Component.translatable(nowOn ? "message.basenexus.core.module_on" : "message.basenexus.core.module_off", shortName), true);
         markDirtyAndSync();
     }
 
@@ -1300,12 +1281,12 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     public boolean repairByPlayer(Player player) {
         if (!(level instanceof ServerLevel sl)) return false;
         if (isDestroyed()) {
-            player.displayClientMessage(Component.literal("§4Ядро УНИЧТОЖЕНО! Обычный ремкомплект бессилен — требуется Реконструктор Ядра (Core Reconstructor)."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.core.destroyed_need_recon"), true);
             return false;
         }
         boolean needRepair = isBroken() || coreHp < getMaxCoreHp() || shieldHp < getMaxShieldHp() || overloaded || stabilizerDamage > 0.0F;
         if (!needRepair) {
-            player.displayClientMessage(Component.literal("§aЯдро и щит полностью исправны."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.core.healthy"), true);
             return false;
         }
         long now = sl.getGameTime();
@@ -1337,9 +1318,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         sl.sendParticles(coop ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.ELECTRIC_SPARK,
                 worldPosition.getX() + 0.5, worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5,
                 coop ? 16 : 8, 0.7, 0.7, 0.7, 0.05);
-        player.displayClientMessage(Component.literal(coop
-                ? "§b[Кооп-ремонт x2!] §aHP Ядра: §f" + Math.round(coreHp) + "/" + Math.round(getMaxCoreHp())
-                : "§a[Ремонт] §fHP Ядра: " + Math.round(coreHp) + "/" + Math.round(getMaxCoreHp())), true);
+        player.displayClientMessage(Component.translatable(coop ? "message.basenexus.core.repair_coop" : "message.basenexus.core.repair_done", Math.round(coreHp), Math.round(getMaxCoreHp())), true);
         if (wasBroken && !isBroken()) {
             sl.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.2F);
         }
@@ -1350,11 +1329,11 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     public boolean reconstructByPlayer(Player player) {
         if (!(level instanceof ServerLevel sl)) return false;
         if (!isOwnerOrAlly(player.getUUID()) && !player.isCreative()) {
-            player.displayClientMessage(Component.literal("§cНет прав доступа к Ядру!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.core.no_access"), true);
             return false;
         }
         if (!isDestroyed()) {
-            player.displayClientMessage(Component.literal("§eРеконструктор требуется только для УНИЧТОЖЕННОГО (DESTROYED) Ядра."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.core.recon_only_destroyed"), true);
             return false;
         }
         this.tier = 0;
@@ -1378,7 +1357,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         sl.sendParticles(ParticleTypes.END_ROD, cx, cy + 0.5D, cz, 35, 1.2, 2.2, 1.2, 0.08);
         sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx, cy, cz, 30, 1.5, 1.5, 1.5, 0.12);
         sl.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.6F, 1.1F);
-        notifyAllies(sl, Component.literal("§b[Реконструкция Ядра] §aНанит-волна очистила кратер! Ядро восстановлено на T0 (OPERATIONAL, 25% HP, память сохранена)."));
+        notifyAllies(sl, Component.translatable("message.basenexus.core.recon_done"));
         markDirtyAndSync();
         return true;
     }
@@ -1446,15 +1425,15 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             return false;
         }
         if (!isOwnerOrAlly(player.getUUID()) && !player.isCreative()) {
-            player.displayClientMessage(Component.literal("§cНет прав доступа к Ядру!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.core.no_access"), true);
             return false;
         }
         if (isDestroyed()) {
-            player.displayClientMessage(Component.literal("§4Ядро УНИЧТОЖЕНО! Сначала восстановите его Реконструктором Ядра."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.core.destroyed_first"), true);
             return false;
         }
         if (isBroken()) {
-            player.displayClientMessage(Component.literal("§cСначала отремонтируйте Ядро!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.core.repair_first"), true);
             return false;
         }
         if (upgradingToTier > 0) {
@@ -1462,11 +1441,11 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 return completeTierUpgrade(sl, targetTier, player);
             }
             int sec = (upgradeTicksRemaining + 19) / 20;
-            player.displayClientMessage(Component.literal("§eЯдро уже улучшается до Tier " + upgradingToTier + " (" + getUpgradeProgressPct() + "%, " + sec + "с)."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.core.already_upgrading", upgradingToTier, getUpgradeProgressPct(), sec), true);
             return false;
         }
         if (targetTier != this.tier + 1 || targetTier > MAX_TIER) {
-            player.displayClientMessage(Component.literal("§eНужен улучшитель Tier " + (this.tier + 1) + " (сейчас Tier " + this.tier + ")."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.core.need_upgrader", (this.tier + 1), this.tier), true);
             return false;
         }
 
@@ -1478,7 +1457,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             if (!rel.success()) {
                 player.displayClientMessage(rel.errorMessage() != null
                         ? rel.errorMessage()
-                        : Component.literal("§cМесто заблокировано на " + (rel.blockerPos() != null ? rel.blockerPos().toShortString() : "")), false);
+                        : Component.translatable("message.basenexus.core.space_blocked_at", (rel.blockerPos() != null ? rel.blockerPos().toShortString() : "")), false);
                 return false;
             }
         }
@@ -1503,7 +1482,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 worldPosition.getX() + 0.5D, worldPosition.getY() + 1.2D, worldPosition.getZ() + 0.5D,
                 14, 1.0D, 1.0D, 1.0D, 0.08D);
         SelfDestructSequence.broadcastVoice(sl, worldPosition, Math.max(48.0D, getShieldRadius() + 24.0D), "basenexus.sd.voice.core_upgrade_start");
-        player.displayClientMessage(Component.literal("§b[Base Nexus] §eНачато улучшение до Tier " + targetTier + " (" + (total / 20) + "с)..."), true);
+        player.displayClientMessage(Component.translatable("message.basenexus.core.upgrade_started", targetTier, (total / 20)), true);
         return true;
     }
 
@@ -1516,7 +1495,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             if (!rel.success()) {
                 Component err = rel.errorMessage() != null
                         ? rel.errorMessage()
-                        : Component.literal("§cУлучшение до T" + targetTier + " приостановлено: мешают блоки!");
+                        : Component.translatable("message.basenexus.core.upgrade_paused_blocks", targetTier);
                 if (actor != null) {
                     actor.displayClientMessage(err, false);
                 } else {
@@ -1562,7 +1541,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 if (actor instanceof ServerPlayer sp) {
                     com.basenexus.event.NexusAdvancements.grant(sp, "tier_1_online");
                 }
-                actor.displayClientMessage(Component.literal("§b[Base Nexus] §aЯдро поднялось и улучшено до Tier 1 (3x2x3)!"), true);
+                actor.displayClientMessage(Component.translatable("message.basenexus.core.upgrade_t1_done"), true);
             }
             return true;
         }
@@ -1583,9 +1562,9 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             if (actor instanceof ServerPlayer sp) com.basenexus.event.NexusAdvancements.grant(sp, "citadel_t5");
         }
         if (actor != null) {
-            actor.displayClientMessage(Component.literal("§b[Base Nexus] §aЯдро улучшено до Tier " + targetTier + "!"), true);
+            actor.displayClientMessage(Component.translatable("message.basenexus.core.upgrade_done", targetTier), true);
         } else {
-            notifyAllies(sl, Component.literal("§b[Base Nexus] §aЯдро улучшено до Tier " + targetTier + "!"));
+            notifyAllies(sl, Component.translatable("message.basenexus.core.upgrade_done", targetTier));
         }
         return true;
     }
@@ -1891,15 +1870,15 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         switch (actionId) {
             case 0 -> { // Toggle shield
                 if (isDestroyed()) {
-                    player.displayClientMessage(Component.literal("§4Ядро УНИЧТОЖЕНО! Требуется Реконструктор Ядра."), true);
+                    player.displayClientMessage(Component.translatable("message.basenexus.core.destroyed_short"), true);
                 } else if (isBroken()) {
-                    player.displayClientMessage(Component.literal("§cЯдро сломано! Требуется ремонт."), true);
+                    player.displayClientMessage(Component.translatable("message.basenexus.core.broken_short"), true);
                 } else if (postAbortCooldownTicks > 0) {
-                    player.displayClientMessage(Component.literal("§4Щит заблокирован после отмены самоликвидации: §e" + ((postAbortCooldownTicks + 19) / 20) + "с"), true);
+                    player.displayClientMessage(Component.translatable("message.basenexus.core.shield_lock_abort", ((postAbortCooldownTicks + 19) / 20)), true);
                 } else if (overheatCooldownTicks > 0) {
-                    player.displayClientMessage(Component.literal("§cЩит охлаждается: " + ((overheatCooldownTicks + 19) / 20) + "с"), true);
+                    player.displayClientMessage(Component.translatable("message.basenexus.core.shield_cooling", ((overheatCooldownTicks + 19) / 20)), true);
                 } else if (toggleCooldownTicks > 0) {
-                    player.displayClientMessage(Component.literal("§eПодождите " + ((toggleCooldownTicks + 19) / 20) + "с перед переключением."), true);
+                    player.displayClientMessage(Component.translatable("message.basenexus.core.toggle_wait", ((toggleCooldownTicks + 19) / 20)), true);
                 } else if (!shieldActive) {
                     manualDisabled = false;
                     shieldActive = true;
@@ -1924,7 +1903,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                     toggleModule(ModuleType.STEALTH, player);
                     return;
                 }
-                player.displayClientMessage(Component.literal("§eУстановите модуль Стелс-поля (STEALTH) в слот Ядра."), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.core.need_stealth"), true);
             }
             case 5 -> {
                 toggleModule(ModuleType.OVERDRIVE, player);
@@ -1932,34 +1911,30 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             }
             case 6 -> {
                 strictWall = !strictWall;
-                player.displayClientMessage(Component.literal(strictWall
-                        ? "§b[Стена щита] §eСтрогий режим: вход только через Ворота щита!"
-                        : "§b[Стена щита] §aОбычный режим: союзники проходят свободно."), true);
+                player.displayClientMessage(Component.translatable(strictWall ? "message.basenexus.core.strict_wall_on" : "message.basenexus.core.strict_wall_off"), true);
             }
             case 7 -> {
                 miniDomeActive = !miniDomeActive;
-                player.displayClientMessage(Component.literal(miniDomeActive
-                        ? "§b[Аварийный мини-купол] §aВКЛ"
-                        : "§b[Аварийный мини-купол] §cВЫКЛ"), true);
+                player.displayClientMessage(Component.translatable(miniDomeActive ? "message.basenexus.core.minidome_on" : "message.basenexus.core.minidome_off"), true);
             }
             case 15 -> { // Emergency Repair (FE-powered rapid core hull repair)
                 if (isDestroyed()) {
-                    player.displayClientMessage(Component.literal("§4Ядро УНИЧТОЖЕНО! Аварийный ремонт невозможен — нужен Реконструктор Ядра."), true);
+                    player.displayClientMessage(Component.translatable("message.basenexus.core.destroyed_no_emg_rep"), true);
                     return;
                 }
                 if (!isBroken() && coreHp >= getMaxCoreHp() && !overloaded) {
-                    player.displayClientMessage(Component.literal("§aЦелостность Ядра уже 100%."), true);
+                    player.displayClientMessage(Component.translatable("message.basenexus.core.hp_full"), true);
                     return;
                 }
                 if (energyStored < EMERGENCY_REPAIR_FE_PER_TICK * 5) {
-                    player.displayClientMessage(Component.literal("§cНедостаточно энергии FE для аварийного ремонта (нужно ≥" + (EMERGENCY_REPAIR_FE_PER_TICK * 5) + " FE)!"), true);
+                    player.displayClientMessage(Component.translatable("message.basenexus.core.emg_rep_fe", (EMERGENCY_REPAIR_FE_PER_TICK * 5)), true);
                     return;
                 }
                 emergencyRepairTicks = EMERGENCY_REPAIR_DURATION;
                 if (level instanceof ServerLevel sl) {
                     sl.playSound(null, worldPosition, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 0.9F, 1.3F);
                 }
-                player.displayClientMessage(Component.literal("§b[Аварийный ремонт] §aЗапущен на 10с (-150 FE/тик, +3.5 HP/тик)."), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.core.emg_rep_start"), true);
             }
         }
         markDirtyAndSync();
@@ -2002,7 +1977,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                     SelfDestructSequence.broadcastVoice(sl, worldPosition, 128.0D, "basenexus.sd.voice.shield_collapse");
                     if (hasModule(ModuleType.BACKUP_CHARGE)) {
                         backupChargeTicks = BACKUP_CHARGE_DURATION;
-                        notifyAllies(sl, Component.literal("§e[Резервный конденсатор] §fЩит пробит! Питание Ворот и турелей продлено на 30с."));
+                        notifyAllies(sl, Component.translatable("message.basenexus.core.backup_active"));
                     }
                 }
                 float sfx = BaseNexusConfig.NEXUS_SFX_VOLUME.get().floatValue();
@@ -2045,7 +2020,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 if (sfx > 0.01F) {
                     sl.playSound(null, worldPosition, BaseNexusMod.SIREN_ALARM_SOUND.get(), SoundSource.BLOCKS, 1.8F * sfx, 0.7F);
                 }
-                notifyAllies(sl, Component.literal("§c[КРИТИЧНО] Ядро Базы сломано (BROKEN)! Требуется ремкомплект или Аварийный ремонт."));
+                notifyAllies(sl, Component.translatable("message.basenexus.core.broken_alert"));
             }
         }
         if (!isPrologueSiteCore(sl) && amount >= 2.0F && (!isCircuitEnabled(PowerCircuit.DEFENSE) || energyStored < 200)
@@ -2088,7 +2063,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         }
         sl.sendParticles(ParticleTypes.SNOWFLAKE, center.x, center.y + 1.0D, center.z, 80, 4.0, 2.0, 4.0, 0.15);
         sl.playSound(null, worldPosition, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 1.8F, 0.65F);
-        notifyAllies(sl, Component.literal("§b[АВАРИЙНЫЙ ПРОТОКОЛ] §eКрио-волна выпущена! Ядро неуязвимо 5с (Перегрузка: реген -50% до ремонта)."));
+        notifyAllies(sl, Component.translatable("message.basenexus.core.emergency_cryo"));
     }
 
     private void triggerOrpheusDropPod(ServerLevel sl) {
@@ -2113,9 +2088,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
         sl.sendParticles(ParticleTypes.CLOUD, px, py + 0.5D, pz, 28, 1.1D, 0.35D, 1.1D, 0.08D);
         sl.sendParticles(ParticleTypes.FIREWORK, px, py + 1.2D, pz, 30, 0.8D, 0.8D, 0.8D, 0.16D);
 
-        notifyAllies(sl, Component.literal(
-                "§b[ОРФЕЙ] §eАварийная спасательная капсула сброшена! Координаты: §f"
-                        + dropPos.getX() + ", " + dropPos.getY() + ", " + dropPos.getZ() + " §7(заберите припасы!)"));
+        notifyAllies(sl, Component.translatable("message.basenexus.core.orpheus_drop", dropPos.getX(), dropPos.getY(), dropPos.getZ()));
     }
 
     @Nullable
@@ -2477,9 +2450,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                         if (!core.isPrologueSiteCore(sl)) {
                             SelfDestructSequence.broadcastVoice(sl, pos, 128.0D, "basenexus.sd.voice.overload_warning");
                         }
-                        core.notifyAllies(sl, Component.literal(wasSarcophagus
-                                ? "§4[Саркофаг] Перегрев 100%! Аварийный сброс изоляции, щит отключён на 15с!"
-                                : "§c[Овердрайв] Перегрев 100%! Щит отключён на 15с для охлаждения."));
+                        core.notifyAllies(sl, Component.translatable(wasSarcophagus ? "message.basenexus.core.overheat_sarcophagus" : "message.basenexus.core.overheat_overdrive"));
                         syncNeeded = true;
                     }
                 } else if (core.overheatProgress > 0.0F) {
@@ -2523,7 +2494,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                     int pct = core.getUpgradeProgressPct();
                     int sec = (core.upgradeTicksRemaining + 19) / 20;
                     String timeStr = String.format("%02d:%02d", sec / 60, sec % 60);
-                    Component bar = Component.literal("§bУлучшение до T" + core.upgradingToTier + ": §e" + pct + "% §7[" + timeStr + "]");
+                    Component bar = Component.translatable("hud.basenexus.core.upgrade_bar", core.upgradingToTier, pct, timeStr);
                     for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, new AABB(pos).inflate(24.0D))) {
                         if (core.isOwnerOrAlly(sp.getUUID())) {
                             sp.displayClientMessage(bar, true);
@@ -2536,7 +2507,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                     syncNeeded = true;
                 }
             } else if (sl.getGameTime() % 40L == 0L) {
-                Component paused = Component.literal("§cУлучшение до T" + core.upgradingToTier + " приостановлено: нехватка FE!");
+                Component paused = Component.translatable("hud.basenexus.core.upgrade_paused_fe", core.upgradingToTier);
                 for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, new AABB(pos).inflate(24.0D))) {
                     if (core.isOwnerOrAlly(sp.getUUID())) {
                         sp.displayClientMessage(paused, true);
@@ -2642,7 +2613,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                             if (dist <= strikeRange) {
                                 core.damageCoreOrShield(1.5F, mob, false);
                                 if (alerted == 0 && sl.getGameTime() % 100L == 0L) {
-                                    core.notifyAllies(sl, Component.literal("§e[ТРЕВОГА] §fМоб приближается и атакует слабое Ядро T" + core.tier + "!"));
+                                    core.notifyAllies(sl, Component.translatable("message.basenexus.core.weak_attack_alert", core.tier));
                                     alerted++;
                                 }
                             }
@@ -3081,7 +3052,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
                 int idx = occupied.get(sl.random.nextInt(occupied.size()));
                 ItemStack burned = modules.getItem(idx);
                 modules.setItem(idx, ItemStack.EMPTY);
-                notifyAllies(sl, Component.literal("§4[ПЕРЕГРУЗКА]: §cМодуль §e" + burned.getHoverName().getString() + " §cсгорел при экстренной отмене!"));
+                notifyAllies(sl, Component.translatable("message.basenexus.core.module_burned", burned.getHoverName().getString()));
             }
         }
 

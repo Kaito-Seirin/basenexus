@@ -158,7 +158,7 @@ public final class SelfDestructSequence {
 
     public void armOrConfirm(ServerPlayer player, ServerLevel level, BlockPos pos) {
         if (active) {
-            player.displayClientMessage(Component.literal("§c[СИСТЕМА]: Самоликвидация уже запущена! Для отмены жмите §aОТМЕНА§c (до T-15с)."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.sd.already_running"), true);
             return;
         }
         float sfx = BaseNexusConfig.NEXUS_SFX_VOLUME.get().floatValue();
@@ -169,9 +169,7 @@ public final class SelfDestructSequence {
             if (sfx > 0.01F) {
                 level.playSound(null, pos, SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.BLOCKS, 1.4F * sfx, 0.5F);
             }
-            player.sendSystemMessage(Component.literal(
-                    "§c§l[ВНИМАНИЕ]: §eСамоликвидация ВЗВЕДЕНА. Нажмите §c⚠ ЛИКВИД. §eещё раз за 10 сек для запуска!"
-            ));
+            player.sendSystemMessage(Component.translatable("message.basenexus.sd.armed"));
             return;
         }
         armed = false;
@@ -182,9 +180,7 @@ public final class SelfDestructSequence {
         if (sfx > 0.01F) {
             level.playSound(null, pos, BaseNexusMod.SELF_DESTRUCT_SOUND.get(), SoundSource.RECORDS, 4.0F * sfx, 1.0F);
         }
-        broadcast(level, pos, 180.0D,
-                "§4§l[АВТОМАТИКА]: §cВНИМАНИЕ! АКТИВИРОВАН ПРОТОКОЛ САМОЛИКВИДАЦИИ БАЗЫ. "
-                        + "ДО ДЕТОНАЦИИ ЯДРА: §e2 МИН 13 СЕК§c. НАЧАТ РАЗГОН РЕАКТОРА.", false);
+        broadcast(level, pos, 180.0D, Component.translatable("message.basenexus.sd.started"), false);
         broadcastVoice(level, pos, 180.0D, "basenexus.sd.voice.arm");
     }
 
@@ -199,8 +195,7 @@ public final class SelfDestructSequence {
         if (sfx > 0.01F) {
             level.playSound(null, pos, BaseNexusMod.SELF_DESTRUCT_SOUND.get(), SoundSource.RECORDS, 4.0F * sfx, 1.0F);
         }
-        broadcast(level, pos, 180.0D,
-                "§4§l[АВТО-ЛИКВИДАЦИЯ]: §cЩИТ ПРОБИТ, HP ЯДРА < 1%! АКТИВИРОВАН ПРОТОКОЛ САМОЛИКВИДАЦИИ.", false);
+        broadcast(level, pos, 180.0D, Component.translatable("message.basenexus.sd.auto_started"), false);
         broadcastVoice(level, pos, 180.0D, "basenexus.sd.voice.arm");
     }
 
@@ -214,16 +209,14 @@ public final class SelfDestructSequence {
                 armed = false;
                 armedTimer = 0;
                 phase = Phase.IDLE;
-                player.displayClientMessage(Component.literal("§a[СИСТЕМА]: Взведение самоликвидации отменено."), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.sd.arm_cancelled"), true);
                 return true;
             }
-            player.displayClientMessage(Component.literal("§7[СИСТЕМА]: Самоликвидация не активна."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.sd.not_active"), true);
             return false;
         }
         if (ticksRemaining <= ABORT_LOCK_TICKS) {
-            player.sendSystemMessage(Component.literal(
-                    "§4[БЛОКИРОВКА]: §cТочка невозврата (T-15 сек) пройдена. Отмена невозможна!"
-            ));
+            player.sendSystemMessage(Component.translatable("message.basenexus.sd.point_of_no_return"));
             return false;
         }
         float elapsedFraction = getProgress();
@@ -248,9 +241,7 @@ public final class SelfDestructSequence {
         if (core != null) {
             core.applyPostAbortPenalties(level, elapsedFraction);
         }
-        broadcast(level, pos, 180.0D,
-                "§a§l[ОМЕГА-1]: §fПротокол самоликвидации прерван оператором §e" + player.getGameProfile().getName()
-                        + "§f. Зафиксированы повреждения стабилизаторов! Щит заблокирован на время остывания.", false);
+        broadcast(level, pos, 180.0D, Component.translatable("message.basenexus.sd.aborted", player.getGameProfile().getName()), false);
         broadcastVoice(level, pos, 180.0D, "basenexus.sd.voice.abort");
         return true;
     }
@@ -292,25 +283,21 @@ public final class SelfDestructSequence {
 
         // Localized RU/EN Voice + Chat Announcements at milestone timestamps
         if (ticksRemaining == 2400) {
-            broadcast(level, pos, 180.0D,
-                    "§4[ОМЕГА-1]: §cДО ДЕТОНАЦИИ §e2 МИНУТЫ§c. ЗАФИКСИРОВАН ТЕРМИЧЕСКИЙ ПЕРЕГРУЗ РЕАКТОРА.", false);
+            broadcast(level, pos, 180.0D, Component.translatable("message.basenexus.sd.t120"), false);
             broadcastVoice(level, pos, 180.0D, "basenexus.sd.voice.t120");
             applyScreenPulse(level, pos, 96.0D, 35, 0);
         } else if (ticksRemaining == 1800) {
-            broadcast(level, pos, 180.0D,
-                    "§4[СИСТЕМА]: §c90 СЕКУНД! НАЧАТ СТРУКТУРНЫЙ РАСПАД ЩИТА. ТЕМПЕРАТУРА ВОКРУГ ЯДРА КРИТИЧЕСКАЯ!", false);
+            broadcast(level, pos, 180.0D, Component.translatable("message.basenexus.sd.t90"), false);
             broadcastVoice(level, pos, 180.0D, "basenexus.sd.voice.t90");
             spawnLightning(level, cx + 6, cy, cz + 6);
             applyScreenPulse(level, pos, 96.0D, 45, 0);
         } else if (ticksRemaining == 1200) {
-            broadcast(level, pos, 180.0D,
-                    "§4§l[ОМЕГА-1]: §e60 СЕКУНД ДО ДЕТОНАЦИИ. §cЦЕЛОСТНОСТЬ ЩИТА < 50%. ЖМИТЕ §aОТМЕНА §cВ ТЕРМИНАЛЕ!", false);
+            broadcast(level, pos, 180.0D, Component.translatable("message.basenexus.sd.t60"), false);
             broadcastVoice(level, pos, 180.0D, "basenexus.sd.voice.t60");
             spawnLightning(level, cx - 5, cy, cz + 5);
             applyScreenPulse(level, pos, 110.0D, 60, 0);
         } else if (ticksRemaining == 600) {
-            broadcast(level, pos, 180.0D,
-                    "§4§l[КРИТИЧНО]: §c30 СЕКУНД! КУПОЛ РАЗРУШАЕТСЯ НА ФРАГМЕНТЫ. ПРИОРИТЕТ — ЭВАКУАЦИЯ!", false);
+            broadcast(level, pos, 180.0D, Component.translatable("message.basenexus.sd.t30"), false);
             broadcastVoice(level, pos, 180.0D, "basenexus.sd.voice.t30");
             spawnLightning(level, cx + 4, cy, cz - 5);
             spawnLightning(level, cx - 4, cy, cz - 4);
@@ -331,8 +318,7 @@ public final class SelfDestructSequence {
                 broadcastVoice(level, pos, 180.0D, "basenexus.sd.voice.diag_conduit_lava");
             }
         } else if (ticksRemaining == ABORT_LOCK_TICKS) {
-            broadcast(level, pos, 200.0D,
-                    "§4§l[БЛОКИРОВКА]: §cВНИМАНИЕ! ДО УНИЧТОЖЕНИЯ ЯДРА 15 СЕКУНД. ОТМЕНА ДЕТОНАЦИИ БОЛЬШЕ НЕВОЗМОЖНА!", false);
+            broadcast(level, pos, 200.0D, Component.translatable("message.basenexus.sd.t15"), false);
             broadcastVoice(level, pos, 200.0D, "basenexus.sd.voice.t15");
             applyScreenPulse(level, pos, 140.0D, 100, 1);
         } else if (ticksRemaining == SHIELD_SHATTER_TICKS) {
@@ -340,8 +326,7 @@ public final class SelfDestructSequence {
             double r = core.getShieldRadius();
             broadcastShieldBreach(level, pos, (float) r, 0xFF5522, true);
             core.setShieldFlicker(false);
-            broadcast(level, pos, 200.0D,
-                    "§4§l[РАЗРУШЕНИЕ ЩИТА]: §c10 СЕКУНД! ЗАЩИТНЫЙ КУПОЛ ПОЛНОСТЬЮ РАЗРУШЕН!", false);
+            broadcast(level, pos, 200.0D, Component.translatable("message.basenexus.sd.t10"), false);
             broadcastVoice(level, pos, 200.0D, "basenexus.sd.voice.final_countdown");
             if (sfx > 0.01F) {
                 level.playSound(null, pos, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 3.0F * sfx, 0.55F);
@@ -440,7 +425,7 @@ public final class SelfDestructSequence {
         // Final 10-second live countdown
         if (ticksRemaining > 0 && ticksRemaining <= 200 && ticksRemaining % 20 == 0) {
             int sec = ticksRemaining / 20;
-            broadcast(level, pos, 200.0D, "§4§l[ДЕТОНАЦИЯ]: §eT - " + sec + " СЕК", true);
+            broadcast(level, pos, 200.0D, Component.translatable("message.basenexus.sd.countdown", sec), true);
             if (sfx > 0.01F) {
                 level.playSound(null, pos, SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.BLOCKS, 2.5F * sfx, 1.3F + (10 - sec) * 0.08F);
             }
@@ -493,8 +478,7 @@ public final class SelfDestructSequence {
                 ColdSweatCompat.applyOverheatWave(p, 1.0F);
             }
 
-            broadcast(level, pos, 220.0D,
-                    "§4§l[ЯДРО УНИЧТОЖЕНО]: §cЩИТ РАЗРУШЕН. РЕАКТОР ПЕРЕВЕДЁН В СОСТОЯНИЕ DESTROYED! ТРЕБУЕТСЯ РЕКОНСТРУКТОР ЯДРА.", false);
+            broadcast(level, pos, 220.0D, Component.translatable("message.basenexus.sd.destroyed"), false);
 
             CompoundTag huskSnapshot = core.saveWithoutMetadata(level.registryAccess());
             float immediateBlast = 4.0F + tierIdx * 1.6F;
@@ -598,12 +582,11 @@ public final class SelfDestructSequence {
         }
     }
 
-    private static void broadcast(ServerLevel level, BlockPos center, double radius, String msg, boolean actionBar) {
+    private static void broadcast(ServerLevel level, BlockPos center, double radius, Component msg, boolean actionBar) {
         AABB box = new AABB(center).inflate(radius);
         List<ServerPlayer> players = level.getEntitiesOfClass(ServerPlayer.class, box);
-        Component c = Component.literal(msg);
         for (ServerPlayer p : players) {
-            p.displayClientMessage(c, actionBar);
+            p.displayClientMessage(msg, actionBar);
         }
     }
 

@@ -32,19 +32,19 @@ public class CoreCoolingUnitItem extends NexusGeoBlockItem {
         BaseCoreBlockEntity core = BaseCoreRegistry.findNearestCore(level, placePos, 16.0D);
         if (core == null) {
             if (!level.isClientSide) {
-                player.displayClientMessage(Component.literal("§c[Узел охлаждения] Рядом нет Ядра базы!"), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.cooling.no_core"), true);
             }
             return InteractionResult.FAIL;
         }
         if (!core.isOwnerOrAlly(player.getUUID()) && !player.isCreative()) {
             if (!level.isClientSide) {
-                player.displayClientMessage(Component.literal("§c[Узел охлаждения] Вы не являетесь союзником этого Ядра!"), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.cooling.not_ally"), true);
             }
             return InteractionResult.FAIL;
         }
         if (!core.hasInstalledModule(BaseModuleItem.ModuleType.CRYO)) {
             if (!level.isClientSide) {
-                player.displayClientMessage(Component.literal("§c[Узел охлаждения] Установите Крио-модуль (CRYO) в Ядро для разблокировки!"), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.cooling.need_cryo"), true);
             }
             return InteractionResult.FAIL;
         }
@@ -57,7 +57,7 @@ public class CoreCoolingUnitItem extends NexusGeoBlockItem {
         int dy = Math.abs(placePos.getY() - cp.getY());
         if (dx > maxHoriz || dz > maxHoriz || dy > 2) {
             if (!level.isClientSide) {
-                player.displayClientMessage(Component.literal("§e[Узел охлаждения] Размещайте только в ближней зоне Ядра (≤ 3 блоков от края Ядра)!"), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.cooling.too_far"), true);
             }
             return InteractionResult.FAIL;
         }
@@ -70,7 +70,7 @@ public class CoreCoolingUnitItem extends NexusGeoBlockItem {
                 BlockPos check = placePos.relative(right, w).relative(back, d);
                 if (!level.getBlockState(check).canBeReplaced()) {
                     if (!level.isClientSide) {
-                        player.displayClientMessage(Component.literal("§c[Узел охлаждения] Недостаточно места для 3x1x2 узла!"), true);
+                        player.displayClientMessage(Component.translatable("message.basenexus.cooling.no_space"), true);
                     }
                     return InteractionResult.FAIL;
                 }
@@ -86,7 +86,7 @@ public class CoreCoolingUnitItem extends NexusGeoBlockItem {
                 unit.assembleMultiblock();
             }
             level.playSound(null, placePos, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.7F, 1.3F);
-            player.displayClientMessage(Component.literal("§b[Узел охлаждения] §aУстановлен бесплатно (залейте воду вёдрами или трубой Create)."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.cooling.placed"), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

@@ -155,7 +155,7 @@ public class ArkTurretEntity extends Mob {
         int pct = Mth.clamp(Math.round((lifeTicks * 100.0F) / Math.max(1, maxLifeTicks)), 0, 100);
         if (pct != lastDisplayedPct) {
             lastDisplayedPct = pct;
-            setCustomName(Component.literal("§bТурель «Ковчег» §7[" + pct + "%]"));
+            setCustomName(Component.translatable("entity.basenexus.ark_turret.hp", pct));
             setCustomNameVisible(false);
         }
 

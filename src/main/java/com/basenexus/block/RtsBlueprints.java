@@ -26,17 +26,17 @@ import java.util.List;
  */
 public final class RtsBlueprints {
     public enum MaterialPreset {
-        WOOD("Дерево", Blocks.OAK_PLANKS, Blocks.OAK_LOG, Blocks.STRIPPED_SPRUCE_LOG,
+        WOOD("Wood", Blocks.OAK_PLANKS, Blocks.OAK_LOG, Blocks.STRIPPED_SPRUCE_LOG,
                 Blocks.OAK_STAIRS, Blocks.OAK_SLAB, Blocks.OAK_FENCE, Blocks.SPRUCE_SLAB, 250.0F, null),
-        STONE("Камень", Blocks.STONE_BRICKS, Blocks.CHISELED_STONE_BRICKS, Blocks.POLISHED_ANDESITE,
+        STONE("Stone", Blocks.STONE_BRICKS, Blocks.CHISELED_STONE_BRICKS, Blocks.POLISHED_ANDESITE,
                 Blocks.STONE_BRICK_STAIRS, Blocks.STONE_BRICK_SLAB, Blocks.STONE_BRICK_WALL, Blocks.SMOOTH_STONE_SLAB, 500.0F, null),
-        DEEPSLATE("Сланец", Blocks.DEEPSLATE_BRICKS, Blocks.POLISHED_DEEPSLATE, Blocks.DEEPSLATE_TILES,
+        DEEPSLATE("Deepslate", Blocks.DEEPSLATE_BRICKS, Blocks.POLISHED_DEEPSLATE, Blocks.DEEPSLATE_TILES,
                 Blocks.DEEPSLATE_BRICK_STAIRS, Blocks.DEEPSLATE_BRICK_SLAB, Blocks.DEEPSLATE_BRICK_WALL, Blocks.DEEPSLATE_TILE_SLAB, 900.0F, null),
-        IRON("Железо", Blocks.IRON_BLOCK, Blocks.CUT_COPPER, Blocks.POLISHED_BLACKSTONE_BRICKS,
+        IRON("Iron", Blocks.IRON_BLOCK, Blocks.CUT_COPPER, Blocks.POLISHED_BLACKSTONE_BRICKS,
                 Blocks.CUT_COPPER_STAIRS, Blocks.CUT_COPPER_SLAB, Blocks.POLISHED_BLACKSTONE_BRICK_WALL, Blocks.WAXED_CUT_COPPER_SLAB, 1500.0F, null),
-        REINFORCED("Броня", Blocks.OBSIDIAN, Blocks.REINFORCED_DEEPSLATE, Blocks.POLISHED_BLACKSTONE_BRICKS,
+        REINFORCED("Armor", Blocks.OBSIDIAN, Blocks.REINFORCED_DEEPSLATE, Blocks.POLISHED_BLACKSTONE_BRICKS,
                 Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Blocks.POLISHED_BLACKSTONE_BRICK_SLAB, Blocks.POLISHED_BLACKSTONE_BRICK_WALL, Blocks.BLACKSTONE_SLAB, 2500.0F, null),
-        TFMG_STEEL("Сталь TFMG", Blocks.SMOOTH_STONE, Blocks.IRON_BLOCK, Blocks.POLISHED_DEEPSLATE,
+        TFMG_STEEL("TFMG Steel", Blocks.SMOOTH_STONE, Blocks.IRON_BLOCK, Blocks.POLISHED_DEEPSLATE,
                 Blocks.POLISHED_DEEPSLATE_STAIRS, Blocks.POLISHED_DEEPSLATE_SLAB, Blocks.POLISHED_DEEPSLATE_WALL, Blocks.SMOOTH_STONE_SLAB, 2200.0F,
                 new String[]{
                         "tfmg:rebar_concrete",
@@ -107,11 +107,11 @@ public final class RtsBlueprints {
     }
 
     public enum Category {
-        FORTIFICATIONS("Оборона"),
-        TURRETS("Турели/Арт"),
-        AIRLOCKS("Шлюзы"),
-        INFRASTRUCTURE("База"),
-        CORRIDORS("Коридоры");
+        FORTIFICATIONS("Defense"),
+        TURRETS("Turrets/Arty"),
+        AIRLOCKS("Airlocks"),
+        INFRASTRUCTURE("Base"),
+        CORRIDORS("Corridors");
 
         public final String label;
         Category(String label) { this.label = label; }
@@ -154,42 +154,42 @@ public final class RtsBlueprints {
 
     public static final List<BlueprintDef> ALL = List.of(
             // 1. Fortifications (5)
-            new BlueprintDef(0, Category.FORTIFICATIONS, "Стена 5x4", "Сегмент стены с фундаментом, карнизом и зубцами", false),
-            new BlueprintDef(1, Category.FORTIFICATIONS, "Угол 5x4", "Угловой стык периметра 90° со ступенями", false),
-            new BlueprintDef(2, Category.FORTIFICATIONS, "Т-узел 5x4", "Т-образное разветвление стены с балками", false),
-            new BlueprintDef(3, Category.FORTIFICATIONS, "Бастион 5x5", "Укреплённая огневая площадка со ступеньками и парапетом", false),
-            new BlueprintDef(4, Category.FORTIFICATIONS, "Баррикада 7x2", "Линия сдерживания орды со шпалами и скосами", false),
+            new BlueprintDef(0, Category.FORTIFICATIONS, "Wall 5x4", "Wall segment with foundation, cornice & battlements", false),
+            new BlueprintDef(1, Category.FORTIFICATIONS, "Corner 5x4", "90-degree perimeter corner with steps", false),
+            new BlueprintDef(2, Category.FORTIFICATIONS, "T-Junction 5x4", "T-shaped wall split with support beams", false),
+            new BlueprintDef(3, Category.FORTIFICATIONS, "Bastion 5x5", "Reinforced firing deck with stairs & parapet", false),
+            new BlueprintDef(4, Category.FORTIFICATIONS, "Barricade 7x2", "Anti-horde line with sleepers & slopes", false),
 
             // 2. Turrets & Artillery (6)
-            new BlueprintDef(5, Category.TURRETS, "Вышка TaCZ", "Башня с Пьедесталом, балками, карнизом и сундуком патронов", true),
-            new BlueprintDef(6, Category.TURRETS, "ПВО-вышка 5x6", "Высокая двойная платформа с Пьедесталами и кабелями", true),
-            new BlueprintDef(7, Category.TURRETS, "Арт-пост CBC", "Платформа 5x3 для Create Big Cannons со ступенями", true),
-            new BlueprintDef(8, Category.TURRETS, "Дозорная 3x5", "Сторожевая башня с профильной крышей и входом", false),
-            new BlueprintDef(24, Category.TURRETS, "Огневой бастион 7x6", "Укреплённая батарея с 2 пьедесталами TaCZ, боекомплектом и складом", true),
-            new BlueprintDef(26, Category.TURRETS, "Вышка радара 5x9", "Высокая решётчатая башня наблюдения с радаром и телеметрией", true),
+            new BlueprintDef(5, Category.TURRETS, "TaCZ Tower", "Tower with pedestal, beams, cornice & ammo chest", true),
+            new BlueprintDef(6, Category.TURRETS, "AA Tower 5x6", "Tall dual platform with pedestals & cables", true),
+            new BlueprintDef(7, Category.TURRETS, "CBC Arty Post", "5x3 Create Big Cannons deck with stairs", true),
+            new BlueprintDef(8, Category.TURRETS, "Watchtower 3x5", "Guard tower with pitched roof & doorway", false),
+            new BlueprintDef(24, Category.TURRETS, "Fire Bastion 7x6", "Fortified battery w/ 2 TaCZ pedestals, ammo & depot", true),
+            new BlueprintDef(26, Category.TURRETS, "Radar Tower 5x9", "Tall lattice observation tower w/ radar & telemetry", true),
 
             // 3. Airlocks & Bunkers (5)
-            new BlueprintDef(9, Category.AIRLOCKS, "Шлюз-ворота", "Пропускная арка с Воротами щита и карнизом", true),
-            new BlueprintDef(10, Category.AIRLOCKS, "Био-камера", "Карантинный шлюз 5x4 от Spore с профильной крышей", true),
-            new BlueprintDef(11, Category.AIRLOCKS, "Бункер-ДОТ", "Укреплённый бункер 5x4 с бойницами и скатной крышей", false),
-            new BlueprintDef(19, Category.AIRLOCKS, "Склад-бункер", "Бронированный склад 7x4 с балками и профильной крышей", false),
-            new BlueprintDef(23, Category.AIRLOCKS, "Декон-шлюз 7x5", "Карантинный шлюз обеззараживания с воротами и смотровой камерой", true),
+            new BlueprintDef(9, Category.AIRLOCKS, "Shield Airlock", "Checkpoint arch w/ Shield Gate & cornice", true),
+            new BlueprintDef(10, Category.AIRLOCKS, "Bio-Chamber", "5x4 Spore quarantine airlock w/ pitched roof", true),
+            new BlueprintDef(11, Category.AIRLOCKS, "Pillbox 5x4", "Reinforced 5x4 bunker w/ embrasures & sloped roof", false),
+            new BlueprintDef(19, Category.AIRLOCKS, "Storage Bunker", "Armored 7x4 vault w/ beams & pitched roof", false),
+            new BlueprintDef(23, Category.AIRLOCKS, "Decon Airlock 7x5", "Decontamination lock w/ gates & observation bay", true),
 
             // 4. Base Infrastructure (9)
-            new BlueprintDef(12, Category.INFRASTRUCTURE, "Ангар дронов", "Посадочная площадка 5x2 с аппарелью и Ангаром", true),
-            new BlueprintDef(13, Category.INFRASTRUCTURE, "Складской узел", "Склад снабжения + 4 сундука на усиленном подиуме", false),
-            new BlueprintDef(14, Category.INFRASTRUCTURE, "Подстанция", "Накопитель + кабели под кинетику Create", true),
-            new BlueprintDef(15, Category.INFRASTRUCTURE, "Платформа Радара", "Постамент 5x2 со ступенями и Сенсорным радаром", true),
-            new BlueprintDef(20, Category.INFRASTRUCTURE, "Узел ЛЭП", "Воздушная опора ЛЭП + распредщит кабелей", true),
-            new BlueprintDef(21, Category.INFRASTRUCTURE, "Кабель-шахта", "Подземный люк-распределитель энергокабелей", true),
-            new BlueprintDef(22, Category.INFRASTRUCTURE, "Реакторная подстанция 7x5", "Энергокомплекс с 4 накопителями, коллектором и шиной кабелей", true),
-            new BlueprintDef(25, Category.INFRASTRUCTURE, "Передовой ангар 9x7", "Крытый ангар дронов с аппарелью, складом и посадочной полосой", true),
-            new BlueprintDef(27, Category.INFRASTRUCTURE, "Транспортный терминал 5x5", "Платформа телепорта аванпоста с конденсатором и навесом", true),
+            new BlueprintDef(12, Category.INFRASTRUCTURE, "Drone Hangar", "5x2 landing pad w/ ramp & Hangar bay", true),
+            new BlueprintDef(13, Category.INFRASTRUCTURE, "Supply Hub", "Supply Depot + 4 chests on reinforced plinth", false),
+            new BlueprintDef(14, Category.INFRASTRUCTURE, "Substation", "Capacitor + cables for Create kinetics", true),
+            new BlueprintDef(15, Category.INFRASTRUCTURE, "Radar Pad", "5x2 pedestal w/ stairs & Sensor Radar", true),
+            new BlueprintDef(20, Category.INFRASTRUCTURE, "Power Relay Node", "Overhead relay pole + cable junction", true),
+            new BlueprintDef(21, Category.INFRASTRUCTURE, "Cable Shaft", "Underground energy cable manifold hatch", true),
+            new BlueprintDef(22, Category.INFRASTRUCTURE, "Reactor Substation 7x5", "Power complex w/ 4 capacitors, collector & bus", true),
+            new BlueprintDef(25, Category.INFRASTRUCTURE, "Forward Hangar 9x7", "Covered drone bay w/ ramp, depot & landing strip", true),
+            new BlueprintDef(27, Category.INFRASTRUCTURE, "Transit Terminal 5x5", "Outpost teleporter pad w/ capacitor & canopy", true),
 
             // 5. Modular Corridors (3)
-            new BlueprintDef(16, Category.CORRIDORS, "Коридор 5x4", "Герметичный тоннель с балками и профильной крышей", false),
-            new BlueprintDef(17, Category.CORRIDORS, "Поворот 5x4", "Угловой герметичный коридор 90° со сводом", false),
-            new BlueprintDef(18, Category.CORRIDORS, "Перекрёсток", "Четырёхсторонний узел коридоров 5x4 с куполом", false)
+            new BlueprintDef(16, Category.CORRIDORS, "Corridor 5x4", "Sealed tunnel w/ beams & pitched roof", false),
+            new BlueprintDef(17, Category.CORRIDORS, "Corner Corridor 5x4", "90-degree sealed arched corridor", false),
+            new BlueprintDef(18, Category.CORRIDORS, "Crossroads", "Four-way 5x4 corridor hub w/ dome", false)
     );
 
     private RtsBlueprints() {}

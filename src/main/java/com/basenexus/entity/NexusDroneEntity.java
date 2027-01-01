@@ -289,19 +289,19 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
             evacPassengers.remove(passenger.getUUID());
             if (getPassengers().size() > 1) {
                 if (passenger instanceof Player p) {
-                    p.displayClientMessage(Component.literal("§c[Дрон «Ковчег»]: §eЭкстренный сброс! Вы покинули эвакуацию."), true);
+                    p.displayClientMessage(Component.translatable("message.basenexus.drone.abort_self"), true);
                 }
                 return true;
             }
             if (passenger instanceof Player p) {
-                p.displayClientMessage(Component.literal("§c[Дрон «Ковчег»]: §eЭкстренный сброс! Эвакуация прервана."), true);
+                p.displayClientMessage(Component.translatable("message.basenexus.drone.abort_other"), true);
             }
             abortArkEvac();
             return true;
         }
         lastShiftAttemptTick = now;
         if (passenger instanceof Player p) {
-            p.displayClientMessage(Component.literal("§e[Дрон «Ковчег»]: Нажмите Shift ещё раз в течение 1 сек для экстренного сброса!"), true);
+            p.displayClientMessage(Component.translatable("message.basenexus.drone.abort_confirm"), true);
         }
         return false;
     }
@@ -350,7 +350,7 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
                 BaseCoreBlockEntity homeCore = (homeCorePos != BlockPos.ZERO && sl.isLoaded(homeCorePos)
                         && sl.getBlockEntity(homeCorePos) instanceof BaseCoreBlockEntity c) ? c : null;
                 if (homeCore != null && !homeCore.isOwnerOrAlly(player.getUUID())) {
-                    player.displayClientMessage(Component.literal("§c[Дрон «Ковчег»]: Доступ разрешён только союзникам Ядра!"), true);
+                    player.displayClientMessage(Component.translatable("message.basenexus.drone.access_denied"), true);
                     return InteractionResult.FAIL;
                 }
                 attachArkPassenger(sl, player);
@@ -368,8 +368,7 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
                 evacPassengers.add(player.getUUID());
             }
             sl.playSound(null, blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.NEUTRAL, 1.0F, 1.2F);
-            player.displayClientMessage(Component.literal(
-                    "§b[Дрон «Ковчег»]: §aВы пристёгнуты к эвакуационному тросу! (" + getPassengers().size() + "/2)"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.drone.harnessed", getPassengers().size()), true);
         }
     }
 
@@ -386,7 +385,7 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
         if (!drones.isEmpty() && !player.isPassenger()) {
             NexusDroneEntity drone = drones.get(0);
             player.startRiding(drone, true);
-            player.displayClientMessage(Component.literal("§b[Дрон «Ковчег»]: §aСоединение восстановлено — продолжаем эвакуацию!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.drone.reconnected"), true);
         }
     }
 
@@ -626,7 +625,7 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
                     target.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 120, 1, false, true));
                     target.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 80, 1, false, true));
                     sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, safeX, safeY + 1.0D, safeZ, 18, 0.5, 0.8, 0.5, 0.15);
-                    target.displayClientMessage(Component.literal("§b[Дрон-Эвакуатор]: §aВы доставлены в безопасную зону Ядра!"), true);
+                    target.displayClientMessage(Component.translatable("message.basenexus.drone.delivered_evac"), true);
                     evacCooldown = 200;
                 }
                 return;
@@ -739,8 +738,7 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
                 double dist3d = Math.sqrt(distanceToSqr(bx, evacBeaconPos.getY() + 3.4D, bz));
                 int minRemTicks = Math.max(0, 200 - evacStateTicks);
                 int etaSec = Math.max(1, Math.max((minRemTicks + 19) / 20, (int) Math.ceil(dist3d / 18.0D)));
-                Component hudMsg = Component.literal(
-                        "§b[Ковчег] §fПодлёт дрона: §eETA " + etaSec + "с §7| §fДистанция: §b" + Math.round(dist3d) + "м");
+                Component hudMsg = Component.translatable("message.basenexus.drone.eta", etaSec, Math.round(dist3d));
                 if (target != null) {
                     target.displayClientMessage(hudMsg, true);
                 }
@@ -812,8 +810,7 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
 
             if (evacStateTicks % 20 == 1) {
                 int holdRem = Math.max(1, (200 - evacStateTicks + 19) / 20);
-                Component holdMsg = Component.literal(
-                        "§b[Ковчег] §fУдержание зоны высадки: §e" + holdRem + "с §7| §fНа борту: §a" + getPassengers().size() + "/2");
+                Component holdMsg = Component.translatable("message.basenexus.drone.lz_hold", holdRem, getPassengers().size());
                 for (Entity passenger : getPassengers()) {
                     if (passenger instanceof Player p) {
                         p.displayClientMessage(holdMsg, true);
@@ -831,7 +828,7 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
                 for (Entity passenger : getPassengers()) {
                     if (passenger instanceof Player p) {
                         evacPassengers.add(p.getUUID());
-                        p.displayClientMessage(Component.literal("§b[Дрон «Ковчег»]: §aОтрыв! Тактический подрыв маяка — полёт к Ядру Базы!"), true);
+                        p.displayClientMessage(Component.translatable("message.basenexus.drone.liftoff"), true);
                     }
                 }
                 sl.playSound(null, blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.NEUTRAL, 1.0F, 1.25F);
@@ -842,7 +839,7 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
                 evacStateTicks = 0;
             } else if (evacStateTicks >= 200) {
                 if (target != null) {
-                    target.displayClientMessage(Component.literal("§e[Дрон «Ковчег»]: Пилоты не прибыли на точку эвакуации. Отмена эвакуации."), true);
+                    target.displayClientMessage(Component.translatable("message.basenexus.drone.timeout"), true);
                 }
                 abortArkEvac();
                 if (arkTempSpawned) {
@@ -920,7 +917,7 @@ public class NexusDroneEntity extends PathfinderMob implements GeoEntity {
                     p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 140, 1, false, true));
                     p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 1, false, true));
                     p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 40, 0, false, false));
-                    p.displayClientMessage(Component.literal("§b[Дрон «Ковчег»]: §aВы успешно доставлены на базу!"), true);
+                    p.displayClientMessage(Component.translatable("message.basenexus.drone.delivered_base"), true);
                     if (p instanceof ServerPlayer sp) {
                         com.basenexus.event.NexusAdvancements.grant(sp, "ark_evac");
                     }

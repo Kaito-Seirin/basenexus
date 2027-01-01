@@ -149,7 +149,7 @@ public class DroneHangarBlockEntity extends BlockEntity implements GeoBlockEntit
                     target.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 1, false, true));
                     sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, target.getX(), target.getY() + 1.0D, target.getZ(), 24, 0.6, 0.8, 0.6, 0.15);
                     sl.playSound(null, target.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.2F, 1.35F);
-                    target.displayClientMessage(Component.literal("§d[SOS Эвакуация] §aДрон-Эвакуатор из Ангара T3 доставил вас к Ядру!"), true);
+                    target.displayClientMessage(Component.translatable("message.basenexus.hangar.sos_delivered"), true);
                     return true;
                 }
             }
@@ -222,7 +222,7 @@ public class DroneHangarBlockEntity extends BlockEntity implements GeoBlockEntit
         if (!(level instanceof ServerLevel sl)) return false;
         BaseCoreBlockEntity core = BaseCoreRegistry.findNearestCore(sl, worldPosition, 96.0D);
         if (core != null && !core.isOwnerOrAlly(player.getUUID()) && !player.isCreative()) {
-            player.displayClientMessage(Component.literal("§cНет прав доступа к Ангару этого Ядра!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.hangar.no_access_core"), true);
             return true;
         }
 
@@ -230,18 +230,18 @@ public class DroneHangarBlockEntity extends BlockEntity implements GeoBlockEntit
         if (stack.getItem() instanceof CoreUpgraderItem upg) {
             int nextTier = hangarTier + 1;
             if (hangarTier >= 3) {
-                player.displayClientMessage(Component.literal("§e[Ангар дронов] Максимальный тир T3 уже достигнут!"), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.hangar.max_tier"), true);
                 return true;
             }
             if (upg.getTargetTier() != nextTier) {
-                player.displayClientMessage(Component.literal("§e[Ангар дронов] Нужен Апгрейдер Ядра T" + nextTier + " для улучшения Ангара."), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.hangar.need_upgrader", nextTier), true);
                 return true;
             }
             hangarTier = nextTier;
             if (!player.isCreative()) stack.shrink(1);
             sl.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.25F);
             sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, worldPosition.getX() + 0.5, worldPosition.getY() + 1.5, worldPosition.getZ() + 0.5, 24, 1.0, 0.8, 1.0, 0.1);
-            player.displayClientMessage(Component.literal("§b[Ангар дронов] §aУлучшен до Тира T" + hangarTier + " (слотов: " + getMaxSlots() + ")!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.hangar.upgraded", hangarTier, getMaxSlots()), true);
             markAndSync();
             return true;
         }
@@ -249,8 +249,7 @@ public class DroneHangarBlockEntity extends BlockEntity implements GeoBlockEntit
         // 2. Dock a physical DroneCoreItem into the Hangar
         if (stack.getItem() instanceof DroneCoreItem dc) {
             if (hangarTier < dc.getRequiredHangarTier()) {
-                player.displayClientMessage(Component.literal("§c[Ангар дронов] Для роли " + dc.getRole().name()
-                        + " требуется Ангар Тира T" + dc.getRequiredHangarTier() + "!"), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.hangar.role_tier", dc.getRole().name(), dc.getRequiredHangarTier()), true);
                 return true;
             }
             for (int i = 0; i < getMaxSlots(); i++) {
@@ -259,12 +258,12 @@ public class DroneHangarBlockEntity extends BlockEntity implements GeoBlockEntit
                     if (!player.isCreative()) stack.shrink(1);
                     spawnDroneForSlot(sl, i, dc.getRole(), core);
                     sl.playSound(null, worldPosition, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.65F, 1.4F);
-                    player.displayClientMessage(Component.literal("§b[Ангар T" + hangarTier + "] §aУстановлен и запущен дрон: §e" + dc.getRole().name()), true);
+                    player.displayClientMessage(Component.translatable("message.basenexus.hangar.docked", hangarTier, dc.getRole().name()), true);
                     markAndSync();
                     return true;
                 }
             }
-            player.displayClientMessage(Component.literal("§e[Ангар T" + hangarTier + "] Все слоты заняты (" + getMaxSlots() + "/" + getMaxSlots() + ")!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.hangar.full", hangarTier, getMaxSlots(), getMaxSlots()), true);
             return true;
         }
 
@@ -275,7 +274,7 @@ public class DroneHangarBlockEntity extends BlockEntity implements GeoBlockEntit
         if (!(level instanceof ServerLevel sl)) return;
         BaseCoreBlockEntity core = BaseCoreRegistry.findNearestCore(sl, worldPosition, 96.0D);
         if (core != null && !core.isOwnerOrAlly(player.getUUID()) && !player.isCreative()) {
-            player.displayClientMessage(Component.literal("§cНет прав доступа к Ангару!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.hangar.no_access"), true);
             return;
         }
 
@@ -293,12 +292,12 @@ public class DroneHangarBlockEntity extends BlockEntity implements GeoBlockEntit
                     if (!player.getInventory().add(taken)) {
                         player.drop(taken, false);
                     }
-                    player.displayClientMessage(Component.literal("§b[Ангар T" + hangarTier + "] §eОтозван и извлечён корпус дрона."), true);
+                    player.displayClientMessage(Component.translatable("message.basenexus.hangar.recalled", hangarTier), true);
                     markAndSync();
                     return;
                 }
             }
-            player.displayClientMessage(Component.literal("§7[Ангар T" + hangarTier + "] В ангаре нет дронов."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.hangar.empty", hangarTier), true);
             return;
         }
 
@@ -314,10 +313,8 @@ public class DroneHangarBlockEntity extends BlockEntity implements GeoBlockEntit
                 ensureDroneAlive(sl, i, dc.getRole(), core);
             }
         }
-        player.displayClientMessage(Component.literal(
-                "§b[Ангар дронов T" + hangarTier + "] §fСлоты: §e" + docked + "/" + getMaxSlots()
-                        + (docked > 0 ? " §7[" + roles + "]" : " §7(ПКМ корпусом дрона для установки; Shift+ПКМ извлечь)")
-        ), true);
+        Component tail = docked > 0 ? Component.literal(" §7[" + roles + "]") : Component.translatable("message.basenexus.hangar.status_hint");
+        player.displayClientMessage(Component.translatable("message.basenexus.hangar.status", hangarTier, docked, getMaxSlots(), tail), true);
     }
 
     private void ensureDroneAlive(ServerLevel sl, int slot, NexusDroneEntity.Role role, @Nullable BaseCoreBlockEntity core) {

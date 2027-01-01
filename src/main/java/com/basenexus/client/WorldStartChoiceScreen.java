@@ -31,6 +31,7 @@ public class WorldStartChoiceScreen extends Screen {
 
     private final String defaultCallsign;
     private boolean coopMode = false;
+    private boolean renderingBody = false;
     private int left;
     private int top;
     private EditBox callsignBox;
@@ -100,14 +101,14 @@ public class WorldStartChoiceScreen extends Screen {
 
     private String detectVoiceBadge(String raw) {
         String low = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
-        if (low.contains("kaito") || low.contains("кайто")) return "KAITO";
-        if (low.contains("nikita") || low.contains("никит")) return "NIKITA";
+        if (low.contains("kaito") || low.contains("\u043a\u0430\u0439\u0442\u043e")) return "KAITO";
+        if (low.contains("nikita") || low.contains("\u043d\u0438\u043a\u0438\u0442")) return "NIKITA";
         return "SPECIALIST";
     }
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        // Override MC 1.21.1 Screen.renderBackground to prevent Gaussian blur from obscuring panels/text.
+        if (renderingBody) return; // Prevent MC 1.21.1 super.render() from painting over panel/text.
         g.fill(0, 0, this.width, this.height, NexusUiKit.BG_BACKDROP);
     }
 
@@ -141,7 +142,12 @@ public class WorldStartChoiceScreen extends Screen {
         g.drawWordWrap(this.font, Component.translatable("screen.basenexus.start.prologue_desc"),
                 left + 192, top + 126, 134, NexusUiKit.TEXT_SECONDARY);
 
-        super.render(g, mouseX, mouseY, partialTick);
+        renderingBody = true;
+        try {
+            super.render(g, mouseX, mouseY, partialTick);
+        } finally {
+            renderingBody = false;
+        }
     }
 
     @Override

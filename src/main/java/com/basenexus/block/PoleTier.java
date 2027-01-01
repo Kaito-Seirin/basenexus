@@ -4,9 +4,9 @@ package com.basenexus.block;
  * Tiers of overhead power poles / transmission towers in BaseNexus.
  */
 public enum PoleTier {
-    LV("power_pole_wooden", "Деревянная опора НН", 16.0D, 16_000, 1_500, 0, 4, 0, 4.75D, false),
-    MV("power_relay_pole", "Стальная опора СН", 32.0D, 64_000, 8_000, 0, 7, 0, 7.75D, false),
-    HV("hv_transmission_tower", "Вышка ЛЭП ВН", 64.0D, 256_000, 32_000, 1, 13, 1, 13.5D, true);
+    LV("power_pole_wooden", "block.basenexus.power_pole_wooden", 16.0D, 16_000, 1_500, 0, 4, 0, 4.75D, false),
+    MV("power_relay_pole", "block.basenexus.power_relay_pole", 32.0D, 64_000, 8_000, 0, 7, 0, 7.75D, false),
+    HV("hv_transmission_tower", "block.basenexus.hv_transmission_tower", 64.0D, 256_000, 32_000, 1, 13, 1, 13.5D, true);
 
     public final String id;
     public final String defaultDisplayName;

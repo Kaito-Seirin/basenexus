@@ -284,9 +284,9 @@ public class SporeVivariumBlockEntity extends BlockEntity implements GeoBlockEnt
 
         // Status readout
         if (hasSpecimen) {
-            String status = unpoweredTicks > 0
-                    ? "§cУТЕЧКА (" + Math.max(0, (BREACH_THRESHOLD_TICKS - unpoweredTicks) / 20) + "с)"
-                    : "§aСТАБИЛЬНО";
+            Component status = unpoweredTicks > 0
+                    ? Component.translatable("message.basenexus.vivarium.state_breach", Math.max(0, (BREACH_THRESHOLD_TICKS - unpoweredTicks) / 20))
+                    : Component.translatable("message.basenexus.vivarium.stable");
             sp.displayClientMessage(Component.translatable("message.basenexus.vivarium.status_full",
                     capturedName, bioData, storage.getEnergyStored(), MAX_ENERGY, status), true);
         } else {

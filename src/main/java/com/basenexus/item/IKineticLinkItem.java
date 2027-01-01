@@ -47,8 +47,7 @@ public interface IKineticLinkItem {
         if (!level.isClientSide) {
             writeLinkedCore(ctx.getItemInHand(), corePos);
             if (ctx.getPlayer() != null) {
-                ctx.getPlayer().displayClientMessage(Component.literal(
-                        "§aУзел привязан к Ядру [" + corePos.getX() + ", " + corePos.getY() + ", " + corePos.getZ() + "]"), true);
+                ctx.getPlayer().displayClientMessage(Component.translatable("message.basenexus.kinetic_link.bound", corePos.getX(), corePos.getY(), corePos.getZ()), true);
             }
         }
         return true;

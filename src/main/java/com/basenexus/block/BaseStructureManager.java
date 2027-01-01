@@ -94,9 +94,7 @@ public class BaseStructureManager extends SavedData {
 
         if (st.hp < st.maxHp * 0.5F && sl.getGameTime() % 40L == 0L) {
             for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, new AABB(st.origin).inflate(64.0D))) {
-                sp.displayClientMessage(Component.literal(
-                        "§e[Постройка «" + st.name + "»] §cПовреждена! HP: §f" + Math.round(st.hp) + "/" + Math.round(st.maxHp)
-                ), true);
+                sp.displayClientMessage(Component.translatable("message.basenexus.struct.damaged", st.name, Math.round(st.hp), Math.round(st.maxHp)), true);
             }
         }
         return true; // Absorbed damage while still standing
@@ -113,7 +111,7 @@ public class BaseStructureManager extends SavedData {
         sl.playSound(null, st.origin, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 1.4F, 0.75F);
         sl.sendParticles(ParticleTypes.EXPLOSION, st.origin.getX() + 0.5, st.origin.getY() + 1.5, st.origin.getZ() + 0.5, 6, 1.8, 1.5, 1.8, 0.05);
         for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, new AABB(st.origin).inflate(80.0D))) {
-            sp.displayClientMessage(Component.literal("§4[Постройка «" + st.name + "»] §cРАЗРУШЕНА!"), false);
+            sp.displayClientMessage(Component.translatable("message.basenexus.struct.destroyed", st.name), false);
         }
         setDirty();
     }

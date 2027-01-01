@@ -301,8 +301,8 @@ public class PrologueSavedData extends SavedData {
     public static String normalizeCallsignKey(String raw) {
         if (raw == null || raw.isBlank()) return "specialist";
         String low = raw.trim().toLowerCase(Locale.ROOT);
-        if (low.contains("kaito") || low.contains("кайто")) return "kaito";
-        if (low.contains("nikita") || low.contains("никит")) return "nikita";
+        if (low.contains("kaito") || low.contains("\u043a\u0430\u0439\u0442\u043e")) return "kaito";
+        if (low.contains("nikita") || low.contains("\u043d\u0438\u043a\u0438\u0442")) return "nikita";
         return "specialist";
     }
 

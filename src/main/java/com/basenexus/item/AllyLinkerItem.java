@@ -43,7 +43,7 @@ public class AllyLinkerItem extends Item implements GeoItem {
             tag.putUUID("LinkedPlayer", targetPlayer.getUUID());
             tag.putString("LinkedName", targetPlayer.getName().getString());
             stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
-            player.displayClientMessage(Component.literal("§b[Линкер] §fВыбран игрок: §a" + targetPlayer.getName().getString() + " §7(ПКМ по Ядру чтобы добавить/убрать)"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.linker.selected", targetPlayer.getName().getString()), true);
         }
         return InteractionResult.sidedSuccess(player.level().isClientSide);
     }
@@ -58,7 +58,7 @@ public class AllyLinkerItem extends Item implements GeoItem {
 
         if (!level.isClientSide) {
             if (!core.isOwnerOrAlly(player.getUUID())) {
-                player.displayClientMessage(Component.literal("§cНет прав доступа к этому Ядру!"), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.linker.no_access"), true);
                 return InteractionResult.FAIL;
             }
             CompoundTag tag = ctx.getItemInHand().getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
@@ -66,11 +66,9 @@ public class AllyLinkerItem extends Item implements GeoItem {
                 UUID targetId = tag.getUUID("LinkedPlayer");
                 String name = tag.getString("LinkedName");
                 boolean added = core.toggleAlly(targetId);
-                player.displayClientMessage(Component.literal(added
-                        ? "§a[Линкер] Союзник добавлен: §f" + name
-                        : "§e[Линкер] Союзник удалён: §f" + name), true);
+                player.displayClientMessage(Component.translatable(added ? "message.basenexus.linker.added" : "message.basenexus.linker.removed", name), true);
             } else {
-                player.displayClientMessage(Component.literal("§7Сначала кликните ПКМ по игроку, затем по Ядру."), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.linker.select_first"), true);
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
@@ -80,9 +78,9 @@ public class AllyLinkerItem extends Item implements GeoItem {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         if (tag.contains("LinkedName")) {
-            tooltip.add(Component.literal("Выбран: " + tag.getString("LinkedName")).withStyle(ChatFormatting.GREEN));
+            tooltip.add(Component.translatable("tooltip.basenexus.linker.selected", tag.getString("LinkedName")).withStyle(ChatFormatting.GREEN));
         } else {
-            tooltip.add(Component.literal("ПКМ по игроку, затем по Ядру").withStyle(ChatFormatting.GRAY));
+            tooltip.add(Component.translatable("tooltip.basenexus.linker.hint").withStyle(ChatFormatting.GRAY));
         }
     }
 }

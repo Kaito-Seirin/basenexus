@@ -40,7 +40,7 @@ public class ControlTerminalBlockEntity extends BlockEntity implements GeoBlockE
     public void handleTerminalAction(ServerPlayer sp, int actionId) {
         BaseCoreBlockEntity core = findLinkedCore();
         if (core == null) {
-            sp.displayClientMessage(Component.literal("§c[Терминал] Ядро не найдено в радиусе 5 блоков!"), true);
+            sp.displayClientMessage(Component.translatable("message.basenexus.terminal.no_core"), true);
             return;
         }
         handleCoreAction(sp, core, actionId);
@@ -48,14 +48,14 @@ public class ControlTerminalBlockEntity extends BlockEntity implements GeoBlockE
 
     public static void handleCoreAction(ServerPlayer sp, BaseCoreBlockEntity core, int actionId) {
         if (!core.isOwnerOrAlly(sp.getUUID()) && !sp.isCreative()) {
-            sp.displayClientMessage(Component.literal("§cДоступ запрещён: вы не союзник этого Ядра!"), true);
+            sp.displayClientMessage(Component.translatable("message.basenexus.terminal.not_ally"), true);
             return;
         }
 
         switch (actionId) {
-            case 1 -> { core.setShieldShapeMode(0); sp.displayClientMessage(Component.literal("§b[Терминал] Режим щита: §fСфера"), true); }
-            case 2 -> { core.setShieldShapeMode(1); sp.displayClientMessage(Component.literal("§b[Терминал] Режим щита: §fКуб"), true); }
-            case 3 -> { core.setShieldShapeMode(2); sp.displayClientMessage(Component.literal("§b[Терминал] Режим щита: §fКонтур"), true); }
+            case 1 -> { core.setShieldShapeMode(0); sp.displayClientMessage(Component.translatable("message.basenexus.terminal.mode_sphere"), true); }
+            case 2 -> { core.setShieldShapeMode(1); sp.displayClientMessage(Component.translatable("message.basenexus.terminal.mode_cube"), true); }
+            case 3 -> { core.setShieldShapeMode(2); sp.displayClientMessage(Component.translatable("message.basenexus.terminal.mode_contour"), true); }
             case 5 -> setAllLinkedGates(sp, core, true, false);
             case 6 -> setAllLinkedGates(sp, core, false, false);
             case 7 -> setAllLinkedGates(sp, core, false, true);
@@ -65,19 +65,17 @@ public class ControlTerminalBlockEntity extends BlockEntity implements GeoBlockE
                 if (sp.level() instanceof ServerLevel sl) {
                     int moved = core.expelNonAllies(sl);
                     core.sendTerminalSync(sp);
-                    sp.displayClientMessage(Component.literal("§b[Периметр] §fВыброшено врагов из купола: §e" + moved), true);
+                    sp.displayClientMessage(Component.translatable("message.basenexus.terminal.expelled", moved), true);
                 }
             }
             case 12 -> core.sendTerminalSync(sp); // Refresh tactical radar
-            case 15 -> sp.displayClientMessage(Component.literal("§c[Терминал] Ручной ремонт отключён — используйте Ремкомплект Ядра или модуль Нано-ремонта."), true);
+            case 15 -> sp.displayClientMessage(Component.translatable("message.basenexus.terminal.manual_repair_off"), true);
             case 16 -> {
                 core.setSiegeMode(!core.isSiegeMode());
                 if (core.isSiegeMode()) {
-                    sp.displayClientMessage(Component.literal(core.isOverdriveSiege()
-                            ? "§c[Осада: Овердрайв] §aВКЛ (+50% щит, +80% реген, +40% турели, нагрев реактора!)"
-                            : "§6[Осадный режим] §aВКЛ (+35% броня щита, -50% реген, +45% FE, шлюзы и пром. контур заблокированы)"), true);
+                    sp.displayClientMessage(Component.translatable(core.isOverdriveSiege() ? "message.basenexus.terminal.siege_overdrive" : "message.basenexus.terminal.siege_on"), true);
                 } else {
-                    sp.displayClientMessage(Component.literal("§6[Осадный режим] §7ВЫКЛ"), true);
+                    sp.displayClientMessage(Component.translatable("message.basenexus.terminal.siege_off"), true);
                 }
             }
             case 17 -> {
@@ -90,7 +88,7 @@ public class ControlTerminalBlockEntity extends BlockEntity implements GeoBlockE
                 if (sp.level() instanceof ServerLevel sl) {
                     boolean rescued = com.basenexus.block.DroneHangarBlockEntity.dispatchSosEvacuator(sl, core, sp);
                     if (!rescued) {
-                        sp.displayClientMessage(Component.literal("§e[SOS] Нет активного Ангара T3 с дроном-Эвакуатором!"), true);
+                        sp.displayClientMessage(Component.translatable("message.basenexus.terminal.sos_no_hangar"), true);
                     }
                 }
             }
@@ -107,9 +105,7 @@ public class ControlTerminalBlockEntity extends BlockEntity implements GeoBlockE
             case 55 -> core.flipBreaker(2, sp);
             case 56 -> {
                 core.setSilentRunningActive(!core.isSilentRunningActive());
-                sp.displayClientMessage(Component.literal(core.isSilentRunningActive()
-                        ? "§b[Тихий ход] §aВКЛ (снижена сигнатура щита, -20% реген щита)"
-                        : "§b[Тихий ход] §7ВЫКЛ"), true);
+                sp.displayClientMessage(Component.translatable(core.isSilentRunningActive() ? "message.basenexus.terminal.silent_on" : "message.basenexus.terminal.silent_off"), true);
             }
             default -> {
                 BaseModuleItem.ModuleType[] types = BaseModuleItem.ModuleType.values();
@@ -130,8 +126,8 @@ public class ControlTerminalBlockEntity extends BlockEntity implements GeoBlockE
                 count++;
             }
         }
-        String label = lock ? "§cЗАБЛОКИРОВАНЫ" : (open ? "§aОТКРЫТЫ" : "§eАВТО-РЕЖИМ");
-        sp.displayClientMessage(Component.literal("§b[Терминал] Шлюзы (" + count + "): " + label), true);
+        Component label = Component.translatable(lock ? "gui.basenexus.gate_state.locked" : (open ? "gui.basenexus.gate_state.open" : "gui.basenexus.gate_state.auto"));
+        sp.displayClientMessage(Component.translatable("message.basenexus.terminal.gates", count, label), true);
     }
 
     @Override

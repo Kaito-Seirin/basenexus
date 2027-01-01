@@ -101,8 +101,11 @@ public class NexusPdaScreen extends Screen {
     /**
      * Explicitly render crisp translucent dark backdrop WITHOUT vanilla Gaussian blur.
      */
+    private boolean renderingBody = false;
+
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (renderingBody) return; // Prevent MC 1.21.1 super.render() from painting over panel/text
         g.fill(0, 0, this.width, this.height, NexusUiKit.BG_BACKDROP);
     }
 
@@ -329,7 +332,12 @@ public class NexusPdaScreen extends Screen {
                     px + PANEL_W / 2, py + 82, NexusUiKit.AMBER);
             g.drawWordWrap(font, Component.translatable("gui.basenexus.pda.dormant_body"),
                     px + 42, py + 106, PANEL_W - 84, NexusUiKit.TEXT_SECONDARY);
-            super.render(g, mouseX, mouseY, partialTick);
+            renderingBody = true;
+            try {
+                super.render(g, mouseX, mouseY, partialTick);
+            } finally {
+                renderingBody = false;
+            }
             return;
         }
 
@@ -341,7 +349,12 @@ public class NexusPdaScreen extends Screen {
             renderLoreTab(g);
         }
 
-        super.render(g, mouseX, mouseY, partialTick);
+        renderingBody = true;
+        try {
+            super.render(g, mouseX, mouseY, partialTick);
+        } finally {
+            renderingBody = false;
+        }
     }
 
     private void renderCommandTab(GuiGraphics g, @Nullable BaseCoreBlockEntity core) {

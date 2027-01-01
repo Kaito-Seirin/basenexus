@@ -90,7 +90,7 @@ public class NexusCapacitorBlock extends BaseEntityBlock {
             int count = be.getCluster().size();
             long stored = be.getClusterEnergy();
             long max = be.getClusterMaxEnergy();
-            player.displayClientMessage(Component.literal("§a[Накопитель Нексуса x" + count + "] §fБуфер: §e" + stored + " / " + max + " FE"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.capacitor.status", count, stored, max), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

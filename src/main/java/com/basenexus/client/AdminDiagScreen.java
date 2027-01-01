@@ -32,8 +32,11 @@ public class AdminDiagScreen extends Screen {
         return false;
     }
 
+    private boolean renderingBody = false;
+
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (renderingBody) return; // Prevent MC 1.21.1 super.render() from painting over panel/text
         g.fill(0, 0, this.width, this.height, NexusUiKit.BG_BACKDROP);
     }
 
@@ -160,6 +163,11 @@ public class AdminDiagScreen extends Screen {
                     px + 20, py + 169, NexusUiKit.TEXT_DIM, false);
         }
 
-        super.render(g, mouseX, mouseY, partialTick);
+        renderingBody = true;
+        try {
+            super.render(g, mouseX, mouseY, partialTick);
+        } finally {
+            renderingBody = false;
+        }
     }
 }

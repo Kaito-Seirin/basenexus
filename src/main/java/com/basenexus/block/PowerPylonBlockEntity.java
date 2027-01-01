@@ -216,8 +216,7 @@ public class PowerPylonBlockEntity extends BlockEntity implements GeoBlockEntity
                 if (worldPosition.distSqr(core.getBlockPos()) <= maxSq) links++;
             }
         }
-        player.displayClientMessage(Component.literal("§b[ЛЭП Энергостолб] §fБуфер: §a"
-                + storage.getEnergyStored() + "§7/§f" + CAPACITY + " FE §7| §fСвязей: §e" + links), true);
+        player.displayClientMessage(Component.translatable("message.basenexus.pylon.status", storage.getEnergyStored(), CAPACITY, links), true);
     }
 
     public static void tickServer(Level level, BlockPos pos, BlockState state, PowerPylonBlockEntity be) {

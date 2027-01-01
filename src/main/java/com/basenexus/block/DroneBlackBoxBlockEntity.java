@@ -102,12 +102,12 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
 
     public void startExtraction(ServerPlayer player) {
         if (decrypted) {
-            player.displayClientMessage(Component.literal("§7[Чёрный ящик] Данные уже извлечены."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.bbox.already_looted"), true);
             return;
         }
         if (extracting) {
             int sec = (extractionTicks + 19) / 20;
-            player.displayClientMessage(Component.literal("§e[Чёрный ящик] Расшифровка в процессе: §f" + sec + "с"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.bbox.decrypting", sec), true);
             return;
         }
         extracting = true;
@@ -121,17 +121,15 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
             int alerted = alertNearbyHostiles(sl, player, 32.0D);
             int threatTier = computeThreatTier(sl);
             if (threatTier == 0) {
-                player.displayClientMessage(Component.literal(
-                        "§a[Чёрный ящик] §7Дневное окно безопасно: паразитическая активность поблизости отсутствует. Сигнал привлёк только ближайших врагов (§f" + alerted + "§7)."), false);
+                player.displayClientMessage(Component.translatable("message.basenexus.bbox.day_safe", alerted), false);
             } else {
-                String extra = alerted > 0 ? " (§f+" + alerted + " §eпоблизости)" : "";
-                player.displayClientMessage(Component.literal(
-                        "§c[Сигнал бедствия] §eУровень угрозы §fT" + threatTier + "§e: шум и дымовая ракета привлекли врагов" + extra + " — обороняйте периметр!"), false);
+                Component extra = alerted > 0 ? Component.translatable("message.basenexus.bbox.alert_extra", alerted) : Component.empty();
+                player.displayClientMessage(Component.translatable("message.basenexus.bbox.distress", threatTier, extra), false);
                 int initialCount = threatTier == 1 ? 1 : (threatTier == 2 ? 2 : (2 + sl.random.nextInt(2)));
                 spawnDefenseWave(sl, player, initialCount, threatTier);
             }
         }
-        player.displayClientMessage(Component.literal("§6[Чёрный ящик] §eЗапущена расшифровка (15с)! Защищайте точку!"), true);
+        player.displayClientMessage(Component.translatable("message.basenexus.bbox.started"), true);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, DroneBlackBoxBlockEntity box) {
@@ -168,7 +166,7 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
                     sl.playSound(null, pos, SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.BLOCKS, 0.7F, 1.75F);
                 }
                 for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, new AABB(pos).inflate(16.0D))) {
-                    sp.displayClientMessage(Component.literal("§e[Чёрный ящик] Расшифровка: §f" + sec + "с"), true);
+                    sp.displayClientMessage(Component.translatable("message.basenexus.bbox.progress", sec), true);
                 }
                 if (box.extractionTicks == 140) {
                     int threatTier = box.computeThreatTier(sl);
@@ -277,9 +275,9 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
             }
         }
         if (spawned > 0) {
-            String src = threatTier >= 2 ? "Из спорового бугра по периметру" : "Из тени по периметру";
+            Component src = Component.translatable(threatTier >= 2 ? "message.basenexus.bbox.src_spore" : "message.basenexus.bbox.src_shadow");
             for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, new AABB(worldPosition).inflate(32.0D))) {
-                sp.displayClientMessage(Component.literal("§c[Тревога] §e" + src + " приближаются враги (" + spawned + ")!"), false);
+                sp.displayClientMessage(Component.translatable("message.basenexus.bbox.wave", src, spawned), false);
             }
         }
     }
@@ -435,14 +433,14 @@ public class DroneBlackBoxBlockEntity extends BlockEntity implements GeoBlockEnt
 
         int nearbyThreats = sl.getEntitiesOfClass(Mob.class, new AABB(worldPosition).inflate(48.0D),
                 m -> m.isAlive() && (m instanceof Monster || ModIntegrations.isHostileThreat(m))).size();
-        Component doneMsg = Component.literal("§a[Чёрный ящик] Расшифровка завершена! Груз извлечён.");
+        Component doneMsg = Component.translatable("message.basenexus.bbox.done");
         if (!bonusDrop.isEmpty()) {
             doneMsg = doneMsg.copy()
-                    .append(Component.literal(" §6Бонус: §e"))
+                    .append(Component.translatable("message.basenexus.bbox.bonus"))
                     .append(bonusDrop.getHoverName())
                     .append(Component.literal("§7."));
         }
-        doneMsg = doneMsg.copy().append(Component.literal(" §bРазведка: §e" + nearbyThreats + " §7врагов в радиусе 48м."));
+        doneMsg = doneMsg.copy().append(Component.translatable("message.basenexus.bbox.recon", nearbyThreats));
         for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, new AABB(worldPosition).inflate(24.0D))) {
             sp.displayClientMessage(doneMsg, false);
         }

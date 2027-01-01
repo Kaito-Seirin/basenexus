@@ -95,11 +95,11 @@ public class ArkBeaconBlockEntity extends BlockEntity implements GeoBlockEntity 
     public void activateEvacuation(Player player) {
         if (!(level instanceof ServerLevel sl)) return;
         if (cooldownTicks > 0) {
-            player.displayClientMessage(Component.literal("§e[Маяк «Ковчег»]: Перезарядка (" + ((cooldownTicks + 19) / 20) + " с)."), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.ark.cooldown", ((cooldownTicks + 19) / 20)), true);
             return;
         }
         if (active) {
-            player.displayClientMessage(Component.literal("§b[Маяк «Ковчег»]: §eЭвакуационный дрон уже в пути!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.ark.inbound"), true);
             return;
         }
 
@@ -107,27 +107,26 @@ public class ArkBeaconBlockEntity extends BlockEntity implements GeoBlockEntity 
             autoLinkNearestCore(player);
         }
         if (linkedCorePos == null) {
-            player.displayClientMessage(Component.literal("§c[Маяк «Ковчег»]: Нет привязанного Ядра Базы в этом измерении!"), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.ark.no_core"), true);
             return;
         }
 
         // Verify ownership & available drones (even when linkedCorePos is unloaded >256 blocks away)
         if (sl.isLoaded(linkedCorePos) && sl.getBlockEntity(linkedCorePos) instanceof BaseCoreBlockEntity core) {
             if (!core.isOwnerOrAlly(player.getUUID())) {
-                player.displayClientMessage(Component.literal("§c[Маяк «Ковчег»]: Доступ запрещён! Вы не союзник привязанного Ядра."), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.ark.not_ally"), true);
                 return;
             }
             int totalEvacuators = countTotalEvacuators(sl, linkedCorePos, core);
             BaseCoreRegistry.updateCoreMeta(sl, linkedCorePos, core.getOwnerUuid(), core.getAllies(), totalEvacuators);
             if (!player.isCreative() && totalEvacuators <= 0) {
-                player.displayClientMessage(Component.literal(
-                        "§c[Маяк «Ковчег»]: Требуется Дрон-Эвакуатор! Поместите ядро эвакуатора в Ангар дронов T3 или установите модуль «Ангар дронов» в Ядро."), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.ark.need_evac"), true);
                 return;
             }
         } else {
             BaseCoreRegistry.CoreMeta meta = BaseCoreRegistry.getCoreMeta(sl, linkedCorePos);
             if (meta != null && !meta.isOwnerOrAlly(sl, player.getUUID())) {
-                player.displayClientMessage(Component.literal("§c[Маяк «Ковчег»]: Доступ запрещён! Вы не союзник привязанного Ядра."), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.ark.not_ally"), true);
                 return;
             }
             if (meta == null || (!player.isCreative() && meta.evacuatorCount() <= 0)) {
@@ -139,18 +138,17 @@ public class ArkBeaconBlockEntity extends BlockEntity implements GeoBlockEntity 
                 try {
                     sl.getChunk(coreChunk.x, coreChunk.z);
                     if (!(sl.getBlockEntity(linkedCorePos) instanceof BaseCoreBlockEntity core)) {
-                        player.displayClientMessage(Component.literal("§c[Маяк «Ковчег»]: Привязанное Ядро Базы не найдено!"), true);
+                        player.displayClientMessage(Component.translatable("message.basenexus.ark.core_missing"), true);
                         return;
                     }
                     if (!core.isOwnerOrAlly(player.getUUID())) {
-                        player.displayClientMessage(Component.literal("§c[Маяк «Ковчег»]: Доступ запрещён! Вы не союзник привязанного Ядра."), true);
+                        player.displayClientMessage(Component.translatable("message.basenexus.ark.not_ally"), true);
                         return;
                     }
                     int totalEvacuators = countTotalEvacuators(sl, linkedCorePos, core);
                     BaseCoreRegistry.updateCoreMeta(sl, linkedCorePos, core.getOwnerUuid(), core.getAllies(), totalEvacuators);
                     if (!player.isCreative() && totalEvacuators <= 0) {
-                        player.displayClientMessage(Component.literal(
-                                "§c[Маяк «Ковчег»]: Требуется Дрон-Эвакуатор! Поместите ядро эвакуатора в Ангар дронов T3 или установите модуль «Ангар дронов» в Ядро."), true);
+                        player.displayClientMessage(Component.translatable("message.basenexus.ark.need_evac"), true);
                         return;
                     }
                 } finally {
@@ -193,7 +191,7 @@ public class ArkBeaconBlockEntity extends BlockEntity implements GeoBlockEntity 
         sl.playSound(null, worldPosition, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.2F, 1.1F);
         SelfDestructSequence.broadcastVoice(sl, worldPosition, 64.0D, "basenexus.sd.voice.ark_inbound");
         sl.sendParticles(ParticleTypes.END_ROD, worldPosition.getX() + 0.5D, worldPosition.getY() + 1.2D, worldPosition.getZ() + 0.5D, 25, 0.4, 0.8, 0.4, 0.06);
-        player.displayClientMessage(Component.literal("§b[Маяк «Ковчег»]: §aТурели развёрнуты! Дрон-эвакуатор вылетел с базы."), true);
+        player.displayClientMessage(Component.translatable("message.basenexus.ark.deployed"), true);
         markDirtyAndSync();
     }
 
@@ -265,7 +263,7 @@ public class ArkBeaconBlockEntity extends BlockEntity implements GeoBlockEntity 
                 if (!droneAlive && beacon.activeTicks >= 20 && beacon.targetPlayerUuid != null) {
                     Player target = sl.getPlayerByUUID(beacon.targetPlayerUuid);
                     if (target != null) {
-                        Component msg = Component.literal("§c[Маяк «Ковчег»]: Дрон-эвакуатор уничтожен в полёте!");
+                        Component msg = Component.translatable("message.basenexus.ark.drone_lost");
                         target.displayClientMessage(msg, false);
                         target.displayClientMessage(msg, true);
                     }

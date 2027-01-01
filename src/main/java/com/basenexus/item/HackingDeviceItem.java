@@ -58,7 +58,7 @@ public class HackingDeviceItem extends Item implements GeoItem {
 
         InfectedCoreBlockEntity core = InfectedCoreRegistry.findNearestInfectedCore(sl, sp.blockPosition(), 48.0D);
         if (core == null || !core.isShieldActive()) {
-            sp.displayClientMessage(Component.literal("§c[Устройство взлома]: §7Поблизости нет активного багрового щита."), true);
+            sp.displayClientMessage(Component.translatable("message.basenexus.hacking.no_shield"), true);
             return InteractionResultHolder.fail(stack);
         }
 
@@ -66,7 +66,7 @@ public class HackingDeviceItem extends Item implements GeoItem {
         double dist = sp.position().distanceTo(cPos);
         double maxHackDist = core.getShieldRadius() + 10.0D;
         if (dist > maxHackDist) {
-            sp.displayClientMessage(Component.literal("§e[Устройство взлома]: §7Подойдите ближе к границе багрового щита!"), true);
+            sp.displayClientMessage(Component.translatable("message.basenexus.hacking.get_closer"), true);
             return InteractionResultHolder.fail(stack);
         }
 

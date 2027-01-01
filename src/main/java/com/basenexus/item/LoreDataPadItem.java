@@ -60,7 +60,7 @@ public class LoreDataPadItem extends Item {
                 stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
                 level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 0.9F, 1.0F);
                 level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.5F, 1.15F);
-                player.displayClientMessage(Component.literal("§b[Дата-пад] §fЗапись переключена на #" + next), true);
+                player.displayClientMessage(Component.translatable("message.basenexus.datapad.switched", next), true);
             }
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);

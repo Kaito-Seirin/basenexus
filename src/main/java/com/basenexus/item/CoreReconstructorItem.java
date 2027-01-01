@@ -46,9 +46,9 @@ public class CoreReconstructorItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("ПКМ по УНИЧТОЖЕННОМУ Ядру (DESTROYED):").withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.literal("Нанит-волна: убирает лаву/огонь (R=6) и строит платформу 5x5").withStyle(ChatFormatting.GREEN));
-        tooltip.add(Component.literal("Восстанавливает Ядро на T0 (OPERATIONAL, 25% HP, память сохранена)").withStyle(ChatFormatting.AQUA));
-        tooltip.add(Component.literal("Одноразовый предмет реконструкции").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("tooltip.basenexus.reconstructor.header").withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.translatable("tooltip.basenexus.reconstructor.wave").withStyle(ChatFormatting.GREEN));
+        tooltip.add(Component.translatable("tooltip.basenexus.reconstructor.restore").withStyle(ChatFormatting.AQUA));
+        tooltip.add(Component.translatable("tooltip.basenexus.reconstructor.single").withStyle(ChatFormatting.GRAY));
     }
 }

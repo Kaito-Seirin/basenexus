@@ -89,8 +89,7 @@ public class EnergyCollectorBlock extends BaseEntityBlock {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof EnergyCollectorBlockEntity be) {
             int count = be.getClusterSize();
             String multStr = String.format("%.2fx", be.getSynergyMultiplier(count));
-            player.displayClientMessage(Component.literal(
-                    "§b[Энергоколлектор x" + count + " (" + multStr + ")] §fВыработка: §a+" + be.getLastFe() + " FE/тик §7-> §e" + be.getLastTarget()), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.collector.status", count, multStr, be.getLastFe(), be.getLastTarget()), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

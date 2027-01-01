@@ -35,10 +35,7 @@ public class SupplyDepotBlock extends Block implements EntityBlock {
         if (level instanceof ServerLevel sl && level.getBlockEntity(pos) instanceof SupplyDepotBlockEntity depot) {
             int storages = depot.refreshAndCountStorages(sl);
             int totalItems = depot.countTotalItems(sl);
-            player.displayClientMessage(Component.literal(
-                    "§b[Склад снабжения] §fПодключено хранилищ: §e" + storages
-                            + " §7(радиус 12м: сундуки, Create Vault, Sophisticated) | Предметов: §a" + totalItems
-            ), true);
+            player.displayClientMessage(Component.translatable("message.basenexus.depot.status", storages, totalItems), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

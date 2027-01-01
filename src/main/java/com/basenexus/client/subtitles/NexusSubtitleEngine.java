@@ -62,23 +62,21 @@ public final class NexusSubtitleEngine {
     }
 
     public enum Speaker {
-        FACILITY("subtitle.basenexus.speaker.facility", "[FACILITY]", "[КОМПЛЕКС]", 0xFF2EE6FF, Channel.PRIORITY, false),
-        PROTOMIND("subtitle.basenexus.speaker.protomind", "[PROTOMIND]", "[ПРОТОРАЗУМ]", 0xFFFF3B4E, Channel.PRIORITY, true),
-        CORRUPTED_AI("subtitle.basenexus.speaker.corrupted_ai", "[CORRUPTED AI // HIVE]", "[ИСКАЖЁННЫЙ ИИ // УЛЕЙ]", 0xFFFF1E42, Channel.PRIORITY, true),
-        GUARD("subtitle.basenexus.speaker.guard", "[SECURITY]", "[ОХРАНА]", 0xFFA6FF4D, Channel.NPC, false),
-        SCIENTIST("subtitle.basenexus.speaker.scientist", "[SCIENTIST]", "[УЧЁНЫЙ]", 0xFFFFB020, Channel.NPC, false);
+        FACILITY("subtitle.basenexus.speaker.facility", "[FACILITY]", 0xFF2EE6FF, Channel.PRIORITY, false),
+        PROTOMIND("subtitle.basenexus.speaker.protomind", "[PROTOMIND]", 0xFFFF3B4E, Channel.PRIORITY, true),
+        CORRUPTED_AI("subtitle.basenexus.speaker.corrupted_ai", "[CORRUPTED AI // HIVE]", 0xFFFF1E42, Channel.PRIORITY, true),
+        GUARD("subtitle.basenexus.speaker.guard", "[SECURITY]", 0xFFA6FF4D, Channel.NPC, false),
+        SCIENTIST("subtitle.basenexus.speaker.scientist", "[SCIENTIST]", 0xFFFFB020, Channel.NPC, false);
 
         public final String langKey;
         public final String fallbackEn;
-        public final String fallbackRu;
         public final int argbColor;
         public final Channel channel;
         public final boolean defaultGlitch;
 
-        Speaker(String langKey, String fallbackEn, String fallbackRu, int argbColor, Channel channel, boolean defaultGlitch) {
+        Speaker(String langKey, String fallbackEn, int argbColor, Channel channel, boolean defaultGlitch) {
             this.langKey = langKey;
             this.fallbackEn = fallbackEn;
-            this.fallbackRu = fallbackRu;
             this.argbColor = argbColor;
             this.channel = channel;
             this.defaultGlitch = defaultGlitch;
@@ -88,16 +86,19 @@ public final class NexusSubtitleEngine {
             if (Language.getInstance().has(langKey)) {
                 return Language.getInstance().getOrDefault(langKey);
             }
-            return russian ? fallbackRu : fallbackEn;
+            return fallbackEn;
         }
 
         public static Speaker fromString(@Nullable String raw) {
             if (raw == null || raw.isBlank()) return FACILITY;
             return switch (raw.trim().toUpperCase(Locale.ROOT)) {
-                case "CORRUPTED_AI", "HIVE", "HIVE_AI", "ИСКАЖЁННЫЙ ИИ", "ИСКАЖЕННЫЙ ИИ" -> CORRUPTED_AI;
+                case "CORRUPTED_AI", "HIVE", "HIVE_AI",
+                     "\u0418\u0421\u041a\u0410\u0416\u0401\u041d\u041d\u042b\u0419 \u0418\u0418",
+                     "\u0418\u0421\u041a\u0410\u0416\u0415\u041d\u041d\u042b\u0419 \u0418\u0418" -> CORRUPTED_AI;
                 case "PROTOMIND", "CORRUPTED", "CORRUPTED_PROTOMIND", "INFECTED" -> PROTOMIND;
-                case "GUARD", "SECURITY", "ESCORT", "VANGUARD", "ОХРАНА" -> GUARD;
-                case "SCIENTIST", "RESEARCH", "RESEARCHER", "УЧЁНЫЙ", "УЧЕНЫЙ" -> SCIENTIST;
+                case "GUARD", "SECURITY", "ESCORT", "VANGUARD", "\u041e\u0425\u0420\u0410\u041d\u0410" -> GUARD;
+                case "SCIENTIST", "RESEARCH", "RESEARCHER",
+                     "\u0423\u0427\u0401\u041d\u042b\u0419", "\u0423\u0427\u0415\u041d\u042b\u0419" -> SCIENTIST;
                 default -> FACILITY;
             };
         }
@@ -350,8 +351,11 @@ public final class NexusSubtitleEngine {
             normKey = normKey.substring(5);
         }
 
+        String defaultCallsign = Language.getInstance().has("subtitle.basenexus.default_callsign")
+                ? Language.getInstance().getOrDefault("subtitle.basenexus.default_callsign")
+                : "Specialist";
         String safeNameEn = (displayName != null && !displayName.isBlank()) ? displayName.trim() : "Specialist";
-        String safeNameRu = (displayName != null && !displayName.isBlank()) ? displayName.trim() : "Специалист";
+        String safeNameRu = (displayName != null && !displayName.isBlank()) ? displayName.trim() : defaultCallsign;
 
         ResourceLocation prefixSound = null;
         long prefixMs = 0L;

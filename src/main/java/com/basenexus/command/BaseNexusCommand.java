@@ -193,12 +193,12 @@ public final class BaseNexusCommand {
         }
 
         if (exported == 0) {
-            src.sendFailure(Component.literal("§c[BaseNexus Dump] Неизвестный блок: " + target));
+            src.sendFailure(Component.translatable("message.basenexus.dump.unknown_block", target));
             return 0;
         }
         root.add("blocks", blocksJson);
 
-        Path preferredDir = Path.of("E:\\Инет-мусорка\\basenexus\\tools\\preview");
+        Path preferredDir = Path.of("E:\\\u0418\u043d\u0435\u0442-\u043c\u0443\u0441\u043e\u0440\u043a\u0430\\basenexus\\tools\\preview");
         Path outPath;
         if (Files.isDirectory(preferredDir)) {
             outPath = preferredDir.resolve("mc_dump.json");
@@ -213,10 +213,10 @@ public final class BaseNexusCommand {
             Files.writeString(outPath, gson.toJson(root), StandardCharsets.UTF_8);
             final Path finalOut = outPath;
             final int count = exported;
-            src.sendSuccess(() -> Component.literal("§a[BaseNexus Dump] §fВыгружено блоков: §e" + count + " §7-> §b" + finalOut), true);
+            src.sendSuccess(() -> Component.translatable("message.basenexus.dump.success", count, finalOut), true);
             return count;
         } catch (Exception ex) {
-            src.sendFailure(Component.literal("§c[BaseNexus Dump] Ошибка записи: " + ex.getMessage()));
+            src.sendFailure(Component.translatable("message.basenexus.dump.error", ex.getMessage()));
             return 0;
         }
     }

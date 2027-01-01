@@ -28,9 +28,9 @@ import javax.annotation.Nullable;
  */
 public class RelicGeneratorBlock extends BaseEntityBlock {
     public enum RelicType {
-        SOLAR_ARRAY("relic_solar_array", "Реликтовая солнечная панель"),
-        RTG_CORE("relic_rtg_core", "Реликтовый РИТЭГ"),
-        QUANTUM_TAP("quantum_core_tap", "Квантовый отвод ядра");
+        SOLAR_ARRAY("relic_solar_array", "block.basenexus.relic_solar_array"),
+        RTG_CORE("relic_rtg_core", "block.basenexus.relic_rtg_core"),
+        QUANTUM_TAP("quantum_core_tap", "block.basenexus.quantum_core_tap");
 
         public final String id;
         public final String displayName;

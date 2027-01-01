@@ -65,7 +65,7 @@ public class RtsBuilderToolItem extends Item implements GeoItem {
             if (core != null) {
                 if (!level.isClientSide) {
                     if (!core.isOwnerOrAlly(player.getUUID()) && !player.isCreative()) {
-                        player.displayClientMessage(Component.literal("§cНет прав доступа к этому Ядру!"), true);
+                        player.displayClientMessage(Component.translatable("message.basenexus.linker.no_access"), true);
                         return InteractionResult.FAIL;
                     }
                     CompoundTag tag = ctx.getItemInHand().getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
@@ -75,10 +75,7 @@ public class RtsBuilderToolItem extends Item implements GeoItem {
                     tag.putInt("CoreZ", cp.getZ());
                     tag.putString("CoreDim", level.dimension().location().toString());
                     ctx.getItemInHand().set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
-                    player.displayClientMessage(Component.literal(
-                            "§b[RTS-Пульт] §aПривязан к Ядру §f(" + cp.toShortString()
-                                    + ") | В очереди дронов: §e" + core.getDroneBuildQueue().size()
-                    ), true);
+                    player.displayClientMessage(Component.translatable("message.basenexus.rts_tool.bound", cp.toShortString(), core.getDroneBuildQueue().size()), true);
                 }
                 return InteractionResult.sidedSuccess(level.isClientSide);
             }
@@ -107,8 +104,8 @@ public class RtsBuilderToolItem extends Item implements GeoItem {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("ПКМ — режим вида сверху (RTS Builder)").withStyle(ChatFormatting.AQUA));
-        tooltip.add(Component.literal("Shift + ПКМ по Ядру — привязка к дронам").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("Q/E — поворот, колёсико — зум, ESC — выход").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("tooltip.basenexus.rts_tool.rmb").withStyle(ChatFormatting.AQUA));
+        tooltip.add(Component.translatable("tooltip.basenexus.rts_tool.bind").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("tooltip.basenexus.rts_tool.controls").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

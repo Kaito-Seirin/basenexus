@@ -33,12 +33,12 @@ public class DroneCoreItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tooltip, TooltipFlag flag) {
         String desc = switch (role) {
-            case BUILDER -> "§bСтроитель: §7возит блоки со Склада снабжения и строит чертежи RTS";
-            case LOGISTICS -> "§eЛогист (Ангар T2+): §7пополняет патроны tacz_turrets со Склада снабжения";
-            case SCOUT -> "§aРазведчик: §7патрулирует периметр и подсвечивает угрозы Spore/Орд";
-            case EVACUATOR -> "§dЭвакуатор (Ангар T3): §7спасает раненых союзников и отвечает на SOS с КПК";
+            case BUILDER -> "tooltip.basenexus.drone_core.builder";
+            case LOGISTICS -> "tooltip.basenexus.drone_core.logistics";
+            case SCOUT -> "tooltip.basenexus.drone_core.scout";
+            case EVACUATOR -> "tooltip.basenexus.drone_core.evacuator";
         };
-        tooltip.add(Component.literal(desc));
-        tooltip.add(Component.literal("§7ПКМ по §bАнгару дронов§7 — установить на площадку."));
+        tooltip.add(Component.translatable(desc));
+        tooltip.add(Component.translatable("tooltip.basenexus.drone_core.hint"));
     }
 }

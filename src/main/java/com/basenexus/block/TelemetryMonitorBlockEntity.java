@@ -123,38 +123,33 @@ public class TelemetryMonitorBlockEntity extends BlockEntity {
 
     public static String modeName(int m) {
         return switch (m) {
-            case MODE_SHIELD -> "Щит %";
-            case MODE_THREATS -> "Угрозы";
-            case MODE_BUILD_QUEUE -> "Очередь RTS";
-            case MODE_ALARM -> "Тревога/Ликв.";
-            default -> "Энергия FE %";
+            case MODE_SHIELD -> "gui.basenexus.telemetry.mode_shield";
+            case MODE_THREATS -> "gui.basenexus.telemetry.mode_threats";
+            case MODE_BUILD_QUEUE -> "gui.basenexus.telemetry.mode_queue";
+            case MODE_ALARM -> "gui.basenexus.telemetry.mode_alarm";
+            default -> "gui.basenexus.telemetry.mode_fe";
         };
     }
 
     public static String rsActionName(int a) {
         return switch (a) {
-            case RS_CLOSE_GATES -> "Закрыть ворота";
-            case RS_TOGGLE_SIEGE -> "Осадный режим";
-            case RS_BIO_PURGE -> "Био-зачистка";
-            default -> "Откл";
+            case RS_CLOSE_GATES -> "gui.basenexus.telemetry.rs_gates";
+            case RS_TOGGLE_SIEGE -> "gui.basenexus.telemetry.rs_siege";
+            case RS_BIO_PURGE -> "gui.basenexus.telemetry.rs_purge";
+            default -> "gui.basenexus.telemetry.rs_off";
         };
     }
 
     public void cycleComparatorMode(Player player) {
         comparatorMode = (comparatorMode + 1) % 5;
         markAndSync();
-        player.displayClientMessage(Component.literal(
-                "§b[Монитор телеметрии] §fКомпаратор: §e" + modeName(comparatorMode)
-                        + " §7(сигнал: " + comparatorSignal + "/15) | Shift+ПКМ: редстоун-вход"
-        ), true);
+        player.displayClientMessage(Component.translatable("message.basenexus.telemetry.comp", Component.translatable(modeName(comparatorMode)), comparatorSignal), true);
     }
 
     public void cycleRedstoneAction(Player player) {
         redstoneAction = (redstoneAction + 1) % 4;
         markAndSync();
-        player.displayClientMessage(Component.literal(
-                "§b[Монитор телеметрии] §fРедстоун-вход: §e" + rsActionName(redstoneAction)
-        ), true);
+        player.displayClientMessage(Component.translatable("message.basenexus.telemetry.rs", Component.translatable(rsActionName(redstoneAction))), true);
     }
 
     public void postPaNotice(ServerLevel sl, String msg) {
@@ -178,20 +173,20 @@ public class TelemetryMonitorBlockEntity extends BlockEntity {
                                 gate.setOpenRemote(false);
                             }
                         }
-                        postPaNotice(sl, "Шлюзы заблокированы (RS)");
+                        postPaNotice(sl, "message.basenexus.telemetry.notice_gates");
                     }
                     case RS_TOGGLE_SIEGE -> {
                         core.setSiegeMode(!core.isSiegeMode());
                         String msg = core.isSiegeMode()
                                 ? (core.isOverdriveSiege()
-                                    ? "Осада: Овердрайв ВКЛ (+50% щит, +80% реген, +40% турели)"
-                                    : "Осадный режим ВКЛ (+35% броня, -50% реген, шлюзы/пром. заблокированы)")
-                                : "Осадный режим ВЫКЛ";
+                                    ? "message.basenexus.telemetry.notice_siege_od"
+                                    : "message.basenexus.telemetry.notice_siege_on")
+                                : "message.basenexus.telemetry.notice_siege_off";
                         postPaNotice(sl, msg);
                     }
                     case RS_BIO_PURGE -> {
                         if (core.triggerBioPurge(sl, null)) {
-                            postPaNotice(sl, "Импульс Био-зачистки!");
+                            postPaNotice(sl, "message.basenexus.telemetry.notice_purge");
                         }
                     }
                 }

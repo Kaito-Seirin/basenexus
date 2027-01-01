@@ -62,7 +62,7 @@ public class CoreRepairKitItem extends Item implements GeoItem {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("ПКМ по Ядру: ремонт целостности и щита").withStyle(ChatFormatting.GREEN));
-        tooltip.add(Component.literal("Кооп-бонус x2 при ремонте вдвоём!").withStyle(ChatFormatting.AQUA));
+        tooltip.add(Component.translatable("tooltip.basenexus.repair_kit.use").withStyle(ChatFormatting.GREEN));
+        tooltip.add(Component.translatable("tooltip.basenexus.repair_kit.coop").withStyle(ChatFormatting.AQUA));
     }
 }
