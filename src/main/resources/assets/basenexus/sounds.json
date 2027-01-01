@@ -101,6 +101,56 @@
       }
     ]
   },
+  "base_ambient_calm": {
+    "sounds": [
+      {
+        "name": "basenexus:music/base_ambient_calm",
+        "stream": true
+      }
+    ]
+  },
+  "drop_pod_descent": {
+    "sounds": [
+      {
+        "name": "basenexus:music/drop_pod_descent",
+        "stream": true
+      }
+    ]
+  },
+  "siege_overdrive": {
+    "sounds": [
+      {
+        "name": "basenexus:music/siege_overdrive",
+        "stream": true
+      }
+    ]
+  },
+  "crater_aftermath": {
+    "sounds": [
+      {
+        "name": "basenexus:music/crater_aftermath",
+        "stream": true
+      }
+    ]
+  },
+  "site02_abyss": {
+    "sounds": [
+      {
+        "name": "basenexus:music/site02_abyss",
+        "stream": true
+      }
+    ]
+  },
+  "bulkhead_pry": {
+    "sounds": [
+      "basenexus:bulkhead_pry"
+    ]
+  },
+  "drop_pod_slam": {
+    "sounds": [
+      "basenexus:drop_pod_slam"
+    ]
+  },
   "cryo_unseal": {
     "sounds": [
       "basenexus:prologue/cryo_unseal"

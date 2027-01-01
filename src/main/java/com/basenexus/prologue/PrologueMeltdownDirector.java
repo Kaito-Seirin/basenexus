@@ -319,7 +319,7 @@ public final class PrologueMeltdownDirector {
         // V23: surface stays eerily SILENT (surfaceStage = 0) while players are still on B2!
         activatePrologueT5Dome(sl, data);
         emitCallsignCueAll(sl, data, CUE_BREACH_ALERT, "ALLIED", 0x2EE6FF, 13300);
-        emitSfxMusicAll(sl, data, MUSIC_ESCAPE);
+        // V27: MusicDirectorClient now handles seamless looping prologue_meltdown_escape OST
         emitEffectAll(sl, data, "meltdown_alarm", 60, 0.7F);
         flipStrobesRed(sl, data, true);
         // Point players cleanly to the next objective (Seed-Zero Case if not yet picked up, else Exit!)

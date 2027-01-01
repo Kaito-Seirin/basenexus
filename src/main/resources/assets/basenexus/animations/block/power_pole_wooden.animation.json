@@ -1,30 +1,189 @@
 {
-    "format_version":  "1.8.0",
-    "animations":  {
-                       "animation.power_pole_wooden.idle":  {
-                                                                "loop":  true,
-                                                                "animation_length":  4,
-                                                                "bones":  {
-                                                                              "wire_anchor":  {
-                                                                                                  "position":  {
-                                                                                                                   "0.0":  [
-                                                                                                                               0,
-                                                                                                                               0,
-                                                                                                                               0
-                                                                                                                           ],
-                                                                                                                   "2.0":  [
-                                                                                                                               0,
-                                                                                                                               0.08,
-                                                                                                                               0
-                                                                                                                           ],
-                                                                                                                   "4.0":  [
-                                                                                                                               0,
-                                                                                                                               0,
-                                                                                                                               0
-                                                                                                                           ]
-                                                                                                               }
-                                                                                              }
-                                                                          }
-                                                            }
-                   }
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.power_pole_wooden.idle": {
+      "loop": true,
+      "animation_length": 4.8,
+      "bones": {
+        "pole": {
+          "rotation": {
+            "0.0": {
+              "vector": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "0.8": {
+              "vector": [
+                0.45,
+                0.0,
+                -0.55
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "1.5": {
+              "vector": [
+                -0.18,
+                0.0,
+                0.22
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "2.2": {
+              "vector": [
+                0.12,
+                0.0,
+                -0.15
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "3.0": {
+              "vector": [
+                -0.52,
+                0.0,
+                0.6
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "3.8": {
+              "vector": [
+                0.24,
+                0.0,
+                -0.28
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "4.3": {
+              "vector": [
+                -0.08,
+                0.0,
+                0.1
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "4.8": {
+              "vector": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lerp_mode": "catmullrom"
+            }
+          }
+        },
+        "wire_anchor": {
+          "position": {
+            "0.0": {
+              "vector": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "0.95": {
+              "vector": [
+                0.06,
+                0.12,
+                -0.05
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "1.65": {
+              "vector": [
+                -0.03,
+                0.02,
+                0.02
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "2.4": {
+              "vector": [
+                0.02,
+                0.06,
+                0.0
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "3.15": {
+              "vector": [
+                -0.08,
+                0.14,
+                0.06
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "3.95": {
+              "vector": [
+                0.04,
+                -0.02,
+                -0.03
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "4.8": {
+              "vector": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lerp_mode": "catmullrom"
+            }
+          },
+          "rotation": {
+            "0.0": {
+              "vector": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "1.0": {
+              "vector": [
+                0.9,
+                0.0,
+                -1.1
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "1.7": {
+              "vector": [
+                -0.4,
+                0.0,
+                0.5
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "3.2": {
+              "vector": [
+                -1.0,
+                0.0,
+                1.2
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "4.0": {
+              "vector": [
+                0.45,
+                0.0,
+                -0.5
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "4.8": {
+              "vector": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lerp_mode": "catmullrom"
+            }
+          }
+        }
+      }
+    }
+  }
 }

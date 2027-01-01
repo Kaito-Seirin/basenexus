@@ -21,7 +21,7 @@
 
 ## Compiled Build
 
-A backup compiled build (`basenexus-1.0.0-alpha.26.jar`) is included directly in the repository root for personal testing/backup purposes.
+A backup compiled build (`basenexus-1.0.0-alpha.27.jar`) is included directly in the repository root for personal testing/backup purposes.
 
 ## Building from Source
 
