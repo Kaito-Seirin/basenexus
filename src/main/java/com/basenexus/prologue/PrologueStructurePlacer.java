@@ -282,9 +282,35 @@ public final class PrologueStructurePlacer {
         emitPrepProgress(sl, data, 0.20F);
         data.setDimensionId(sl.dimension().location());
         PrologueFacilityBlueprint.populateBlueprint(sl, data, bx, surfaceY, bz);
+        applyMoodyCryoBayLighting(sl, data);
         data.setStructurePlaced(true);
         emitPrepProgress(sl, data, 0.25F);
         data.setDirty();
+    }
+
+    /**
+     * V28.1 Creative #4: Halves the harsh Zone 1 Cryo Bay sea-lantern grid into moody alternating
+     * sea-lanterns, dark deepslate tiles, and recessed iron-bar ceiling vents (dy=6 remains sealed).
+     */
+    private static void applyMoodyCryoBayLighting(ServerLevel sl, PrologueSavedData data) {
+        BlockPos ug = data.getUgOrigin();
+        if (ug.equals(BlockPos.ZERO)) return;
+        BlockState darkTile = Blocks.DEEPSLATE_TILES.defaultBlockState();
+        BlockState vent = Blocks.IRON_BARS.defaultBlockState();
+        for (int lx : new int[]{56, 64, 72}) {
+            for (int lz = 98; lz <= 114; lz += 2) {
+                BlockPos lp = ug.offset(lx, 5, lz);
+                if (!sl.isLoaded(lp)) continue;
+                BlockState cur = sl.getBlockState(lp);
+                if (!cur.is(Blocks.SEA_LANTERN)) continue;
+                boolean sideLane = (lx == 56 || lx == 72);
+                if (sideLane && (lz % 4 == 2)) {
+                    sl.setBlock(lp, (lz % 8 == 2) ? vent : darkTile, BUILD_FLAGS);
+                } else if (!sideLane && (lz % 4 == 0)) {
+                    sl.setBlock(lp, darkTile, BUILD_FLAGS);
+                }
+            }
+        }
     }
 
     private static void emitPrepProgress(ServerLevel sl, PrologueSavedData data, float progress) {

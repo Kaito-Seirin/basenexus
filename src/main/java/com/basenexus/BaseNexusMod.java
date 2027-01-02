@@ -784,7 +784,9 @@ public class BaseNexusMod {
                 boolean isHost = p.hasPermissions(2)
                         || (data.getHostUuid() != null && data.getHostUuid().equals(p.getUUID()));
                 entries.add(new NexusPackets.PrologueLobbyPlayer(
-                        p.getUUID(), p.getGameProfile().getName(), data.isReady(p.getUUID()), isHost));
+                        p.getUUID(), p.getGameProfile().getName(),
+                        data.getPlayerCallsign(p.getUUID(), p.getGameProfile().getName()),
+                        data.isReady(p.getUUID()), isHost));
             }
             boolean autoOpen = data.getState() == com.basenexus.prologue.PrologueSavedData.State.LOBBY
                     && data.getLobbyTicks() <= 5;

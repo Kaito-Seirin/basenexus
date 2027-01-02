@@ -1329,10 +1329,15 @@ public final class NexusPackets {
     // V15.1 Sector-01 Co-op Prologue & Player Animation Sync Payloads
     // -------------------------------------------------------------------------
 
-    public record PrologueLobbyPlayer(UUID uuid, String name, boolean ready, boolean host) {
+    public record PrologueLobbyPlayer(UUID uuid, String name, String callsign, boolean ready, boolean host) {
+        public PrologueLobbyPlayer(UUID uuid, String name, boolean ready, boolean host) {
+            this(uuid, name, "", ready, host);
+        }
+
         public static final StreamCodec<FriendlyByteBuf, PrologueLobbyPlayer> STREAM_CODEC = StreamCodec.composite(
                 UUIDUtil.STREAM_CODEC, PrologueLobbyPlayer::uuid,
                 ByteBufCodecs.STRING_UTF8, PrologueLobbyPlayer::name,
+                ByteBufCodecs.STRING_UTF8, PrologueLobbyPlayer::callsign,
                 ByteBufCodecs.BOOL, PrologueLobbyPlayer::ready,
                 ByteBufCodecs.BOOL, PrologueLobbyPlayer::host,
                 PrologueLobbyPlayer::new

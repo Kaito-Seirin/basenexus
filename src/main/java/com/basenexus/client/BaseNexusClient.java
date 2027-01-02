@@ -119,7 +119,7 @@ public final class BaseNexusClient {
         NexusPackets.setPrologueLobbySyncHandler(payload -> {
             java.util.List<PrologueLobbyScreen.LobbyPlayerEntry> entries = new java.util.ArrayList<>(payload.players().size());
             for (NexusPackets.PrologueLobbyPlayer p : payload.players()) {
-                entries.add(new PrologueLobbyScreen.LobbyPlayerEntry(p.uuid(), p.name(), p.ready(), p.host()));
+                entries.add(new PrologueLobbyScreen.LobbyPlayerEntry(p.uuid(), p.name(), p.callsign(), p.ready(), p.host()));
             }
             PrologueLobbyScreen.updateLobbyData(payload.state(), payload.genProgress(), entries, payload.isHost(), payload.autoOpen());
         });

@@ -1,5 +1,6 @@
 package com.basenexus.client;
 
+import com.basenexus.client.ui.HoloVoidBackdrop;
 import com.basenexus.client.ui.NexusUiKit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -92,8 +93,15 @@ public class WorldStartChoiceScreen extends Screen {
         if (cs.isEmpty()) cs = defaultCallsign;
         choiceHandler.onChoose(startPrologue, cs, coopMode);
         if (startPrologue) {
-            // V18: open opaque dark loading screen IMMEDIATELY so Solo/Co-op NEVER flashes plain world!
-            PrologueLoadingScreen.updateProgress("GENERATING", 0.0F, coopMode);
+            if (coopMode) {
+                // V28.1: Open Holographic Co-op Lobby immediately so Host can share E4MC/LAN link before generation!
+                if (minecraft != null) {
+                    minecraft.setScreen(new PrologueLobbyScreen());
+                }
+            } else {
+                // Solo: open opaque dark loading screen immediately so plain world never flashes
+                PrologueLoadingScreen.updateProgress("GENERATING", 0.0F, false);
+            }
         } else {
             this.onClose();
         }
@@ -109,12 +117,12 @@ public class WorldStartChoiceScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         if (renderingBody) return; // Prevent MC 1.21.1 super.render() from painting over panel/text.
-        g.fill(0, 0, this.width, this.height, NexusUiKit.BG_BACKDROP);
+        HoloVoidBackdrop.render(g, this.width, this.height, partialTick);
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        g.fill(0, 0, this.width, this.height, NexusUiKit.BG_BACKDROP);
+        HoloVoidBackdrop.render(g, this.width, this.height, partialTick);
         NexusUiKit.drawPanel(g, left, top, PANEL_W, PANEL_H, NexusUiKit.CYAN);
         NexusUiKit.drawHeaderBar(g, this.font, left + 2, top + 2, PANEL_W - 4, 24,
                 Component.translatable("screen.basenexus.start.title"), NexusUiKit.CYAN);

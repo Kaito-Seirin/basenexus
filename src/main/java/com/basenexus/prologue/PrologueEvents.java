@@ -53,6 +53,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -140,8 +141,10 @@ public class PrologueEvents {
     public static void handleWorldStartChoice(ServerPlayer sp, boolean startPrologue, String callsign, boolean coopMode) {
         if (!(sp.level() instanceof ServerLevel sl)) return;
         PrologueSavedData data = PrologueSavedData.get(sl);
+        String resolvedCallsign = (callsign == null || callsign.isBlank()) ? sp.getGameProfile().getName() : callsign;
         data.setStartChoicePending(false);
-        data.setCallsign(callsign == null || callsign.isBlank() ? sp.getGameProfile().getName() : callsign);
+        data.setCallsign(resolvedCallsign);
+        data.setPlayerCallsign(sp.getUUID(), resolvedCallsign);
         data.setCoopMode(coopMode);
 
         if (!startPrologue) {
@@ -155,9 +158,23 @@ public class PrologueEvents {
         data.setPrologueChosen(true);
         data.setPdaAiTransferred(false);
         PrologueMeltdownDirector.emitPdaDormant(sl, sp, true);
-        beginPrologueRun(sl, sp, PrologueSavedData.DEFAULT_MELTDOWN_TICKS / 20, !coopMode);
-        // V17: stays in State.GENERATING showing opaque dark PrologueLoadingScreen (0->100%)
-        // until build completes, then Solo skips directly to WAKEUP and Co-op enters LOBBY!
+
+        if (coopMode) {
+            // V28.1: Enter instant Holographic E4MC Lobby BEFORE generating Site-01 so Host can invite friends first!
+            data.setHostUuid(sp.getUUID());
+            data.addParticipant(sp.getUUID());
+            data.markReady(sp.getUUID(), false);
+            data.setStructurePlaced(false);
+            data.setLobbyCompleted(false);
+            data.setState(PrologueSavedData.State.LOBBY);
+            data.setLobbyTicks(0);
+            sp.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 120, 4, false, false));
+            sp.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 120, 10, false, false));
+            PrologueMeltdownDirector.emitLobbySyncTo(sl, data, sp, true);
+            return;
+        }
+
+        beginPrologueRun(sl, sp, PrologueSavedData.DEFAULT_MELTDOWN_TICKS / 20, true);
     }
 
     public static void beginPrologueRun(ServerLevel sl, ServerPlayer host, int durationSeconds) {
@@ -165,23 +182,38 @@ public class PrologueEvents {
     }
 
     public static void beginPrologueRun(ServerLevel sl, ServerPlayer host, int durationSeconds, boolean soloMode) {
+        beginPrologueRun(sl, host, durationSeconds, soloMode, false);
+    }
+
+    private static void beginPrologueRun(ServerLevel sl, ServerPlayer host, int durationSeconds,
+                                         boolean soloMode, boolean lobbyAlreadyCompleted) {
         PrologueSavedData data = PrologueSavedData.get(sl);
+        Set<UUID> prevParticipants = new java.util.HashSet<>(data.getParticipants());
+        UUID savedHost = data.getHostUuid() != null ? data.getHostUuid() : host.getUUID();
         clearTransientState();
         PrologueStructurePlacer.beginPlacement(sl, data, host.blockPosition());
         data.setPrologueChosen(true);
         data.setStartChoicePending(false);
         data.setCoopMode(!soloMode);
+        data.setLobbyCompleted(lobbyAlreadyCompleted);
         data.setMeltdownDurationTicks(durationSeconds * 20);
         data.setState(PrologueSavedData.State.GENERATING);
-        data.setHostUuid(host.getUUID());
+        data.setHostUuid(savedHost);
         data.setLobbyTicks(0);
         generatingTicks = 0;
 
+        for (UUID uid : prevParticipants) {
+            data.addParticipant(uid);
+        }
         List<ServerPlayer> online = sl.getServer().getPlayerList().getPlayers();
         List<BlockPos> pods = data.getCryoPodPositions();
         for (int i = 0; i < online.size(); i++) {
             ServerPlayer sp = online.get(i);
             data.addParticipant(sp.getUUID());
+            if (!data.hasPlayerCallsign(sp.getUUID())) {
+                data.setPlayerCallsign(sp.getUUID(), sp.getGameProfile().getName());
+            }
+            sp.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
             // V18 Survival horror start: stash/clear starting flashlight & guidebook so player wakes up empty-handed!
             stashAndClearInventory(sp);
             data.setWearingCryoSuit(sp.getUUID(), true);
@@ -201,9 +233,7 @@ public class PrologueEvents {
             sp.teleportTo(sl, standPos.getX() + 0.5D, standPos.getY(), standPos.getZ() + 0.5D, yaw, 0.0F);
             sp.fallDistance = 0.0F;
         }
-        if (!soloMode) {
-            PrologueMeltdownDirector.emitLobbySync(sl, data);
-        }
+        PrologueMeltdownDirector.emitLobbySync(sl, data);
     }
 
     public static void handleLobbyAction(ServerPlayer sp, int actionId) {
@@ -222,9 +252,24 @@ public class PrologueEvents {
             boolean isHost = sp.hasPermissions(2)
                     || (data.getHostUuid() != null && data.getHostUuid().equals(sp.getUUID()));
             if (isHost) {
+                if (!data.isStructurePlaced()) {
+                    beginPrologueRun(sl, sp, PrologueSavedData.DEFAULT_MELTDOWN_TICKS / 20, false, true);
+                    return;
+                }
                 startWakeupSequence(sl, data);
             } else {
                 sp.displayClientMessage(Component.translatable("message.basenexus.prologue.host_only"), true);
+            }
+        } else if (actionId == 10 || actionId == 11 || actionId == 12) {
+            String key = switch (actionId) {
+                case 10 -> "kaito";
+                case 11 -> "nikita";
+                default -> "specialist";
+            };
+            data.setPlayerCallsign(sp.getUUID(), key);
+            boolean isHost = data.getHostUuid() != null && data.getHostUuid().equals(sp.getUUID());
+            if (isHost) {
+                data.setCallsign(key);
             }
         }
         PrologueMeltdownDirector.emitLobbySync(sl, data);
@@ -236,7 +281,15 @@ public class PrologueEvents {
         if (players.isEmpty()) return;
         boolean allReady = players.stream().allMatch(p -> data.isReady(p.getUUID()));
         if (allReady) {
-            startWakeupSequence(sl, data);
+            if (!data.isStructurePlaced()) {
+                ServerPlayer host = players.stream()
+                        .filter(p -> data.getHostUuid() != null && data.getHostUuid().equals(p.getUUID()))
+                        .findFirst()
+                        .orElse(players.get(0));
+                beginPrologueRun(sl, host, PrologueSavedData.DEFAULT_MELTDOWN_TICKS / 20, false, true);
+            } else {
+                startWakeupSequence(sl, data);
+            }
         }
     }
 
@@ -433,7 +486,7 @@ public class PrologueEvents {
                 if (!data.hasPendingBuild() || generatingTicks >= GENERATING_MAX_TICKS) {
                     PrologueStructurePlacer.finalizePlacedBlockEntities(sl, data);
                     generatingTicks = 0;
-                    if (data.isCoopMode()) {
+                    if (data.isCoopMode() && !data.isLobbyCompleted()) {
                         data.setState(PrologueSavedData.State.LOBBY);
                         data.setLobbyTicks(0);
                         PrologueMeltdownDirector.emitLobbySync(sl, data);
@@ -446,8 +499,16 @@ public class PrologueEvents {
                 int lt = data.getLobbyTicks() + 1;
                 data.setLobbyTicks(lt);
                 if (lt % 20 == 0) {
+                    if (!data.isStructurePlaced()) {
+                        for (ServerPlayer sp : getOnlineParticipants(sl, data)) {
+                            sp.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 45, 4, false, false));
+                            sp.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 45, 10, false, false));
+                        }
+                    }
                     PrologueMeltdownDirector.emitLobbySync(sl, data);
-                    tryAdvanceFromLobby(sl, data);
+                    if (data.isStructurePlaced()) {
+                        tryAdvanceFromLobby(sl, data);
+                    }
                 }
             }
             case WAKEUP -> {
@@ -696,6 +757,11 @@ public class PrologueEvents {
         if (!(event.getEntity() instanceof ServerPlayer sp) || !(sp.level() instanceof ServerLevel sl)) return;
         if (!PrologueSavedData.isPrologueActive(sl)) return;
         PrologueSavedData data = PrologueSavedData.get(sl);
+        if (data.getState() == PrologueSavedData.State.LOBBY
+                || data.getState() == PrologueSavedData.State.GENERATING) {
+            event.setCanceled(true);
+            return;
+        }
         BlockPos decon = data.getDeconControllerPos();
         if (!decon.equals(BlockPos.ZERO) && sp.blockPosition().distSqr(decon) <= 6.25D) {
             // Zero damage of ANY kind (suffocation/inWall/magic/mob) inside the Site-01 Decon Chamber!
@@ -835,6 +901,19 @@ public class PrologueEvents {
         if (!data.isActiveRun()) return;
 
         data.addParticipant(sp.getUUID());
+        if (!data.hasPlayerCallsign(sp.getUUID())) {
+            data.setPlayerCallsign(sp.getUUID(), sp.getGameProfile().getName());
+        }
+        if (data.getState() == PrologueSavedData.State.LOBBY && !data.isStructurePlaced()) {
+            // V28.1: Pre-generation E4MC Co-op Lobby — hold friend safely in place and auto-open lobby!
+            data.markReady(sp.getUUID(), false);
+            sp.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 120, 4, false, false));
+            sp.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 120, 10, false, false));
+            PrologueMeltdownDirector.emitLobbySync(sl, data);
+            PrologueMeltdownDirector.emitLobbySyncTo(sl, data, sp, true);
+            PrologueMeltdownDirector.emitCraterVaultSync(sl, sp, data);
+            return;
+        }
         BlockPos cp = data.getCheckpointPos(data.getCheckpoint());
         sp.teleportTo(sl, cp.getX() + 0.5D, cp.getY(), cp.getZ() + 0.5D, -90.0F, 0.0F);
         sp.fallDistance = 0.0F;

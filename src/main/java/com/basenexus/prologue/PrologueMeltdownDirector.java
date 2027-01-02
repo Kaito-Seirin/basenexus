@@ -139,8 +139,41 @@ public final class PrologueMeltdownDirector {
     public static void setGuardTickHook(@Nullable Consumer<ServerLevel> hook) { guardTickHook = hook; }
 
     public static void emitLobbySync(ServerLevel sl, PrologueSavedData data) {
-        if (lobbySyncListener != null) {
-            lobbySyncListener.onLobbySync(sl, data, data.getBuildProgress());
+        sendLobbySyncDirect(sl, data, null, false);
+    }
+
+    public static void emitLobbySyncTo(ServerLevel sl, PrologueSavedData data, ServerPlayer target, boolean forceAutoOpen) {
+        sendLobbySyncDirect(sl, data, target, forceAutoOpen);
+    }
+
+    private static void sendLobbySyncDirect(ServerLevel sl, PrologueSavedData data,
+                                            @Nullable ServerPlayer onlyTarget, boolean forceAutoOpen) {
+        List<ServerPlayer> players = PrologueEvents.getOnlineParticipants(sl, data);
+        List<com.basenexus.network.NexusPackets.PrologueLobbyPlayer> entries = new java.util.ArrayList<>(players.size());
+        for (ServerPlayer p : players) {
+            boolean isHost = p.hasPermissions(2)
+                    || (data.getHostUuid() != null && data.getHostUuid().equals(p.getUUID()));
+            String callsign = data.getPlayerCallsign(p.getUUID(), p.getGameProfile().getName());
+            entries.add(new com.basenexus.network.NexusPackets.PrologueLobbyPlayer(
+                    p.getUUID(), p.getGameProfile().getName(), callsign, data.isReady(p.getUUID()), isHost));
+        }
+        boolean defaultAutoOpen = data.getState() == PrologueSavedData.State.LOBBY && data.getLobbyTicks() <= 5;
+        String stateName = data.getState().name();
+        float progress = data.getBuildProgress();
+        if (onlyTarget != null) {
+            boolean isHost = onlyTarget.hasPermissions(2)
+                    || (data.getHostUuid() != null && data.getHostUuid().equals(onlyTarget.getUUID()));
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(onlyTarget,
+                    new com.basenexus.network.NexusPackets.PrologueLobbySyncPayload(
+                            stateName, progress, entries, isHost, forceAutoOpen || defaultAutoOpen));
+            return;
+        }
+        for (ServerPlayer p : players) {
+            boolean isHost = p.hasPermissions(2)
+                    || (data.getHostUuid() != null && data.getHostUuid().equals(p.getUUID()));
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p,
+                    new com.basenexus.network.NexusPackets.PrologueLobbySyncPayload(
+                            stateName, progress, entries, isHost, defaultAutoOpen));
         }
     }
 
@@ -209,12 +242,24 @@ public final class PrologueMeltdownDirector {
     }
 
     public static void emitCallsignCueAll(ServerLevel sl, PrologueSavedData data, String cueId, String speakerTag, int colorRgb, int durationMs) {
-        String key = data.getCallsignKey();
-        String display = data.getCallsignDisplay();
-        for (ServerPlayer sp : PrologueEvents.getOnlineParticipants(sl, data)) {
-            String name = display.isBlank() ? sp.getGameProfile().getName() : display;
+        List<ServerPlayer> players = PrologueEvents.getOnlineParticipants(sl, data);
+        if (players.isEmpty()) return;
+        if (players.size() == 1) {
+            ServerPlayer sp = players.get(0);
+            String key = data.getPlayerCallsign(sp.getUUID(), sp.getGameProfile().getName());
+            String name = formatCallsignDisplay(key, sp.getGameProfile().getName());
             if (callsignCueListener != null) {
                 callsignCueListener.onCallsignCue(sl, sp, cueId, key, name);
+            } else {
+                emitCuePlayer(sl, sp, cueId, speakerTag, colorRgb, durationMs);
+            }
+            return;
+        }
+        String squadKey = data.resolveSquadCallsignKey(players);
+        String squadName = formatCallsignDisplay(squadKey, "Specialists");
+        for (ServerPlayer sp : players) {
+            if (callsignCueListener != null) {
+                callsignCueListener.onCallsignCue(sl, sp, cueId, squadKey, squadName);
             } else {
                 emitCuePlayer(sl, sp, cueId, speakerTag, colorRgb, durationMs);
             }
@@ -229,13 +274,24 @@ public final class PrologueMeltdownDirector {
 
     public static void emitAriaTransfer(ServerLevel sl, ServerPlayer sp, PrologueSavedData data) {
         emitPdaDormant(sl, sp, false);
-        String name = data.getCallsignDisplay().isBlank() ? sp.getGameProfile().getName() : data.getCallsignDisplay();
+        String key = data.getPlayerCallsign(sp.getUUID(), sp.getGameProfile().getName());
+        String name = formatCallsignDisplay(key, sp.getGameProfile().getName());
         if (callsignCueListener != null) {
-            callsignCueListener.onCallsignCue(sl, sp, CUE_ARIA_TRANSFER, data.getCallsignKey(), name);
+            callsignCueListener.onCallsignCue(sl, sp, CUE_ARIA_TRANSFER, key, name);
         } else {
             emitCuePlayer(sl, sp, CUE_ARIA_TRANSFER, "FACILITY", 0x2EE6FF, 12200);
         }
         sp.displayClientMessage(Component.translatable("message.basenexus.aria.transferred"), false);
+    }
+
+    private static String formatCallsignDisplay(String callsignKey, String fallback) {
+        return switch (callsignKey == null ? "" : callsignKey) {
+            case "kaito" -> "Kaito";
+            case "nikita" -> "Nikita";
+            case "kaito_nikita" -> "Kaito & Nikita";
+            case "specialists" -> "Specialists";
+            default -> (fallback == null || fallback.isBlank()) ? "Specialist" : fallback;
+        };
     }
 
     public static void spawnCourtyardGuards(ServerLevel sl, PrologueSavedData data) {
@@ -825,13 +881,25 @@ public final class PrologueMeltdownDirector {
                         .setValue(com.basenexus.block.FallenSoldierBlock.VARIANT, variant)
                         .setValue(com.basenexus.block.FallenSoldierBlock.LOOTED, false), Block.UPDATE_CLIENTS);
             }
-            // V28: Clear all surviving non-player LivingEntities within R=70m of T5 blast center
+            // V28.1 P1 #5: Only discard Aegis guards, Spore/Hordes/Enemy mobs, and untamed wild animals —
+            // strictly spare Players, Villagers, NexusDrones, ArkTurrets, and tamed pets!
             net.minecraft.world.phys.AABB wipeBox = new net.minecraft.world.phys.AABB(corePos).inflate(70.0D, 48.0D, 70.0D);
             double rSq = 70.0D * 70.0D;
             List<net.minecraft.world.entity.LivingEntity> survivors = sl.getEntitiesOfClass(
                     net.minecraft.world.entity.LivingEntity.class, wipeBox,
-                    e -> !(e instanceof net.minecraft.world.entity.player.Player) && !e.isRemoved()
-                            && e.blockPosition().distSqr(corePos) <= rSq);
+                    e -> {
+                        if (e.isRemoved() || e.blockPosition().distSqr(corePos) > rSq) return false;
+                        if (e instanceof net.minecraft.world.entity.player.Player) return false;
+                        if (e instanceof net.minecraft.world.entity.npc.Villager) return false;
+                        if (e instanceof com.basenexus.entity.NexusDroneEntity) return false;
+                        if (e instanceof com.basenexus.entity.ArkTurretEntity) return false;
+                        if (e instanceof net.minecraft.world.entity.TamableAnimal ta && ta.isTame()) return false;
+                        return com.basenexus.compat.EasyNpcCompat.isAegisGuard(e)
+                                || com.basenexus.compat.ModIntegrations.isSporeEntity(e)
+                                || com.basenexus.compat.ModIntegrations.isHordeEntity(e)
+                                || e instanceof net.minecraft.world.entity.monster.Enemy
+                                || e instanceof net.minecraft.world.entity.animal.Animal;
+                    });
             for (net.minecraft.world.entity.LivingEntity entity : survivors) {
                 entity.discard();
             }

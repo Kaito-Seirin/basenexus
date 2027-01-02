@@ -1,5 +1,6 @@
 package com.basenexus.client;
 
+import com.basenexus.client.ui.HoloVoidBackdrop;
 import com.basenexus.client.ui.NexusUiKit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -17,7 +18,7 @@ import net.minecraft.util.Mth;
 public class PrologueLoadingScreen extends Screen {
     private static final int MIN_PANEL_W = 280;
     private static final int MAX_PANEL_W = 368;
-    private static final int PANEL_H = 148;
+    private static final int PANEL_H = 160;
 
     private static float syncedProgress = 0.0F;
     private static boolean syncedCoopMode = false;
@@ -47,16 +48,8 @@ public class PrologueLoadingScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        // Solid opaque Aegis-Nexus dark backdrop (zero vanilla Gaussian blur).
-        g.fill(0, 0, this.width, this.height, 0xFF050910);
-        // Subtle vignette edge bands
-        int band = Math.max(12, this.height / 14);
-        for (int i = 0; i < band; i++) {
-            int alpha = Math.round((1.0F - i / (float) band) * 90.0F);
-            int col = (alpha << 24) | 0x000000;
-            g.fill(0, i, this.width, i + 1, col);
-            g.fill(0, this.height - 1 - i, this.width, this.height - i, col);
-        }
+        // V28.1 100% opaque A.R.I.A. Holographic Simulation Void (zero Overworld bleed / Gaussian blur).
+        HoloVoidBackdrop.render(g, this.width, this.height, partialTick);
     }
 
     @Override
@@ -170,7 +163,15 @@ public class PrologueLoadingScreen extends Screen {
         String footStr = this.font.width(footer) > phaseMaxW
                 ? this.font.plainSubstrByWidth(footer.getString(), Math.max(20, phaseMaxW - 6)) + "…"
                 : footer.getString();
-        g.drawCenteredString(this.font, footStr, left + panelW / 2, top + 118, NexusUiKit.TEXT_SECONDARY);
+        g.drawCenteredString(this.font, footStr, left + panelW / 2, top + 114, NexusUiKit.TEXT_SECONDARY);
+
+        // V28.1 animated rotating A.R.I.A. telemetry status line
+        int tipIdx = (int) ((nowMs / 3200L) % 4L);
+        Component tip = Component.translatable("screen.basenexus.loading.aria_tip." + tipIdx);
+        String tipStr = this.font.width(tip) > phaseMaxW
+                ? this.font.plainSubstrByWidth(tip.getString(), Math.max(20, phaseMaxW - 6)) + "..."
+                : tip.getString();
+        g.drawCenteredString(this.font, tipStr, left + panelW / 2, top + 134, NexusUiKit.withAlpha(NexusUiKit.CYAN, 210));
     }
 
     @Override

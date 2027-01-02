@@ -362,20 +362,22 @@ public class DropPodEntity extends Entity implements GeoEntity {
             }
         }
 
-        BlockPos eventPos = new BlockPos(cx, fy, cz);
-        sl.playSound(null, eventPos, CAVERN_FLOOR_SMASH_SFX, SoundSource.BLOCKS, 2.4F, isFinal ? 0.85F : 1.0F);
-        sl.playSound(null, eventPos, CHAIN_WHIP_SNAP_SFX, SoundSource.BLOCKS, 1.6F, 1.0F);
-        if (isFinal) {
-            sl.playSound(null, eventPos, CAVERN_BREACH_RUMBLE_SFX, SoundSource.BLOCKS, 2.5F, 0.95F);
-            sl.playSound(null, eventPos, SHOCKWAVE_BOOM_SFX, SoundSource.BLOCKS, 1.9F, 0.9F);
-        }
+        if (broken > 0) {
+            BlockPos eventPos = new BlockPos(cx, fy, cz);
+            sl.playSound(null, eventPos, CAVERN_FLOOR_SMASH_SFX, SoundSource.BLOCKS, 2.4F, isFinal ? 0.85F : 1.0F);
+            sl.playSound(null, eventPos, CHAIN_WHIP_SNAP_SFX, SoundSource.BLOCKS, 1.6F, 1.0F);
+            if (isFinal) {
+                sl.playSound(null, eventPos, CAVERN_BREACH_RUMBLE_SFX, SoundSource.BLOCKS, 2.5F, 0.95F);
+                sl.playSound(null, eventPos, SHOCKWAVE_BOOM_SFX, SoundSource.BLOCKS, 1.9F, 0.9F);
+            }
 
-        sendParticlesNearby(sl, new BlockParticleOption(ParticleTypes.BLOCK, sampleState),
-                getX(), fy + 0.4D, getZ(), 36, 2.4D, 0.5D, 2.4D, 0.25D);
-        sendParticlesNearby(sl, ParticleTypes.CLOUD,
-                getX(), fy + 0.5D, getZ(), 14, 2.2D, 0.4D, 2.2D, 0.08D);
-        sendParticlesNearby(sl, ParticleTypes.ELECTRIC_SPARK,
-                getX(), getY() + 3.2D, getZ(), 8, 0.4D, 1.0D, 0.4D, 0.16D);
+            sendParticlesNearby(sl, new BlockParticleOption(ParticleTypes.BLOCK, sampleState),
+                    getX(), fy + 0.4D, getZ(), 36, 2.4D, 0.5D, 2.4D, 0.25D);
+            sendParticlesNearby(sl, ParticleTypes.CLOUD,
+                    getX(), fy + 0.5D, getZ(), 14, 2.2D, 0.4D, 2.2D, 0.08D);
+            sendParticlesNearby(sl, ParticleTypes.ELECTRIC_SPARK,
+                    getX(), getY() + 3.2D, getZ(), 8, 0.4D, 1.0D, 0.4D, 0.16D);
+        }
     }
 
     private void triggerImpact(ServerLevel sl, float targetY) {
@@ -414,6 +416,11 @@ public class DropPodEntity extends Entity implements GeoEntity {
             } else {
                 rider.setPos(safe.x, safe.y, safe.z);
             }
+        }
+
+        // Open-sky landing scorch ring (5x5 natural ground only, zero base/BE/fluid griefing!)
+        if (getPodMode() == PodMode.SUPPORT_SQUAD || getPodMode() == PodMode.LOOT_POD) {
+            stampLandingScorchRing(sl, landPos.below());
         }
 
         // Support squad pods deploy 2 Aegis tactical guards each (2 pods -> 4 guards total!)
@@ -565,6 +572,31 @@ public class DropPodEntity extends Entity implements GeoEntity {
         out.addAll(table.getRandomItems(params));
         addOptionalItem(out, "tacz:ammo_box", 1);
         return out;
+    }
+
+    private static void stampLandingScorchRing(ServerLevel sl, BlockPos groundCenter) {
+        BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                int d2 = dx * dx + dz * dz;
+                if (d2 > 5) continue;
+                mp.set(groundCenter.getX() + dx, groundCenter.getY(), groundCenter.getZ() + dz);
+                if (DropPodDirector.isProtectedShaftBlock(sl, mp)) continue;
+                BlockState cur = sl.getBlockState(mp);
+                if (!cur.getFluidState().isEmpty()) continue;
+                if (!isNaturalScorchable(cur)) continue;
+                BlockState scorched = d2 <= 1 ? Blocks.BASALT.defaultBlockState()
+                        : (d2 <= 2 ? Blocks.CRACKED_DEEPSLATE_TILES.defaultBlockState()
+                        : Blocks.COARSE_DIRT.defaultBlockState());
+                sl.setBlock(mp, scorched, Block.UPDATE_CLIENTS);
+            }
+        }
+    }
+
+    private static boolean isNaturalScorchable(BlockState st) {
+        return st.is(Blocks.GRASS_BLOCK) || st.is(Blocks.SAND) || st.is(Blocks.RED_SAND)
+                || st.is(Blocks.DIRT) || st.is(Blocks.COARSE_DIRT) || st.is(Blocks.GRAVEL)
+                || st.is(Blocks.SNOW_BLOCK);
     }
 
     private static void addOptionalItem(List<ItemStack> out, String id, int count) {

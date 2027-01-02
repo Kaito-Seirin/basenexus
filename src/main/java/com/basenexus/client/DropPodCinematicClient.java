@@ -173,6 +173,9 @@ public final class DropPodCinematicClient {
     public static boolean isActive() { return active; }
     public static boolean isFullMode() { return active && fullMode; }
     public static boolean isTracking(int entityId) { return active && podEntityId == entityId; }
+    public static boolean isInsideVisorFor(int entityId) {
+        return active && fullMode && podEntityId == entityId && normalizedSec(0.0F) < 1.12F;
+    }
 
     private static float timelineLenSec() {
         return cavernChainMode ? CAVERN_TIMELINE_SEC : SITE02_TIMELINE_SEC;
@@ -358,12 +361,12 @@ public final class DropPodCinematicClient {
         float podYaw = pod != null ? pod.getYRot() : savedBaseYaw;
 
         if (tSec < 1.1F) {
-            // 0.0-1.1s: Locked cleanly at FRONT VISOR GLASS (detached=false, ZERO skull/hair clipping!)
+            // 0.0-1.1s: Locked cleanly at real visor slit center (py+1.98); pod hidden locally so steel NEVER clips!
             float rumble = 0.85F + 0.45F * tSec + breachAmp * 0.6F;
             float yr = podYaw * Mth.DEG_TO_RAD;
-            double ex = px - Math.sin(yr) * 0.82D;
-            double ey = py + 1.55D;
-            double ez = pz + Math.cos(yr) * 0.82D;
+            double ex = px - Math.sin(yr) * 0.68D;
+            double ey = py + 1.98D;
+            double ez = pz + Math.cos(yr) * 0.68D;
             lastCamX = ex;
             lastCamY = ey;
             lastCamZ = ez;
@@ -622,6 +625,18 @@ public final class DropPodCinematicClient {
         if (tSec < 1.35F) {
             float alpha01 = tSec < 1.1F ? 1.0F : (1.0F - (tSec - 1.1F) / 0.25F);
             renderBarredViewportHud(g, w, h, Mth.clamp(alpha01, 0.0F, 1.0F));
+        }
+
+        // 1b. Slick 0.25s visor shutter-blink (0.98-1.23s) softening the visor-to-chase cinema cut!
+        if (tSec >= 0.98F && tSec <= 1.23F) {
+            float phase = (tSec - 0.98F) / 0.25F;
+            float pulse = (float) Math.sin(phase * Math.PI);
+            int shutterA = Math.round(pulse * 225.0F);
+            if (shutterA > 2) {
+                g.fill(0, 0, w, h, (shutterA << 24) | 0x050C12);
+                int slitA = Math.round(pulse * 120.0F);
+                g.fill(0, h / 2 - 1, w, h / 2 + 1, (slitA << 24) | 0x35D0FF);
+            }
         }
 
         // 2. Wind / dust streaks during pullback descent

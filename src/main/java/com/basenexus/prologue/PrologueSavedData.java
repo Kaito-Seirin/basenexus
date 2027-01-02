@@ -147,6 +147,7 @@ public class PrologueSavedData extends SavedData {
     private final List<BlockPos> lockerPositions = new ArrayList<>();
 
     private final Set<Long> drainedChunks = new HashSet<>();
+    private final Set<Long> preClearedChunks = new HashSet<>();
 
     // Chunk-keyed build & ruin queues (survive restarts; drain only in loaded chunks!)
     private final Map<Long, Deque<ChunkBlockEdit>> pendingBuildChunks = new HashMap<>();
@@ -158,6 +159,8 @@ public class PrologueSavedData extends SavedData {
     private int ruinDoneCount = 0;
 
     private final Set<UUID> readyPlayers = new HashSet<>();
+    private final Map<UUID, String> playerCallsigns = new HashMap<>();
+    private boolean lobbyCompleted = false;
     private final Set<UUID> wokenPlayers = new HashSet<>();
     private final Map<UUID, Role> claimedKits = new HashMap<>();
     private final Set<UUID> seedZeroGranted = new HashSet<>();
@@ -334,6 +337,8 @@ public class PrologueSavedData extends SavedData {
             pendingBuildChunks.remove(chunkKey);
             return 0;
         }
+        // V28.1 P0 #3: Wipe foreign Lost Cities sky + ground-floor blocks BEFORE placing Site-01 blocks!
+        preClearLostCitiesInChunk(sl, chunkKey);
         int placed = 0;
         while (!q.isEmpty() && placed < maxBudget) {
             ChunkBlockEdit edit = q.pollFirst();
@@ -352,6 +357,53 @@ public class PrologueSavedData extends SavedData {
         }
         if (placed > 0) setDirty();
         return placed;
+    }
+
+    /**
+     * V28.1 P0 #3: One-time pre-clear of foreign Lost Cities skyscrapers & ground-floor concrete
+     * stumps inside Site-01 (bx0-3..bx1+3, bz0-3..bz1+3, surfaceY+1..surfaceY+72) executed
+     * BEFORE Site-01's queued blocks are placed in the chunk, eliminating both stumps and slicing!
+     */
+    private void preClearLostCitiesInChunk(ServerLevel sl, long chunkKey) {
+        if (!hasBounds || !sl.dimension().location().equals(dimensionId)) return;
+        if (!preClearedChunks.add(chunkKey)) return;
+        int cx = ChunkPos.getX(chunkKey);
+        int cz = ChunkPos.getZ(chunkKey);
+        if (!sl.hasChunk(cx, cz)) {
+            preClearedChunks.remove(chunkKey);
+            return;
+        }
+        int bx0 = origin.getX();
+        int bz0 = origin.getZ();
+        int bx1 = bx0 + 127;
+        int bz1 = bz0 + 127;
+        int xStart = Math.max(cx << 4, bx0 - 3);
+        int xEnd = Math.min((cx << 4) + 15, bx1 + 3);
+        int zStart = Math.max(cz << 4, bz0 - 3);
+        int zEnd = Math.min((cz << 4) + 15, bz1 + 3);
+        if (xStart > xEnd || zStart > zEnd) return;
+
+        int surfTopY = Math.min(sl.getMaxBuildHeight() - 1, surfaceY + 72);
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
+        int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        boolean changed = false;
+
+        for (int x = xStart; x <= xEnd; x++) {
+            for (int z = zStart; z <= zEnd; z++) {
+                for (int y = surfaceY + 1; y <= surfTopY; y++) {
+                    mp.set(x, y, z);
+                    BlockState st = sl.getBlockState(mp);
+                    if (st.isAir() || st.is(Blocks.BEDROCK)) continue;
+                    ResourceLocation key = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock());
+                    if (key != null && "basenexus".equals(key.getNamespace())) continue;
+                    if (sl.getBlockEntity(mp) != null) sl.removeBlockEntity(mp);
+                    sl.setBlock(mp, air, flags);
+                    changed = true;
+                }
+            }
+        }
+        if (changed) setDirty();
     }
 
     /**
@@ -408,21 +460,16 @@ public class PrologueSavedData extends SavedData {
                         sl.setBlock(mp, air, flags);
                     }
                 }
-                // Surface sky / Lost Cities overhang wipe (surfaceY+8..surfaceY+72) + clutter wipe (surfaceY+1..7)
+                // Safe post-build cleanup: foliage, snow, fluids & stray spawners (never slices Site-01's own tall vanilla blocks!)
                 if (x >= bx0 - 3 && x <= bx1 + 3 && z >= bz0 - 3 && z <= bz1 + 3) {
-                    boolean inEastWatchtower = lx >= 113 && lx <= 119
-                            && ((lz >= 17 && lz <= 23) || (lz >= 107 && lz <= 113));
-                    for (int y = surfaceY + 1; y <= surfTopY; y++) {
+                    int safeTopY = Math.min(sl.getMaxBuildHeight() - 1, surfaceY + 26);
+                    for (int y = surfaceY + 1; y <= safeTopY; y++) {
                         mp.set(x, y, z);
                         BlockState st = sl.getBlockState(mp);
                         if (st.isAir() || st.is(Blocks.BEDROCK)) continue;
                         ResourceLocation key = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock());
                         if (key != null && "basenexus".equals(key.getNamespace())) continue;
-                        if (y > surfaceY + 7) {
-                            if (inEastWatchtower && y <= surfaceY + 13) continue;
-                            if (sl.getBlockEntity(mp) != null) sl.removeBlockEntity(mp);
-                            sl.setBlock(mp, air, flags);
-                        } else if (isWipeableSurfaceClutter(st) || st.is(Blocks.SPAWNER)) {
+                        if (isWipeableSurfaceClutter(st) || st.is(Blocks.SPAWNER)) {
                             if (sl.getBlockEntity(mp) != null) sl.removeBlockEntity(mp);
                             sl.setBlock(mp, air, flags);
                         }
@@ -536,6 +583,7 @@ public class PrologueSavedData extends SavedData {
         ruinTotalCount = 0;
         ruinDoneCount = 0;
         drainedChunks.clear();
+        preClearedChunks.clear();
         setDirty();
     }
 
@@ -612,7 +660,9 @@ public class PrologueSavedData extends SavedData {
         ruinTotalCount = 0;
         ruinDoneCount = 0;
         drainedChunks.clear();
+        preClearedChunks.clear();
         readyPlayers.clear();
+        lobbyCompleted = false;
         wokenPlayers.clear();
         claimedKits.clear();
         seedZeroGranted.clear();
@@ -657,6 +707,7 @@ public class PrologueSavedData extends SavedData {
 
     public void resetAll() {
         resetRunPreservingChoice();
+        playerCallsigns.clear();
         startChoicePending = true;
         prologueChosen = false;
         pdaAiTransferred = false;
@@ -679,6 +730,53 @@ public class PrologueSavedData extends SavedData {
         this.callsignKey = normalizeCallsignKey(this.callsignDisplay);
         setDirty();
     }
+
+    public void setPlayerCallsign(UUID uuid, String rawCallsign) {
+        if (uuid == null) return;
+        String key = normalizeCallsignKey(rawCallsign);
+        String prev = playerCallsigns.put(uuid, key);
+        if (!key.equals(prev)) {
+            setDirty();
+        }
+    }
+
+    public String getPlayerCallsign(UUID uuid, @Nullable String playerNameFallback) {
+        if (uuid != null) {
+            String stored = playerCallsigns.get(uuid);
+            if (stored != null && !stored.isBlank()) {
+                return stored;
+            }
+        }
+        return normalizeCallsignKey(playerNameFallback);
+    }
+
+    public boolean hasPlayerCallsign(UUID uuid) {
+        return uuid != null && playerCallsigns.containsKey(uuid);
+    }
+
+    public Map<UUID, String> getPlayerCallsigns() {
+        return playerCallsigns;
+    }
+
+    public String resolveSquadCallsignKey(List<ServerPlayer> players) {
+        if (players == null || players.isEmpty()) return "specialists";
+        if (players.size() == 1) {
+            ServerPlayer sp = players.get(0);
+            return getPlayerCallsign(sp.getUUID(), sp.getGameProfile().getName());
+        }
+        boolean hasKaito = false;
+        boolean hasNikita = false;
+        for (ServerPlayer sp : players) {
+            String k = getPlayerCallsign(sp.getUUID(), sp.getGameProfile().getName());
+            if ("kaito".equals(k)) hasKaito = true;
+            else if ("nikita".equals(k)) hasNikita = true;
+        }
+        if (hasKaito && hasNikita) return "kaito_nikita";
+        return "specialists";
+    }
+
+    public boolean isLobbyCompleted() { return lobbyCompleted; }
+    public void setLobbyCompleted(boolean completed) { this.lobbyCompleted = completed; setDirty(); }
 
     public boolean isPdaAiTransferred() { return pdaAiTransferred; }
     public void setPdaAiTransferred(boolean transferred) { this.pdaAiTransferred = transferred; setDirty(); }
@@ -1009,6 +1107,19 @@ public class PrologueSavedData extends SavedData {
         }
         tag.put("ClaimedKits", kits);
 
+        CompoundTag csMap = new CompoundTag();
+        for (var e : playerCallsigns.entrySet()) {
+            csMap.putString(e.getKey().toString(), e.getValue());
+        }
+        tag.put("PlayerCallsigns", csMap);
+        tag.putBoolean("LobbyCompleted", lobbyCompleted);
+        if (!preClearedChunks.isEmpty()) {
+            long[] arr = new long[preClearedChunks.size()];
+            int pi = 0;
+            for (Long ck : preClearedChunks) arr[pi++] = ck;
+            tag.putLongArray("PreClearedChunks", arr);
+        }
+
         if (hostUuid != null) tag.putUUID("Host", hostUuid);
         tag.putInt("MeltdownDur", meltdownDurationTicks);
         tag.putInt("MeltdownRem", meltdownTicksRemaining);
@@ -1127,6 +1238,19 @@ public class PrologueSavedData extends SavedData {
             try {
                 d.claimedKits.put(UUID.fromString(key), Role.valueOf(kits.getString(key)));
             } catch (IllegalArgumentException ignored) {}
+        }
+
+        CompoundTag csMap = tag.getCompound("PlayerCallsigns");
+        for (String key : csMap.getAllKeys()) {
+            try {
+                d.playerCallsigns.put(UUID.fromString(key), normalizeCallsignKey(csMap.getString(key)));
+            } catch (IllegalArgumentException ignored) {}
+        }
+        d.lobbyCompleted = tag.getBoolean("LobbyCompleted");
+        if (tag.contains("PreClearedChunks")) {
+            for (long ck : tag.getLongArray("PreClearedChunks")) {
+                d.preClearedChunks.add(ck);
+            }
         }
 
         if (tag.hasUUID("Host")) d.hostUuid = tag.getUUID("Host");
