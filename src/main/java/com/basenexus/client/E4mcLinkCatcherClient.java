@@ -1,19 +1,25 @@
 package com.basenexus.client;
 
 import com.basenexus.BaseNexusMod;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 
+import javax.annotation.Nullable;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * V28.1 Auto-catcher for {@code *.e4mc.link} relay URLs and local LAN hosted ports from client chat.
- * Allows {@link PrologueLobbyScreen} to offer one-click Copy Link right inside the Holographic Lobby.
+ * V28.1 Auto-catcher for {@code *.e4mc.link} relay URLs and local LAN hosted ports from client chat
+ * (including {@code COPY_TO_CLIPBOARD} click events & nested siblings), plus automatic snap-back to
+ * {@link PrologueLobbyScreen} after vanilla {@code ShareToLanScreen} closes to {@code null}.
  */
 @EventBusSubscriber(modid = BaseNexusMod.MOD_ID, value = Dist.CLIENT)
 public final class E4mcLinkCatcherClient {
@@ -47,25 +53,49 @@ public final class E4mcLinkCatcherClient {
     }
 
     @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        if (!PrologueLobbyScreen.isLobbyActive()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.level == null || mc.player == null) return;
+        // Vanilla ShareToLanScreen sets screen=null after publishing; snap straight back into the Lobby.
+        if (mc.screen == null) {
+            mc.setScreen(new PrologueLobbyScreen());
+        }
+    }
+
+    @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         clear();
+        PrologueLobbyScreen.resetClientState();
     }
 
     @SubscribeEvent
     public static void onSystemChat(ClientChatReceivedEvent.System event) {
         if (event != null && event.getMessage() != null) {
-            inspect(event.getMessage().getString());
+            inspectComponent(event.getMessage());
         }
     }
 
     @SubscribeEvent
     public static void onChat(ClientChatReceivedEvent event) {
         if (event != null && event.getMessage() != null) {
-            inspect(event.getMessage().getString());
+            inspectComponent(event.getMessage());
         }
     }
 
-    private static void inspect(String raw) {
+    private static void inspectComponent(@Nullable Component comp) {
+        if (comp == null) return;
+        inspect(comp.getString());
+        ClickEvent click = comp.getStyle().getClickEvent();
+        if (click != null && click.getValue() != null) {
+            inspect(click.getValue());
+        }
+        for (Component sibling : comp.getSiblings()) {
+            inspectComponent(sibling);
+        }
+    }
+
+    private static void inspect(@Nullable String raw) {
         if (raw == null || raw.isEmpty()) return;
         Matcher e4mc = E4MC_PATTERN.matcher(raw);
         if (e4mc.find()) {

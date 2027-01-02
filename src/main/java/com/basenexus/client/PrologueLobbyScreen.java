@@ -4,6 +4,7 @@ import com.basenexus.client.ui.HoloVoidBackdrop;
 import com.basenexus.client.ui.NexusUiKit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.ShareToLanScreen;
 import net.minecraft.network.chat.Component;
@@ -61,6 +62,18 @@ public class PrologueLobbyScreen extends Screen {
 
     public static void setActionHandler(Consumer<Integer> handler) {
         actionHandler = handler != null ? handler : id -> {};
+    }
+
+    public static boolean isLobbyActive() {
+        return "LOBBY".equals(syncedState);
+    }
+
+    public static void resetClientState() {
+        syncedState = "IDLE";
+        syncedGenProgress = 0.0F;
+        syncedPlayers = new ArrayList<>();
+        syncedIsHost = false;
+        localOptimisticCallsign = "";
     }
 
     public static void updateLobbyData(String state, float genProgress, List<LobbyPlayerEntry> players,
@@ -200,11 +213,14 @@ public class PrologueLobbyScreen extends Screen {
                 : "screen.basenexus.prologue.btn_ready"));
 
         boolean host = isLocalHost();
+        boolean published = minecraft != null && minecraft.hasSingleplayerServer()
+                && minecraft.getSingleplayerServer() != null
+                && minecraft.getSingleplayerServer().isPublished();
         startSoloBtn.visible = host;
         startSoloBtn.active = host;
         if (openLanBtn != null) {
             openLanBtn.visible = host;
-            openLanBtn.active = host;
+            openLanBtn.active = host && !published;
         }
         if (copyLinkBtn != null) {
             copyLinkBtn.visible = host;
@@ -328,6 +344,14 @@ public class PrologueLobbyScreen extends Screen {
             super.render(g, mouseX, mouseY, partialTick);
         } finally {
             renderingBody = false;
+        }
+    }
+
+    @Override
+    public void onClose() {
+        // ESC opens PauseMenu (Options / Save & Quit); returning to game snaps back into Lobby.
+        if (minecraft != null) {
+            minecraft.setScreen(new PauseScreen(true));
         }
     }
 
