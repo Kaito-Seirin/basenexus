@@ -784,12 +784,29 @@ public final class PrologueMeltdownDirector {
             sl.sendParticles(ParticleTypes.CLOUD, rx, cy - 0.5D, rz, 2, 0.8, 0.4, 0.8, 0.08);
         }
 
-        // V25: IMMEDIATELY shut down T5 dome + FE + render breached ruin at T=00:00 (no lingering red dome!)
+        // V28: IMMEDIATELY destroy T5 core + clear 5x5x5 module frames + zero dome/FE!
         BlockPos corePos = resolvePrologueT5Pos(data);
         if (sl.isLoaded(corePos) && sl.getBlockEntity(corePos) instanceof BaseCoreBlockEntity t5) {
-            t5.setPrologueShieldState(false, 0.0F, 0xFF1E42);
-            t5.setBreachedRuin(true);
-            t5.markDirtyAndSync();
+            t5.forceDestroyedRuin();
+        }
+        if (sl.isLoaded(corePos)) {
+            BlockState air = Blocks.AIR.defaultBlockState();
+            BlockState slag = BaseNexusMod.VITRIFIED_CRATER_SLAG_BLOCK.get().defaultBlockState();
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dy = 0; dy <= 4; dy++) {
+                    for (int dz = -2; dz <= 2; dz++) {
+                        if (dx == 0 && dy == 0 && dz == 0) continue;
+                        BlockPos fp = corePos.offset(dx, dy, dz);
+                        if (!sl.isLoaded(fp)) continue;
+                        BlockState cur = sl.getBlockState(fp);
+                        if (cur.is(BaseNexusMod.NEXUS_DUMMY_BLOCK.get())) {
+                            if (sl.getBlockEntity(fp) != null) sl.removeBlockEntity(fp);
+                            BlockState repl = (dy == 0 && (Math.abs(dx) + Math.abs(dz)) <= 2) ? slag : air;
+                            sl.setBlock(fp, repl, Block.UPDATE_CLIENTS);
+                        }
+                    }
+                }
+            }
         }
         // Convert live surface defenders into static lootable fallen_soldier_block corpses!
         if (sl.isLoaded(corePos)) {
@@ -807,6 +824,16 @@ public final class PrologueMeltdownDirector {
                         .setValue(com.basenexus.block.FallenSoldierBlock.FACING, face)
                         .setValue(com.basenexus.block.FallenSoldierBlock.VARIANT, variant)
                         .setValue(com.basenexus.block.FallenSoldierBlock.LOOTED, false), Block.UPDATE_CLIENTS);
+            }
+            // V28: Clear all surviving non-player LivingEntities within R=70m of T5 blast center
+            net.minecraft.world.phys.AABB wipeBox = new net.minecraft.world.phys.AABB(corePos).inflate(70.0D, 48.0D, 70.0D);
+            double rSq = 70.0D * 70.0D;
+            List<net.minecraft.world.entity.LivingEntity> survivors = sl.getEntitiesOfClass(
+                    net.minecraft.world.entity.LivingEntity.class, wipeBox,
+                    e -> !(e instanceof net.minecraft.world.entity.player.Player) && !e.isRemoved()
+                            && e.blockPosition().distSqr(corePos) <= rSq);
+            for (net.minecraft.world.entity.LivingEntity entity : survivors) {
+                entity.discard();
             }
         }
 

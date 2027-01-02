@@ -60,11 +60,11 @@ public class BaseCoreModel extends GeoModel<BaseCoreBlockEntity> {
 
     @Override
     public ResourceLocation getModelResource(BaseCoreBlockEntity animatable) {
+        if (animatable.isDestroyed()) return GEO_DESTROYED;
         if (animatable.isBreachedRuin()) {
             refreshBreachedCache();
             if (hasBreachedGeo) return GEO_BREACHED_T5;
         }
-        if (animatable.isDestroyed()) return GEO_DESTROYED;
         if (animatable.isBroken()) return GEO_BROKEN;
         int t = Math.max(0, Math.min(BaseCoreBlockEntity.MAX_TIER, animatable.getTier()));
         return GEO_TIERS[t];
@@ -72,11 +72,11 @@ public class BaseCoreModel extends GeoModel<BaseCoreBlockEntity> {
 
     @Override
     public ResourceLocation getTextureResource(BaseCoreBlockEntity animatable) {
+        if (animatable.isDestroyed()) return TEX_DESTROYED;
         if (animatable.isBreachedRuin()) {
             refreshBreachedCache();
             if (hasBreachedTex) return TEX_BREACHED_T5;
         }
-        if (animatable.isDestroyed()) return TEX_DESTROYED;
         if (animatable.isBroken()) return TEX_BROKEN;
         int t = Math.max(0, Math.min(BaseCoreBlockEntity.MAX_TIER, animatable.getTier()));
         return TEX_TIERS[t];
@@ -84,12 +84,12 @@ public class BaseCoreModel extends GeoModel<BaseCoreBlockEntity> {
 
     @Override
     public ResourceLocation getAnimationResource(BaseCoreBlockEntity animatable) {
+        if (animatable.isDestroyed()) return ANIM_DESTROYED;
         if (animatable.isBreachedRuin()) {
             refreshBreachedCache();
             if (hasBreachedAnim) return ANIM_BREACHED_T5;
             return ANIM_TIERS[BaseCoreBlockEntity.MAX_TIER];
         }
-        if (animatable.isDestroyed()) return ANIM_DESTROYED;
         if (animatable.isBroken()) return ANIM_BROKEN;
         int t = Math.max(0, Math.min(BaseCoreBlockEntity.MAX_TIER, animatable.getTier()));
         return ANIM_TIERS[t];

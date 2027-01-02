@@ -68,7 +68,7 @@ public final class SeedZeroHeartbeatClient {
                 : Math.max(14, Math.round(70.0F - prox * 54.0F));
         nextPulseTick = tickCounter + interval;
 
-        float vol = Mth.clamp((0.08F + prox * 0.34F) * sfxVol, 0.03F, 0.45F);
+        float vol = Mth.clamp((0.04F + prox * 0.18F) * sfxVol, 0.02F, 0.22F);
         float pitch = cachedVaultTarget ? (0.75F + prox * 0.65F) : (0.58F + prox * 0.38F);
 
         mc.level.playLocalSound(player.getX(), player.getY(), player.getZ(),
@@ -115,14 +115,11 @@ public final class SeedZeroHeartbeatClient {
     }
 
     private static boolean carriesSeedOrCore(Player player) {
-        Inventory inv = player.getInventory();
-        for (int i = 0; i < inv.getContainerSize(); i++) {
-            ItemStack st = inv.getItem(i);
-            if (st.isEmpty()) continue;
-            if (st.getItem() instanceof SeedZeroCaseItem || st.is(BaseNexusMod.BASE_CORE_ITEM.get())) {
-                return true;
-            }
+        ItemStack main = player.getMainHandItem();
+        if (!main.isEmpty() && (main.getItem() instanceof SeedZeroCaseItem || main.is(BaseNexusMod.BASE_CORE_ITEM.get()))) {
+            return true;
         }
-        return false;
+        ItemStack off = player.getOffhandItem();
+        return !off.isEmpty() && (off.getItem() instanceof SeedZeroCaseItem || off.is(BaseNexusMod.BASE_CORE_ITEM.get()));
     }
 }

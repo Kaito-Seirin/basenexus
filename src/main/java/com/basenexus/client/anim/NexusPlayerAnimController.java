@@ -1,6 +1,7 @@
 package com.basenexus.client.anim;
 
 import com.basenexus.BaseNexusMod;
+import com.basenexus.client.CinematicActionCameraClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.resources.ResourceLocation;
@@ -16,6 +17,7 @@ import java.lang.reflect.Proxy;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
@@ -73,6 +75,17 @@ public final class NexusPlayerAnimController {
             ANIM_HELMET_EQUIP, 2400L,
             ANIM_BULKHEAD_PRY, 2400L,
             ANIM_DROP_POD_LAND, 1800L
+    );
+
+    /** V28 Hybrid mode: quick 1st-person actions show animated player arms/hands via THIRD_PERSON_MODEL. */
+    private static final Set<String> FIRST_PERSON_VISIBLE_ANIMS = Set.of(
+            ANIM_BULKHEAD_PRY,
+            ANIM_HELMET_EQUIP,
+            ANIM_THERMAL_CUTTER_USE,
+            ANIM_HACKING_DEVICE_USE,
+            ANIM_NEXUS_PDA_HOLD,
+            ANIM_LIQUIDATION_CODE_USE,
+            ANIM_OSCILLOSCOPE_SWEEP
     );
 
     private static final int LAYER_PRIORITY = 1000;
@@ -288,8 +301,9 @@ public final class NexusPlayerAnimController {
 
         try {
             Object animPlayer = keyframePlayerCtor.newInstance(keyframeAnim);
-            // Let First-person Model / vanilla hands render cleanly unless explicitly opting into 3rd-person FP mode.
-            keyframeSetFirstPersonModeMethod.invoke(animPlayer, firstPersonModel ? fpModeThirdPerson : fpModeNone);
+            // V28 Hybrid mode: show articulated arms/hands in 1st-person for quick interactive actions.
+            boolean useFpModel = firstPersonModel || FIRST_PERSON_VISIBLE_ANIMS.contains(cleanId);
+            keyframeSetFirstPersonModeMethod.invoke(animPlayer, useFpModel ? fpModeThirdPerson : fpModeNone);
             Object fpConfig = firstPersonConfigCtor.newInstance(true, true, true, true);
             keyframeSetFirstPersonConfigMethod.invoke(animPlayer, fpConfig);
 
@@ -302,6 +316,10 @@ public final class NexusPlayerAnimController {
             if (incomingCutscene) {
                 ACTIVE_CUTSCENE_ID.put(uuid, cleanId);
                 ACTIVE_CUTSCENE_UNTIL_MS.put(uuid, System.currentTimeMillis() + PROTECTED_CUTSCENE_MS.get(cleanId));
+            }
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && player == mc.player) {
+                CinematicActionCameraClient.startForAnim(cleanId);
             }
             return true;
         } catch (Throwable t) {
@@ -320,8 +338,12 @@ public final class NexusPlayerAnimController {
         if (!force && isCutsceneAnimPlaying(uuid)) {
             return false;
         }
+        String prevCutscene = ACTIVE_CUTSCENE_ID.remove(uuid);
         ACTIVE_CUTSCENE_UNTIL_MS.remove(uuid);
-        ACTIVE_CUTSCENE_ID.remove(uuid);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && player == mc.player) {
+            CinematicActionCameraClient.stopForAnim(prevCutscene);
+        }
         Object layer = resolveLayer(player);
         if (layer == null) return false;
         try {

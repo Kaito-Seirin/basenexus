@@ -152,6 +152,7 @@ public class PrologueSavedData extends SavedData {
     private final Map<Long, Deque<ChunkBlockEdit>> pendingBuildChunks = new HashMap<>();
     private int buildTotalCount = 0;
     private int buildDoneCount = 0;
+    private transient float prepProgress = 0.0F;
     private final Map<Long, Deque<ChunkBlockEdit>> pendingRuinChunks = new HashMap<>();
     private int ruinTotalCount = 0;
     private int ruinDoneCount = 0;
@@ -337,6 +338,9 @@ public class PrologueSavedData extends SavedData {
         while (!q.isEmpty() && placed < maxBudget) {
             ChunkBlockEdit edit = q.pollFirst();
             if (edit != null && !sl.isOutsideBuildHeight(edit.pos())) {
+                if (sl.getBlockEntity(edit.pos()) != null) {
+                    sl.removeBlockEntity(edit.pos());
+                }
                 sl.setBlock(edit.pos(), edit.state(), flags);
             }
             buildDoneCount++;
@@ -371,7 +375,7 @@ public class PrologueSavedData extends SavedData {
         if (xStart > xEnd || zStart > zEnd) return;
 
         int ugMinY = Math.max(sl.getMinBuildHeight(), ugOrigin.getY() - 2);
-        int surfTopY = Math.min(sl.getMaxBuildHeight() - 1, surfaceY + 26);
+        int surfTopY = Math.min(sl.getMaxBuildHeight() - 1, surfaceY + 72);
         int bx0 = origin.getX();
         int bz0 = origin.getZ();
         int bx1 = bx0 + 127;
@@ -383,8 +387,10 @@ public class PrologueSavedData extends SavedData {
 
         for (int x = xStart; x <= xEnd; x++) {
             boolean outerX = x <= bx0 + 1 || x >= bx1 - 1;
+            int lx = x - bx0;
             for (int z = zStart; z <= zEnd; z++) {
                 boolean outer = outerX || z <= bz0 + 1 || z >= bz1 - 1;
+                int lz = z - bz0;
                 // Underground fluid wipe & watertight perimeter seal
                 for (int y = ugMinY; y < surfaceY; y++) {
                     mp.set(x, y, z);
@@ -395,19 +401,29 @@ public class PrologueSavedData extends SavedData {
                                 && st.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)) {
                             sl.setBlock(mp, st.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, false), flags);
                         } else {
+                            if (sl.getBlockEntity(mp) != null) sl.removeBlockEntity(mp);
                             sl.setBlock(mp, outer ? seal : air, flags);
                         }
                     } else if (st.is(Blocks.KELP) || st.is(Blocks.KELP_PLANT) || st.is(Blocks.SEAGRASS) || st.is(Blocks.TALL_SEAGRASS)) {
                         sl.setBlock(mp, air, flags);
                     }
                 }
-                // Surface canopy / foliage / snow / fluid wipe inside Site-01 128x128 footprint
-                if (x >= bx0 - 2 && x <= bx1 + 2 && z >= bz0 - 2 && z <= bz1 + 2) {
+                // Surface sky / Lost Cities overhang wipe (surfaceY+8..surfaceY+72) + clutter wipe (surfaceY+1..7)
+                if (x >= bx0 - 3 && x <= bx1 + 3 && z >= bz0 - 3 && z <= bz1 + 3) {
+                    boolean inEastWatchtower = lx >= 113 && lx <= 119
+                            && ((lz >= 17 && lz <= 23) || (lz >= 107 && lz <= 113));
                     for (int y = surfaceY + 1; y <= surfTopY; y++) {
                         mp.set(x, y, z);
                         BlockState st = sl.getBlockState(mp);
-                        if (st.isAir()) continue;
-                        if (isWipeableSurfaceClutter(st)) {
+                        if (st.isAir() || st.is(Blocks.BEDROCK)) continue;
+                        ResourceLocation key = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock());
+                        if (key != null && "basenexus".equals(key.getNamespace())) continue;
+                        if (y > surfaceY + 7) {
+                            if (inEastWatchtower && y <= surfaceY + 13) continue;
+                            if (sl.getBlockEntity(mp) != null) sl.removeBlockEntity(mp);
+                            sl.setBlock(mp, air, flags);
+                        } else if (isWipeableSurfaceClutter(st) || st.is(Blocks.SPAWNER)) {
+                            if (sl.getBlockEntity(mp) != null) sl.removeBlockEntity(mp);
                             sl.setBlock(mp, air, flags);
                         }
                     }
@@ -464,6 +480,9 @@ public class PrologueSavedData extends SavedData {
         while (!q.isEmpty() && placed < maxBudget) {
             ChunkBlockEdit edit = q.pollFirst();
             if (edit != null && !sl.isOutsideBuildHeight(edit.pos())) {
+                if (sl.getBlockEntity(edit.pos()) != null) {
+                    sl.removeBlockEntity(edit.pos());
+                }
                 sl.setBlock(edit.pos(), edit.state(), flags);
             }
             ruinDoneCount++;
@@ -504,10 +523,15 @@ public class PrologueSavedData extends SavedData {
         return placed;
     }
 
+    public void setPrepProgress(float progress) {
+        this.prepProgress = Mth.clamp(progress, 0.0F, 0.25F);
+    }
+
     public void clearPendingQueues() {
         pendingBuildChunks.clear();
         buildTotalCount = 0;
         buildDoneCount = 0;
+        prepProgress = 0.0F;
         pendingRuinChunks.clear();
         ruinTotalCount = 0;
         ruinDoneCount = 0;
@@ -516,9 +540,13 @@ public class PrologueSavedData extends SavedData {
     }
 
     public float getBuildProgress() {
-        if (buildTotalCount <= 0) return 1.0F;
+        if (buildTotalCount <= 0) {
+            return state == State.GENERATING ? Mth.clamp(prepProgress, 0.0F, 0.99F) : 1.0F;
+        }
         if (pendingBuildChunks.isEmpty()) return 1.0F;
-        return Mth.clamp(buildDoneCount / (float) buildTotalCount, 0.0F, 0.99F);
+        float base = Math.max(0.0F, prepProgress);
+        float frac = Mth.clamp(buildDoneCount / (float) buildTotalCount, 0.0F, 1.0F);
+        return Mth.clamp(base + frac * (0.99F - base), base, 0.99F);
     }
 
     public float getRuinProgress() {
@@ -579,6 +607,7 @@ public class PrologueSavedData extends SavedData {
         pendingBuildChunks.clear();
         buildTotalCount = 0;
         buildDoneCount = 0;
+        prepProgress = 0.0F;
         pendingRuinChunks.clear();
         ruinTotalCount = 0;
         ruinDoneCount = 0;

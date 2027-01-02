@@ -94,20 +94,28 @@ public final class PrologueStructurePlacer {
      * and prefers dry flat plains / sunflower_plains / meadow / savanna with height variance <= 5.
      */
     public static BlockPos findSuitablePlainsOrigin(ServerLevel sl, BlockPos hint) {
+        return findSuitablePlainsOrigin(sl, hint, null);
+    }
+
+    private static BlockPos findSuitablePlainsOrigin(ServerLevel sl, BlockPos hint,
+                                                     @javax.annotation.Nullable PrologueSavedData progressData) {
         BlockPos start = new BlockPos((hint.getX() >> 4) << 4, hint.getY(), (hint.getZ() >> 4) << 4);
         ChunkGenerator gen = sl.getChunkSource().getGenerator();
         RandomState rs = sl.getChunkSource().randomState();
         int seaLevel = sl.getSeaLevel();
 
         // Pass 1: Ideal dry flat plains/sunflower_plains/meadow/savanna within radius 256, variance <= 5
+        if (progressData != null) emitPrepProgress(sl, progressData, 0.08F);
         BlockPos ideal = searchSpiral(sl, gen, rs, start, seaLevel, PLAINS_SEARCH_RADIUS, PLAINS_SEARCH_STEP, true, MAX_IDEAL_HEIGHT_VAR);
         if (ideal != null) return ideal;
 
         // Pass 2: Any non-snowy/non-ocean/non-mountain/warm-temperate biome within radius 512, variance <= 7
+        if (progressData != null) emitPrepProgress(sl, progressData, 0.12F);
         BlockPos dryFlat = searchSpiral(sl, gen, rs, start, seaLevel, EXTENDED_SEARCH_RADIUS, PLAINS_SEARCH_STEP, false, MAX_RELAXED_HEIGHT_VAR);
         if (dryFlat != null) return dryFlat;
 
         // Pass 3: Absolute lowest-penalty candidate within radius 1024 (step 64)
+        if (progressData != null) emitPrepProgress(sl, progressData, 0.15F);
         BlockPos best = start;
         int bestPenalty = Integer.MAX_VALUE;
         for (int r = 0; r <= FALLBACK_SEARCH_RADIUS; r += 64) {
@@ -253,7 +261,9 @@ public final class PrologueStructurePlacer {
      * V17/V20: delegates layout to PrologueFacilityBlueprint (128x128, 3 levels, 14 furnished zones).
      */
     public static void beginPlacement(ServerLevel sl, PrologueSavedData data, BlockPos anchorHint) {
-        BlockPos siteNw = findSuitablePlainsOrigin(sl, anchorHint);
+        emitPrepProgress(sl, data, 0.05F);
+        BlockPos siteNw = findSuitablePlainsOrigin(sl, anchorHint, data);
+        emitPrepProgress(sl, data, 0.18F);
         int bx = siteNw.getX();
         int bz = siteNw.getZ();
 
@@ -269,10 +279,20 @@ public final class PrologueStructurePlacer {
         int surfaceY = Mth.clamp(ys[2], Math.max(minY + 30, sl.getSeaLevel() + 1), sl.getMaxBuildHeight() - 32);
 
         data.resetRunPreservingChoice();
+        emitPrepProgress(sl, data, 0.20F);
         data.setDimensionId(sl.dimension().location());
         PrologueFacilityBlueprint.populateBlueprint(sl, data, bx, surfaceY, bz);
         data.setStructurePlaced(true);
+        emitPrepProgress(sl, data, 0.25F);
         data.setDirty();
+    }
+
+    private static void emitPrepProgress(ServerLevel sl, PrologueSavedData data, float progress) {
+        data.setPrepProgress(progress);
+        if (data.getState() != PrologueSavedData.State.GENERATING) {
+            data.setState(PrologueSavedData.State.GENERATING);
+        }
+        PrologueMeltdownDirector.emitLobbySync(sl, data);
     }
 
     private static int sampleSurfaceY(ServerLevel sl, int x, int z) {
@@ -797,12 +817,9 @@ public final class PrologueStructurePlacer {
     public static void startCraterShell(ServerLevel sl, PrologueSavedData data) {
         BlockPos corePos = data.getCoreT5Pos();
 
-        // Flip courtyard T5 into breachedRuin = true (renders base_core_t5_breached + KILLS shield/FE immediately!)
+        // V28: Destroy courtyard T5 cleanly (zero dome, zero FE, zero re-energize!)
         if (sl.isLoaded(corePos) && sl.getBlockEntity(corePos) instanceof BaseCoreBlockEntity core) {
-            core.setPrologueShieldState(false, 0.0F, 0xFF1E42);
-            core.setBreachedRuin(true);
-            core.setFacilityLocked(true);
-            core.markDirtyAndSync();
+            core.forceDestroyedRuin();
         }
 
         PrologueFacilityBlueprint.queueHalfRuin(data);

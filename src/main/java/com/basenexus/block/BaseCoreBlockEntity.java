@@ -588,7 +588,7 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
     public void setFacilityLocked(boolean locked) {
         boolean changed = (this.facilityLocked != locked);
         this.facilityLocked = locked;
-        if (locked) {
+        if (locked && !this.breachedRuin && !isDestroyed()) {
             // Keep Prologue Site-01 core pre-charged (>=85%) so it never flashes FE: 1% or trips player alerts!
             int targetFe = Math.round(getMaxEnergy() * 0.85F);
             if (this.energyStored < targetFe) {
@@ -3146,6 +3146,29 @@ public class BaseCoreBlockEntity extends BlockEntity implements GeoBlockEntity {
             this.circuitEnabledMask = 0b1111;
             this.energyStored = Math.max(this.energyStored, Math.round(getMaxEnergy() * 0.85F));
         }
+        markDirtyAndSync();
+    }
+
+    /**
+     * V28 Prologue T-00:00 post-detonation state: zeroes HP, energy, and shield,
+     * marks the core both DESTROYED and breachedRuin, and immediately syncs clients.
+     */
+    public void forceDestroyedRuin() {
+        this.coreState = CoreState.DESTROYED;
+        this.coreHp = 0.0F;
+        this.shieldHp = 0.0F;
+        this.shieldActive = false;
+        this.energyStored = 0;
+        this.breachedRuin = true;
+        this.manualDisabled = true;
+        this.miniDomeActive = false;
+        this.blackoutActive = true;
+        this.circuitEnabledMask = 0;
+        this.overloaded = true;
+        this.overheatCooldownTicks = 0;
+        this.emergencyRepairTicks = 0;
+        this.backupChargeTicks = 0;
+        this.invulnerableTicks = 0;
         markDirtyAndSync();
     }
 

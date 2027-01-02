@@ -143,22 +143,22 @@ public class ControlTerminalScreen extends AbstractContainerScreen<ControlTermin
         }
 
         // === TAB 0: OVERVIEW / SHIELD ===
-        shapeButtons[0] = track(overviewWidgets, NexusUiKit.button(x + 132, y + 84, 46, 15,
+        shapeButtons[0] = track(overviewWidgets, NexusUiKit.button(x + 132, y + 84, 41, 15,
                 Component.translatable("gui.basenexus.tactical.shape_sphere"), b -> sendAction(1), NexusUiKit.CYAN));
-        shapeButtons[1] = track(overviewWidgets, NexusUiKit.button(x + 180, y + 84, 38, 15,
+        shapeButtons[1] = track(overviewWidgets, NexusUiKit.button(x + 175, y + 84, 31, 15,
                 Component.translatable("gui.basenexus.tactical.shape_cube"), b -> sendAction(2), NexusUiKit.CYAN));
-        shapeButtons[2] = track(overviewWidgets, NexusUiKit.button(x + 220, y + 84, 46, 15,
+        shapeButtons[2] = track(overviewWidgets, NexusUiKit.button(x + 208, y + 84, 45, 15,
                 Component.translatable("gui.basenexus.tactical.shape_contour"), b -> sendAction(3), NexusUiKit.CYAN));
-        btnStrictWall = track(overviewWidgets, NexusUiKit.button(x + 268, y + 84, 66, 15,
+        btnStrictWall = track(overviewWidgets, NexusUiKit.button(x + 255, y + 84, 79, 15,
                 Component.translatable("gui.basenexus.terminal.wall_strict"), b -> sendAction(8), NexusUiKit.AMBER));
 
-        track(overviewWidgets, NexusUiKit.button(x + 132, y + 101, 48, 15,
+        track(overviewWidgets, NexusUiKit.button(x + 132, y + 101, 45, 15,
                 Component.translatable("gui.basenexus.terminal.gates_open"), b -> sendAction(5), NexusUiKit.OK));
-        track(overviewWidgets, NexusUiKit.button(x + 182, y + 101, 48, 15,
+        track(overviewWidgets, NexusUiKit.button(x + 179, y + 101, 43, 15,
                 Component.translatable("gui.basenexus.terminal.gates_auto"), b -> sendAction(6), NexusUiKit.AMBER));
-        track(overviewWidgets, NexusUiKit.button(x + 232, y + 101, 48, 15,
+        track(overviewWidgets, NexusUiKit.button(x + 224, y + 101, 45, 15,
                 Component.translatable("gui.basenexus.terminal.gates_lock"), b -> sendAction(7), NexusUiKit.ALERT));
-        btnShieldToggle = track(overviewWidgets, NexusUiKit.button(x + 282, y + 101, 52, 15,
+        btnShieldToggle = track(overviewWidgets, NexusUiKit.button(x + 271, y + 101, 63, 15,
                 Component.translatable("gui.basenexus.terminal.shield_on"), b -> sendAction(10), NexusUiKit.CYAN));
 
         btnSiege = track(overviewWidgets, NexusUiKit.button(x + 132, y + 118, 52, 15,

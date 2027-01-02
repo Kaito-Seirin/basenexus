@@ -235,5 +235,47 @@
         "stream": true
       }
     ]
+  },
+  "drop_pod_wind_rush": {
+    "subtitle": "subtitles.basenexus.drop_pod_wind_rush",
+    "sounds": [
+      "basenexus:drop_pod_wind_rush"
+    ]
+  },
+  "drop_chain_winch_loop": {
+    "subtitle": "subtitles.basenexus.drop_chain_winch_loop",
+    "sounds": [
+      "basenexus:drop_chain_winch_loop"
+    ]
+  },
+  "chain_whip_snap": {
+    "subtitle": "subtitles.basenexus.chain_whip_snap",
+    "sounds": [
+      "basenexus:chain_whip_snap"
+    ]
+  },
+  "cavern_floor_smash": {
+    "subtitle": "subtitles.basenexus.cavern_floor_smash",
+    "sounds": [
+      "basenexus:cavern_floor_smash"
+    ]
+  },
+  "cavern_breach_rumble": {
+    "subtitle": "subtitles.basenexus.cavern_breach_rumble",
+    "sounds": [
+      "basenexus:cavern_breach_rumble"
+    ]
+  },
+  "steam_vent_hiss": {
+    "subtitle": "subtitles.basenexus.steam_vent_hiss",
+    "sounds": [
+      "basenexus:steam_vent_hiss"
+    ]
+  },
+  "lantern_creak_loop": {
+    "subtitle": "subtitles.basenexus.lantern_creak_loop",
+    "sounds": [
+      "basenexus:lantern_creak_loop"
+    ]
   }
 }
